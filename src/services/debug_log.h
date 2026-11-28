@@ -29,6 +29,8 @@
 #ifndef DM32_DEBUG_LOG_H
 #define DM32_DEBUG_LOG_H
 
+#include <stdarg.h>
+#include <stddef.h>
 #include <stdint.h>
 
 // The debug log (debug_log.c): lines of text printed into the data flash where something fails, kept through power
@@ -45,40 +47,14 @@
 void debug_log_init(void);  // after flash_init(): the ring found, the log task made
 void debug_log_start(void); // after systime_init() and datetime_init(): the start's lines (version, clock, reset)
 
-// debug_log("format", ...): from any task, real time ones too (not an interrupt): the line is only posted (a queue
-// entry of 40 bytes, never waiting; a full queue: dropped and counted), the log task formats it and writes it. So
-// the arguments are kept as they are, not formatted: up to DEBUG_LOG_ARGS integers or pointers to text that stays
-// (a string literal, a const table: not a buffer on the stack). The format is checked as printf's (32 bits each:
-// %d %u %lx %s ...). A line is cut at 120 bytes
-#define DEBUG_LOG_ARGS 6
-
-void debug_log_post(const char *file, int line, const char *format, const uintptr_t *args);
-static inline void __attribute__((format(printf, 1, 2))) debug_log_check(const char *format, ...)
-{
-    (void)format;
-}
-// each argument as an uintptr_t (0 - 6 of them)
-#define DEBUG_LOG_N(...)                          DEBUG_LOG_N_(0, ##__VA_ARGS__, 6, 5, 4, 3, 2, 1, 0)
-#define DEBUG_LOG_N_(z, a, b, c, d, e, f, n, ...) n
-#define DEBUG_LOG_CAT(x, y)                       DEBUG_LOG_CAT_(x, y)
-#define DEBUG_LOG_CAT_(x, y)                      x##y
-#define DEBUG_LOG_U(x)                            ((uintptr_t)(x))
-#define DEBUG_LOG_C0()                            0
-#define DEBUG_LOG_C1(a)                           DEBUG_LOG_U(a)
-#define DEBUG_LOG_C2(a, b)                        DEBUG_LOG_U(a), DEBUG_LOG_U(b)
-#define DEBUG_LOG_C3(a, b, c)                     DEBUG_LOG_C2(a, b), DEBUG_LOG_U(c)
-#define DEBUG_LOG_C4(a, b, c, d)                  DEBUG_LOG_C3(a, b, c), DEBUG_LOG_U(d)
-#define DEBUG_LOG_C5(a, b, c, d, e)               DEBUG_LOG_C4(a, b, c, d), DEBUG_LOG_U(e)
-#define DEBUG_LOG_C6(a, b, c, d, e, f)            DEBUG_LOG_C5(a, b, c, d, e), DEBUG_LOG_U(f)
-#define debug_log(format, ...)                                                                                  \
-    do {                                                                                                        \
-        if (0) {                                                                                                \
-            debug_log_check((format), ##__VA_ARGS__);                                                           \
-        }                                                                                                       \
-        debug_log_post(__FILE_NAME__, __LINE__, (format),                                                       \
-                       (const uintptr_t[DEBUG_LOG_ARGS]){                                                       \
-                           DEBUG_LOG_CAT(DEBUG_LOG_C, DEBUG_LOG_N(__VA_ARGS__))(__VA_ARGS__)});                 \
-    } while (0)
+// debug_log("format", ...): from any task, real time ones too (not an interrupt). The line is formatted here by a
+// small formatter of our own (a few hundred bytes of stack, no vsnprintf()): %d %i %u %x %X %o %c %s %p %%, flags
+// - 0 + space, a width, a precision (also .*), the l / ll / h / hh / z sizes; no floating point. Then it is only
+// posted (never waiting; a full queue: dropped and counted), the log task writes it. A line is cut at 120 bytes
+// The formatter alone: out filled (NUL ended, cut to size), its length returned
+size_t debug_log_format(char *out, size_t size, const char *format, va_list args);
+void debug_log_line(const char *file, int line, const char *format, ...) __attribute__((format(printf, 3, 4)));
+#define debug_log(...) debug_log_line(__FILE_NAME__, __LINE__, __VA_ARGS__)
 
 // A whole sector of the ring for the capture: its head (DEBUG_SECTOR_HEAD bytes) put in head; the address to write the
 // sector to (flash_write_sector_raw()), 0: none

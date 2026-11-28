@@ -27,15 +27,14 @@
  */
 
 /*
- * OpenDMR, service: the debug log (debug_log.h). A line is posted to a queue by any task and printed by the log task
- * (low priority, its own stack for vsnprintf()): the poster never waits for the flash nor needs the stack.
+ * OpenDMR, service: the debug log (debug_log.h). A line is formatted by the task logging it (our small formatter:
+ * little stack), posted to a queue, and written by the log task (low priority): the poster never waits for the flash.
  * Text is programmed onto erased flash, no erase: a sector is erased only when the ring comes to it. At the start:
  * the newest marked sector (the highest number) and the newest text sector are found, the text goes on at the text
  * sector's first erased byte (text has no 0xFF byte).
  */
 
 #include <stdarg.h>
-#include <stdio.h>
 #include <string.h>
 #include "FreeRTOS.h"
 #include "semphr.h"
@@ -51,14 +50,11 @@
 #define LINE_LENGTH      120
 #define QUEUE_LENGTH     16
 #define TASK_PRIORITY    1
-#define TASK_STACK_WORDS 512
+#define TASK_STACK_WORDS 256
 
 typedef struct {
-    const char *file;
-    const char *format;
-    uint32_t ms;
-    uint16_t line;
-    uintptr_t args[DEBUG_LOG_ARGS];
+    uint8_t length;
+    char text[LINE_LENGTH + 1]; // with its '\n'
 } entry_t;
 
 static uint32_t next_sector;  // the ring's next sector to take, 0 .. DEBUG_AREA_SECTORS - 1
@@ -204,39 +200,250 @@ static void unlock(void)
     }
 }
 
-void debug_log_post(const char *file, int line, const char *format, const uintptr_t *args)
+// ---- the formatter (printf's integer and text conversions)
+
+typedef struct {
+    char *at;
+    char *end; // the last byte kept for the NUL
+} out_t;
+
+static void out_char(out_t *o, char c)
 {
-    entry_t e = {file, format, systime_get_ms(), (uint16_t)line, {0}};
+    if (o->at < o->end) {
+        *o->at++ = c;
+    }
+}
+
+static void out_pad(out_t *o, char c, int n)
+{
+    while (n-- > 0) {
+        out_char(o, c);
+    }
+}
+
+// value in base 10, 8 or 16; negative: with '-'
+static void out_number(out_t *o, unsigned long long value, bool negative, unsigned base, bool upper, char sign,
+                       int width, int precision, bool left, bool zero)
+{
+    const char *digits = upper ? "0123456789ABCDEF" : "0123456789abcdef";
+    char buffer[24];
+    int n = 0;
+    int extra;
+
+    do {
+        buffer[n++] = digits[value % base];
+        value /= base;
+    } while (value != 0);
+    if ((precision == 0) && (n == 1) && (buffer[0] == '0')) {
+        n = 0; // printf("%.0d", 0): nothing
+    }
+    if (negative) {
+        sign = '-';
+    }
+    extra = ((precision > n) ? (precision - n) : 0) + (sign ? 1 : 0);
+    if (!left && !(zero && (precision < 0))) {
+        out_pad(o, ' ', width - n - extra);
+    }
+    if (sign) {
+        out_char(o, sign);
+    }
+    if (!left && zero && (precision < 0)) {
+        out_pad(o, '0', width - n - extra);
+    }
+    out_pad(o, '0', precision - n);
+    while (n > 0) {
+        out_char(o, buffer[--n]);
+    }
+}
+
+size_t debug_log_format(char *out, size_t size, const char *format, va_list args)
+{
+    out_t o = {out, out + ((size > 0) ? (size - 1) : 0)};
+
+    if (size == 0) {
+        return 0;
+    }
+    while (*format) {
+        char *start;
+        bool left = false;
+        bool zero = false;
+        char sign = 0;
+        int width = 0;
+        int precision = -1;
+        int size_mod = 0; // -2 hh, -1 h, 1 l, 2 ll, 3 z
+        char c;
+
+        if (*format != '%') {
+            out_char(&o, *format++);
+            continue;
+        }
+        format++;
+        for (;; format++) {
+            if (*format == '-') {
+                left = true;
+            } else if (*format == '0') {
+                zero = true;
+            } else if ((*format == '+') || (*format == ' ')) {
+                sign = (sign == '+') ? '+' : *format;
+            } else if (*format != '#') {
+                break;
+            }
+        }
+        if (*format == '*') {
+            width = va_arg(args, int);
+            if (width < 0) {
+                left = true;
+                width = -width;
+            }
+            format++;
+        }
+        while ((*format >= '0') && (*format <= '9')) {
+            width = (width * 10) + (*format++ - '0');
+        }
+        if (*format == '.') {
+            format++;
+            precision = 0;
+            if (*format == '*') {
+                precision = va_arg(args, int);
+                format++;
+            }
+            while ((*format >= '0') && (*format <= '9')) {
+                precision = (precision * 10) + (*format++ - '0');
+            }
+        }
+        while ((*format == 'l') || (*format == 'h') || (*format == 'z') || (*format == 'j') || (*format == 't')) {
+            size_mod = (*format == 'l') ? ((size_mod == 1) ? 2 : 1)
+                     : (*format == 'h') ? ((size_mod == -1) ? -2 : -1)
+                     : 3;
+            format++;
+        }
+        c = *format ? *format++ : '\0';
+        start = o.at;
+        switch (c) {
+            case 'd':
+            case 'i': {
+                long long v = (size_mod == 2) ? va_arg(args, long long)
+                            : (size_mod == 1) ? va_arg(args, long)
+                            : (size_mod == 3) ? (long long)va_arg(args, ptrdiff_t)
+                            : va_arg(args, int);
+
+                if (size_mod == -1) {
+                    v = (short)v;
+                } else if (size_mod == -2) {
+                    v = (signed char)v;
+                }
+                out_number(&o, (v < 0) ? (0ULL - (unsigned long long)v) : (unsigned long long)v, v < 0, 10, false,
+                           sign, width, precision, left, zero);
+                break;
+            }
+            case 'u':
+            case 'x':
+            case 'X':
+            case 'o': {
+                unsigned long long v = (size_mod == 2) ? va_arg(args, unsigned long long)
+                                     : (size_mod == 1) ? va_arg(args, unsigned long)
+                                     : (size_mod == 3) ? va_arg(args, size_t)
+                                     : va_arg(args, unsigned int);
+
+                if (size_mod == -1) {
+                    v = (unsigned short)v;
+                } else if (size_mod == -2) {
+                    v = (unsigned char)v;
+                }
+                out_number(&o, v, false, (c == 'u') ? 10 : ((c == 'o') ? 8 : 16), c == 'X', 0, width, precision,
+                           left, zero);
+                break;
+            }
+            case 'p':
+                out_char(&o, '0');
+                out_char(&o, 'x');
+                out_number(&o, (uintptr_t)va_arg(args, void *), false, 16, false, 0, width - 2, precision, left,
+                           zero);
+                break;
+            case 'c':
+                if (!left) {
+                    out_pad(&o, ' ', width - 1);
+                }
+                out_char(&o, (char)va_arg(args, int));
+                break;
+            case 's': {
+                const char *text = va_arg(args, const char *);
+                int n = 0;
+
+                if (!text) {
+                    text = "(null)";
+                }
+                while (text[n] && ((precision < 0) || (n < precision))) {
+                    n++;
+                }
+                if (!left) {
+                    out_pad(&o, ' ', width - n);
+                }
+                for (int i = 0; i < n; i++) {
+                    out_char(&o, text[i]);
+                }
+                break;
+            }
+            case '%':
+                out_char(&o, '%');
+                break;
+            default: // unknown (a float: not here): shown as it was written
+                out_char(&o, '%');
+                if (c) {
+                    out_char(&o, c);
+                }
+                break;
+        }
+        if (left) {
+            out_pad(&o, ' ', width - (int)(o.at - start)); // left aligned: padded after
+        }
+    }
+    *o.at = '\0';
+    return (size_t)(o.at - out);
+}
+
+static size_t format_to(char *out, size_t size, const char *format, ...)
+{
+    va_list args;
+    size_t n;
+
+    va_start(args, format);
+    n = debug_log_format(out, size, format, args);
+    va_end(args);
+    return n;
+}
+
+void debug_log_line(const char *file, int line, const char *format, ...)
+{
+    entry_t e;
+    uint32_t ms = systime_get_ms();
+    va_list args;
+    size_t n;
 
     if (!queue) {
         return;
     }
-    memcpy(e.args, args, sizeof(e.args));
+    n = format_to(e.text, LINE_LENGTH, "[%lu.%03lu] %s:%d ", (unsigned long)(ms / 1000), (unsigned long)(ms % 1000),
+                  file, line);
+    va_start(args, format);
+    n += debug_log_format(&e.text[n], LINE_LENGTH - n, format, args);
+    va_end(args);
+    for (size_t i = 0; i < n; i++) {
+        if (((uint8_t)e.text[i] == 0xFF) || (e.text[i] == '\n')) {
+            e.text[i] = ' '; // 0xFF is erased flash, a line is one line
+        }
+    }
+    e.text[n++] = '\n';
+    e.length = (uint8_t)n;
     if (xQueueSend(queue, &e, 0) != pdPASS) {
         dropped++;
     }
 }
 
-static void print(const entry_t *e)
+static void write_entry(const entry_t *e)
 {
-    char text[LINE_LENGTH + 2];
-    int n;
-
-    n = snprintf(text, sizeof(text), "[%lu.%03lu] %s:%u ", (unsigned long)(e->ms / 1000), (unsigned long)(e->ms % 1000),
-                 e->file, (unsigned)e->line);
-    if ((n > 0) && (n < LINE_LENGTH)) {
-        snprintf(&text[n], (size_t)(LINE_LENGTH - n), e->format, e->args[0], e->args[1], e->args[2], e->args[3],
-                 e->args[4], e->args[5]);
-    }
-    n = (int)strlen(text);
-    for (int i = 0; i < n; i++) {
-        if (((uint8_t)text[i] == 0xFF) || (text[i] == '\n')) {
-            text[i] = ' '; // 0xFF is erased flash, a line is one line
-        }
-    }
-    text[n++] = '\n';
     if (lock()) {
-        put_text(text, (uint32_t)n);
+        put_text(e->text, e->length);
         unlock();
     }
 }
@@ -249,14 +456,13 @@ static void log_task(void *arg)
     (void)arg;
     for (;;) {
         if (xQueueReceive(queue, &e, portMAX_DELAY) == pdPASS) {
-            print(&e);
+            write_entry(&e);
         }
         if (dropped != reported) {
-            entry_t note = {__FILE_NAME__, "%lu lines dropped (the queue was full)", e.ms, __LINE__,
-                            {dropped - reported}};
+            uint32_t now = dropped;
 
-            reported = dropped;
-            print(&note);
+            debug_log("%lu lines dropped (the queue was full)", (unsigned long)(now - reported));
+            reported = now;
         }
     }
 }
@@ -264,13 +470,12 @@ static void log_task(void *arg)
 void debug_log_start(void)
 {
 #if defined(GITVERSION)
-    static const char version[] = XSTRINGIFY(GITVERSION);
+    const char *version = XSTRINGIFY(GITVERSION);
 #else
-    static const char version[] = "?";
+    const char *version = "?";
 #endif
-    static const char built[] = __DATE__ " " __TIME__;
 
-    debug_log("start: OpenDMR %s built %s", version, built);
+    debug_log("start: OpenDMR %s built %s %s", version, __DATE__, __TIME__);
     if (datetime_is_valid()) {
         datetime_fields_t t;
 
