@@ -62,6 +62,7 @@
 #include "language.h"
 #include "font_cjk.h"
 #include "debug_log.h"
+#include "crc.h"
 
 #define CPS_REQUEST_IDLE_MS   5   // a request without a known length is complete after this silence
 #define CPS_REQUEST_LOST_MS   200 // a request with a known length that stopped short: a debug one is handled anyway, any
@@ -464,24 +465,21 @@ static uint32_t handle_sector_crc(void)
 {
     bool raw = ((request_u32(2) & CPS_RAW_CRC) != 0);
     uint32_t address = request_u32(2) & ~CPS_RAW_CRC & ~(FLASH_SECTOR_SIZE - 1);
-    uint32_t crc = 0xFFFFFFFF;
+    uint32_t crc = CRC32_IEEE.start;
     uint8_t buffer[256];
     bool ok = raw ? in_language_area(address, FLASH_SECTOR_SIZE) : (address < FLASH_WINDOW_SIZE);
 
     for (uint32_t at = 0; ok && (at < FLASH_SECTOR_SIZE); at += sizeof(buffer)) {
         ok = raw ? flash_read_raw(address + at, buffer, sizeof(buffer)) : flash_read(address + at, buffer, sizeof(buffer));
-        for (uint32_t i = 0; ok && (i < sizeof(buffer)); i++) {
-            crc ^= buffer[i];
-            for (int bit = 0; bit < 8; bit++) {
-                crc = (crc >> 1) ^ (0xEDB88320 & (0 - (crc & 1)));
-            }
+        if (ok) {
+            crc = crc32_add(&CRC32_IEEE, crc, buffer, sizeof(buffer));
         }
     }
     if (!ok) {
         reply[0] = '-';
         return 1;
     }
-    crc = ~crc;
+    crc ^= CRC32_IEEE.xor_out;
     reply[0] = 'D';
     reply[1] = 'K';
     for (int i = 0; i < 4; i++) {

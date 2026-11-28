@@ -40,6 +40,7 @@
 #include <string.h>
 #include "flash.h"
 #include "settings.h"
+#include "crc.h"
 #include "custom_data.h"
 #include "font_cjk.h"
 #include "text.h"
@@ -81,19 +82,6 @@ static uint32_t get_le32(const uint8_t *p)
     return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-static uint32_t crc32(const uint8_t *data, uint32_t length)
-{
-    uint32_t crc = 0xFFFFFFFF;
-
-    for (uint32_t i = 0; i < length; i++) {
-        crc ^= data[i];
-        for (int bit = 0; bit < 8; bit++) {
-            crc = (crc >> 1) ^ (0xEDB88320 & (0 - (crc & 1)));
-        }
-    }
-    return ~crc;
-}
-
 // A text field of the slot header, NUL terminated
 static void copy_field(char *to, const uint8_t *from, uint32_t size)
 {
@@ -112,7 +100,7 @@ static bool read_slot(uint8_t slot)
     }
     length = get_le32(&slot_data[8]);
     return (length >= SLOT_HEADER_SIZE) && (length <= LANGUAGE_SLOT_SIZE) &&
-           (crc32(&slot_data[16], length - 16) == get_le32(&slot_data[12]));
+           (crc32(&CRC32_IEEE, &slot_data[16], length - 16) == get_le32(&slot_data[12]));
 }
 
 // The installed languages, in slot order; a code seen twice is taken once
