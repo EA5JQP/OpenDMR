@@ -32,7 +32,8 @@
  *
  *   'R' area(1) address(4) length(2)    read -> 'R' length(2) data, or '-'; area 1: the data flash window,
  *                                       area 9: radio info (dm32dbg.py info), area 10: raw addresses of the language
- *                                       slots and font files (language.h, font_cjk.h)
+ *                                       slots and font files (language.h, font_cjk.h), area 11: raw addresses of the
+ *                                       debug area (debug_log.h, tools/debug/debug_log.py)
  *   'D' ...                             debug commands, see debug.c
  */
 
@@ -60,6 +61,7 @@
 #include "extra_options.h"
 #include "language.h"
 #include "font_cjk.h"
+#include "debug_log.h"
 
 #define CPS_REQUEST_IDLE_MS   5   // a request without a known length is complete after this silence
 #define CPS_REQUEST_LOST_MS   200 // a request with a known length that stopped short: a debug one is handled anyway, any
@@ -71,6 +73,7 @@
 #define MCU_ROM_OFFSET        0x8000000
 #define CPS_ACCESS_RADIO_INFO 9
 #define CPS_ACCESS_LANGUAGES  10       // raw addresses of the language slots and the font files (language.h, font_cjk.h)
+#define CPS_ACCESS_DEBUG_LOG  11       // raw addresses of the debug area (debug_log.h), read only
 #define CPS_RAW_SECTOR        0x800000 // 'X' 1: a sector number with this bit is a raw sector of that area
 #define CPS_RAW_CRC           0x80000000 // 'D' 'K': an address with this bit is a raw one of that area
 #define CPS_RADIO_TYPE_DM32   11 // what the OpenDM32 releases report
@@ -241,6 +244,10 @@ static uint32_t handle_read(void)
     if ((((request[1] == CPS_ACCESS_FLASH) || (request[1] == CPS_ACCESS_EEPROM)) &&
          flash_read(address, (uint8_t *)&reply[3], length)) ||
         ((request[1] == CPS_ACCESS_LANGUAGES) && in_language_area(address, length) &&
+         flash_read_raw(address, (uint8_t *)&reply[3], length)) ||
+        ((request[1] == CPS_ACCESS_DEBUG_LOG) && (address >= DEBUG_AREA_BASE) &&
+         (address < (DEBUG_AREA_BASE + (DEBUG_AREA_SECTORS * FLASH_SECTOR_SIZE))) &&
+         (length <= ((DEBUG_AREA_BASE + (DEBUG_AREA_SECTORS * FLASH_SECTOR_SIZE)) - address)) &&
          flash_read_raw(address, (uint8_t *)&reply[3], length))) {
         reply[0] = 'R';
         reply[1] = (length >> 8) & 0xFF;
