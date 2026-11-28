@@ -27,9 +27,11 @@
  */
 
 /*
- * OpenDMR, service: the debug log (debug_log.h). Text is programmed onto erased flash, no erase: a sector is erased
- * only when the ring comes to it. At the start: the newest marked sector (the highest number) and the newest text
- * sector are found, the text goes on at the text sector's first erased byte (text has no 0xFF byte).
+ * OpenDMR, service: the debug log (debug_log.h). A line is posted to a queue by any task and printed by the log task
+ * (low priority, its own stack for vsnprintf()): the poster never waits for the flash nor needs the stack.
+ * Text is programmed onto erased flash, no erase: a sector is erased only when the ring comes to it. At the start:
+ * the newest marked sector (the highest number) and the newest text sector are found, the text goes on at the text
+ * sector's first erased byte (text has no 0xFF byte).
  */
 
 #include <stdarg.h>
@@ -37,6 +39,7 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "semphr.h"
+#include "queue.h"
 #include "task.h"
 #include "flash.h"
 #include "systime.h"
@@ -46,6 +49,17 @@
 #define XSTRINGIFY(x) STRINGIFY(x)
 #define STRINGIFY(x)  #x
 #define LINE_LENGTH      120
+#define QUEUE_LENGTH     16
+#define TASK_PRIORITY    1
+#define TASK_STACK_WORDS 512
+
+typedef struct {
+    const char *file;
+    const char *format;
+    uint32_t ms;
+    uint16_t line;
+    uintptr_t args[DEBUG_LOG_ARGS];
+} entry_t;
 
 static uint32_t next_sector;  // the ring's next sector to take, 0 .. DEBUG_AREA_SECTORS - 1
 static uint32_t next_number;  // its number
@@ -53,6 +67,14 @@ static uint32_t text_at;      // where the text goes on (raw address); 0: no tex
 static bool ready;
 static StaticSemaphore_t mutex_buffer;
 static SemaphoreHandle_t mutex;
+static StaticQueue_t queue_buffer;
+static uint8_t queue_storage[QUEUE_LENGTH * sizeof(entry_t)];
+static QueueHandle_t queue;
+static volatile uint32_t dropped; // lines not posted: the queue was full
+static StaticTask_t task_tcb;
+static StackType_t task_stack[TASK_STACK_WORDS];
+
+static void log_task(void *arg);
 
 static uint32_t sector_address(uint32_t s)
 {
@@ -97,6 +119,8 @@ void debug_log_init(void)
     int newest_at = -1, text_sector = -1;
 
     mutex = xSemaphoreCreateMutexStatic(&mutex_buffer);
+    queue = xQueueCreateStatic(QUEUE_LENGTH, sizeof(entry_t), queue_storage, &queue_buffer);
+    xTaskCreateStatic(log_task, "log", TASK_STACK_WORDS, NULL, TASK_PRIORITY, task_stack, &task_tcb);
     for (uint32_t s = 0; s < DEBUG_AREA_SECTORS; s++) {
         uint32_t number;
         char kind;
@@ -180,19 +204,29 @@ static void unlock(void)
     }
 }
 
-void debug_log_line(const char *file, int line, const char *format, ...)
+void debug_log_post(const char *file, int line, const char *format, const uintptr_t *args)
+{
+    entry_t e = {file, format, systime_get_ms(), (uint16_t)line, {0}};
+
+    if (!queue) {
+        return;
+    }
+    memcpy(e.args, args, sizeof(e.args));
+    if (xQueueSend(queue, &e, 0) != pdPASS) {
+        dropped++;
+    }
+}
+
+static void print(const entry_t *e)
 {
     char text[LINE_LENGTH + 2];
-    uint32_t ms = systime_get_ms();
-    va_list args;
     int n;
 
-    n = snprintf(text, sizeof(text), "[%lu.%03lu] %s:%d ", (unsigned long)(ms / 1000), (unsigned long)(ms % 1000),
-                 file, line);
+    n = snprintf(text, sizeof(text), "[%lu.%03lu] %s:%u ", (unsigned long)(e->ms / 1000), (unsigned long)(e->ms % 1000),
+                 e->file, (unsigned)e->line);
     if ((n > 0) && (n < LINE_LENGTH)) {
-        va_start(args, format);
-        vsnprintf(&text[n], (size_t)(LINE_LENGTH - n), format, args);
-        va_end(args);
+        snprintf(&text[n], (size_t)(LINE_LENGTH - n), e->format, e->args[0], e->args[1], e->args[2], e->args[3],
+                 e->args[4], e->args[5]);
     }
     n = (int)strlen(text);
     for (int i = 0; i < n; i++) {
@@ -207,24 +241,44 @@ void debug_log_line(const char *file, int line, const char *format, ...)
     }
 }
 
+static void log_task(void *arg)
+{
+    entry_t e;
+    uint32_t reported = 0;
+
+    (void)arg;
+    for (;;) {
+        if (xQueueReceive(queue, &e, portMAX_DELAY) == pdPASS) {
+            print(&e);
+        }
+        if (dropped != reported) {
+            entry_t note = {__FILE_NAME__, "%lu lines dropped (the queue was full)", e.ms, __LINE__,
+                            {dropped - reported}};
+
+            reported = dropped;
+            print(&note);
+        }
+    }
+}
+
 void debug_log_start(void)
 {
 #if defined(GITVERSION)
-    const char *version = XSTRINGIFY(GITVERSION);
+    static const char version[] = XSTRINGIFY(GITVERSION);
 #else
-    const char *version = "?";
+    static const char version[] = "?";
 #endif
+    static const char built[] = __DATE__ " " __TIME__;
 
-    char clock[40] = "not set";
-
+    debug_log("start: OpenDMR %s built %s", version, built);
     if (datetime_is_valid()) {
         datetime_fields_t t;
 
         datetime_to_fields(datetime_now(), &t);
-        snprintf(clock, sizeof(clock), "%04u-%02u-%02u %02u:%02u:%02u UTC", t.year, t.month, t.day, t.hour, t.minute,
-                 t.second);
+        debug_log("clock: %04u-%02u-%02u %02u:%02u:%02u UTC", t.year, t.month, t.day, t.hour, t.minute, t.second);
+    } else {
+        debug_log("clock: not set");
     }
-    debug_log("start: OpenDMR %s built %s %s, clock %s", version, __DATE__, __TIME__, clock);
     if (systime_last_reset[0] != 0) {
         debug_log("the last start was a reset of ours: what 0x%lx, %08lx %08lx %08lx %08lx",
                   (unsigned long)systime_last_reset[1], (unsigned long)systime_last_reset[2],
