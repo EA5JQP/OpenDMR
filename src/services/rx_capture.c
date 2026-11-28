@@ -28,8 +28,9 @@
 
 /*
  * OpenDMR, service (debug): the received AMBE frames to the data flash (rx_capture.h). The decoder fills one of two
- * 4 KB RAM sectors; a low priority task writes a full one, or the one being filled 1 s after the last frame (the end
- * of a call: the rest erased). The HR_C7000 task never waits for the flash: when both sectors wait, frames are dropped
+ * 4 KB RAM sectors (after the debug area's sector head); a low priority task writes a full one into a sector the
+ * debug log gives (debug_log_take_sector()), or the one being filled 1 s after the last frame (the end of a call: the
+ * rest erased). The HR_C7000 task never waits for the flash: when both sectors wait, frames are dropped
  * (counted in rx_capture_dropped).
  */
 
@@ -42,12 +43,12 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "flash.h"
+#include "debug_log.h"
 
 #define RECORD_SIZE      16
-#define RECORDS          (FLASH_SECTOR_SIZE / RECORD_SIZE)
+#define RECORDS          ((FLASH_SECTOR_SIZE - DEBUG_SECTOR_HEAD) / RECORD_SIZE)
 #define IDLE_FLUSH_MS    1000
 #define TASK_PRIORITY    1
-#define NO_SEQ           0xFFFFFFFFUL
 #define SEQ_MASK         0xFFFFFFUL // 3 bytes
 
 static uint8_t buffers[2][FLASH_SECTOR_SIZE];
@@ -57,7 +58,6 @@ static volatile int full = -1;       // a buffer to write, -1: none
 static volatile TickType_t last_frame;
 static uint32_t seq;
 static uint8_t call;
-static int next_sector;
 uint32_t rx_capture_dropped;         // read over the cable
 uint32_t rx_capture_written;
 uint8_t rx_capture_read_buffer[1024]; // tools/debug/rx_capture.py: flash_read_raw() into it, then read over the cable
@@ -87,7 +87,7 @@ void rx_capture_frame(const uint8_t ambe[9], int kind)
         filling ^= 1;
         count = 0;
     }
-    uint8_t *r = &buffers[filling][count * RECORD_SIZE];
+    uint8_t *r = &buffers[filling][DEBUG_SECTOR_HEAD + (count * RECORD_SIZE)];
     uint32_t ms = xTaskGetTickCount() * portTICK_PERIOD_MS;
     r[0] = seq & 0xFF;
     r[1] = (seq >> 8) & 0xFF;
@@ -112,35 +112,14 @@ void rx_capture_frame(const uint8_t ambe[9], int kind)
     }
 }
 
-// The sector after the one whose first record has the highest sequence number; the numbers go on past that sector
-static void find_place(void)
-{
-    uint32_t best = NO_SEQ;
-
-    next_sector = 0;
-    seq = 0;
-    for (int s = 0; s < RX_CAPTURE_SECTORS; s++) {
-        uint8_t first[3];
-
-        if (flash_read_raw(RX_CAPTURE_BASE + (s * FLASH_SECTOR_SIZE), first, sizeof(first))) {
-            uint32_t v = first[0] | (first[1] << 8) | ((uint32_t)first[2] << 16);
-
-            if ((v != SEQ_MASK) && ((best == NO_SEQ) || (v > best))) {
-                best = v;
-                next_sector = (s + 1) % RX_CAPTURE_SECTORS;
-            }
-        }
-    }
-    if (best != NO_SEQ) {
-        seq = (best + RECORDS) & SEQ_MASK;
-    }
-}
-
 static void write_buffer(int b)
 {
-    flash_write_sector_raw(RX_CAPTURE_BASE + (next_sector * FLASH_SECTOR_SIZE), buffers[b]);
-    next_sector = (next_sector + 1) % RX_CAPTURE_SECTORS;
-    rx_capture_written++;
+    uint32_t address = debug_log_take_sector('C', buffers[b]);
+
+    if (address != 0) {
+        flash_write_sector_raw(address, buffers[b]);
+        rx_capture_written++;
+    }
 }
 
 static void capture_task(void *arg)
@@ -154,7 +133,8 @@ static void capture_task(void *arg)
         if (full >= 0) {
             b = full;
         } else if ((count > 0) && ((xTaskGetTickCount() - last_frame) >= pdMS_TO_TICKS(IDLE_FLUSH_MS))) {
-            memset(&buffers[filling][count * RECORD_SIZE], 0xFF, (RECORDS - count) * RECORD_SIZE);
+            memset(&buffers[filling][DEBUG_SECTOR_HEAD + (count * RECORD_SIZE)], 0xFF,
+                   (RECORDS - count) * RECORD_SIZE);
             b = filling;
             full = b;
             filling ^= 1;
@@ -175,7 +155,6 @@ void rx_capture_start(void)
 {
     memset(buffers, 0xFF, sizeof(buffers));
     memset(rx_capture_read_buffer, 0, sizeof(rx_capture_read_buffer)); // referenced: kept by the linker
-    find_place();
     task = xTaskCreateStatic(capture_task, "capture", sizeof(task_stack) / sizeof(task_stack[0]), NULL,
                              TASK_PRIORITY, task_stack, &task_tcb);
 }

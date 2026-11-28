@@ -39,6 +39,7 @@
 #include <string.h>
 #include "flash.h"
 #include "custom_data.h"
+#include "debug_log.h"
 
 #define BASE        (128 * 1024) // the "flash" part of the codeplug (codeplug.c FLASH_PART_OFFSET)
 #define FIRST_BLOCK 12           // after the magic
@@ -151,6 +152,33 @@ bool custom_data_read(uint32_t type, uint8_t *data, uint32_t length)
     return (address != 0) && (header.length == length) && flash_read(BASE + address + sizeof(header), data, length);
 }
 
+// Where the chain of blocks stops, and why, into the debug log (a block could not be added)
+static void log_chain(void)
+{
+    header_t header;
+    uint32_t address = FIRST_BLOCK;
+    int blocks = 0;
+
+    while ((address + sizeof(header)) <= END) {
+        if (!flash_read(BASE + address, (uint8_t *)&header, sizeof(header))) {
+            debug_log("custom data: not read at 0x%lx", (unsigned long)address);
+            return;
+        }
+        if ((header.type == EMPTY) && (header.length == EMPTY)) {
+            debug_log("custom data: %d blocks, free from 0x%lx", blocks, (unsigned long)address);
+            return;
+        }
+        if ((header.length == 0) || (header.length > (END - address - sizeof(header)))) {
+            debug_log("custom data: %d blocks, broken at 0x%lx: type %08lx length %lu", blocks, (unsigned long)address,
+                      (unsigned long)header.type, (unsigned long)header.length);
+            return;
+        }
+        blocks++;
+        address += sizeof(header) + header.length;
+    }
+    debug_log("custom data: %d blocks, full", blocks);
+}
+
 bool custom_data_write(uint32_t type, const uint8_t *data, uint32_t length)
 {
     header_t header;
@@ -164,6 +192,7 @@ bool custom_data_write(uint32_t type, const uint8_t *data, uint32_t length)
         if (address != 0) {
             broken = address;
         } else if (!has_header() && !clear_from(0)) {
+            debug_log("custom data: no header, none made: block %08lx not written", (unsigned long)type);
             return false;
         } else {
             address = find_block(EMPTY, &header, &broken);
@@ -172,12 +201,16 @@ bool custom_data_write(uint32_t type, const uint8_t *data, uint32_t length)
             address = broken;
         }
         if ((address == 0) || ((address + sizeof(header) + length) >= END)) {
+            debug_log("custom data: no room for block %08lx (%lu bytes)", (unsigned long)type, (unsigned long)length);
+            log_chain();
             return false;
         }
         header.type = type;
         header.length = length;
     }
     if (header.length != length) {
+        debug_log("custom data: block %08lx is %lu bytes, not %lu: not written", (unsigned long)type,
+                  (unsigned long)header.length, (unsigned long)length);
         return false;
     }
 
@@ -186,8 +219,16 @@ bool custom_data_write(uint32_t type, const uint8_t *data, uint32_t length)
     // that sector write loses what is before the break in it, as any write there can; once per radio, up to 16 sector
     // erases (~1.3 s): at power off it may not finish, and the next write does it again
     if (broken != 0) {
+        header_t bad;
+
+        if (flash_read(BASE + broken, (uint8_t *)&bad, sizeof(bad))) {
+            debug_log("custom data: the chain broken at 0x%lx (type %08lx length %lu): cleared from there for %08lx",
+                      (unsigned long)broken, (unsigned long)bad.type, (unsigned long)bad.length, (unsigned long)type);
+        }
         next = (broken | (FLASH_SECTOR_SIZE - 1)) + 1;
         if (!clear_from(next)) {
+            debug_log("custom data: the area after 0x%lx not cleared: block %08lx not written", (unsigned long)next,
+                      (unsigned long)type);
             return false;
         }
     }
@@ -197,5 +238,10 @@ bool custom_data_write(uint32_t type, const uint8_t *data, uint32_t length)
     }
     ok = flash_write(BASE + address, (const uint8_t *)&header, sizeof(header)) && ok;
     ok = flash_write(BASE + address + sizeof(header), data, length) && ok;
-    return flash_batch_end() && ok;
+    ok = flash_batch_end() && ok;
+    if (!ok) {
+        debug_log("custom data: block %08lx at 0x%lx: the flash write failed", (unsigned long)type,
+                  (unsigned long)address);
+    }
+    return ok;
 }

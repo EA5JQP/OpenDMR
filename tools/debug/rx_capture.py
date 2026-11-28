@@ -20,6 +20,7 @@ BASE = 0x68C000
 SECTORS = 80
 SECTOR = 4096
 RECORD = 16
+HEAD = 16  # the debug area's sector head: "ODLG", its number, 'C'
 CHUNK = 1024
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'vocoder', 'data', 'capture')
 
@@ -53,16 +54,17 @@ def main():
     records = []
     for s in range(SECTORS):
         a = BASE + s * SECTOR
-        if read_flash(radio, sym, a, 3) == b'\xff\xff\xff':
-            continue
+        head = read_flash(radio, sym, a, HEAD)
+        if head[:4] != b'ODLG' or head[8:9] != b'C':
+            continue  # not a capture sector of the debug area (src/services/debug_log.h)
+        number = struct.unpack('<I', head[4:8])[0]
         d = read_flash(radio, sym, a, SECTOR)
-        for i in range(0, SECTOR, RECORD):
+        for i in range(HEAD, SECTOR, RECORD):
             r = d[i:i + RECORD]
-            if r[:3] == b'\xff\xff\xff':
+            if r[:3] == b'ÿÿÿ':
                 continue
-            seq = r[0] | (r[1] << 8) | (r[2] << 16)
             ms = r[3] | (r[4] << 8)
-            records.append((seq, ms, r[5:14], chr(r[14]) if 32 <= r[14] < 127 else '?', r[15]))
+            records.append(((number, i), ms, r[5:14], chr(r[14]) if 32 <= r[14] < 127 else '?', r[15]))
     # the frames still in RAM (a call going on): the firmware writes them 1 s after the last frame
     records.sort()
     print('%d frames, dropped %d, sectors written %d' % (len(records), radio.value_read(sym.resolve('rx_capture_dropped'), 4),
