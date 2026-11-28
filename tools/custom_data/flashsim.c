@@ -99,3 +99,11 @@ BaseType_t xQueueTakeMutexRecursive(QueueHandle_t m, TickType_t t) { (void)m; (v
 BaseType_t xQueueGiveMutexRecursive(QueueHandle_t m) { (void)m; assert(false); return pdFALSE; }
 void vPortEnterCritical(void) {}
 void vPortExitCritical(void) {}
+
+// debug_log.c's: the lines custom_data.c prints where it fails or repairs, not kept here
+void debug_log_line(const char *file, int line, const char *format, ...)
+{
+    (void)file;
+    (void)line;
+    (void)format;
+}

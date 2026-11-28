@@ -222,8 +222,8 @@ bool custom_data_write(uint32_t type, const uint8_t *data, uint32_t length)
         header_t bad;
 
         if (flash_read(BASE + broken, (uint8_t *)&bad, sizeof(bad))) {
-            debug_log("custom data: the chain broken at 0x%lx (type %08lx length %lu): cleared from there for %08lx",
-                      (unsigned long)broken, (unsigned long)bad.type, (unsigned long)bad.length, (unsigned long)type);
+            debug_log("custom data: broken at 0x%lx (%08lx, %08lx), cleared for %08lx", (unsigned long)broken,
+                      (unsigned long)bad.type, (unsigned long)bad.length, (unsigned long)type);
         }
         next = (broken | (FLASH_SECTOR_SIZE - 1)) + 1;
         if (!clear_from(next)) {
