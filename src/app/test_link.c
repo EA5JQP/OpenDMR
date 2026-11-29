@@ -224,7 +224,7 @@ static uint32_t state(char *text, uint32_t size)
     put(&o, "signal", "%u", (unsigned)radio_signal_raw()); // FD6818 0x67 bits 8:0 halved, the last reading
     put(&o, "noise", "%u", (unsigned)radio_noise());       // FD6818 0x65, the last reading
     put(&o, "lockouts", "%u,%u,%d", (unsigned)scan_skipped_channels.count, (unsigned)scan_skipped_frequencies.count,
-        scan_saved_count());
+        scan_skip_count());
     uint16_t rf_id, rf_3d;
 
     trx_start_ids(&rf_id, &rf_3d);
