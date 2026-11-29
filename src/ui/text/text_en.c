@@ -485,4 +485,5 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_UI_RF_NO_LOCK_HINT] = "TX off: Firmware info",
     [TEXT_KEY_UNLOCK] = "Unlock",
     [TEXT_HIDE_FREQUENCY] = "Hide freq",
+    [TEXT_ADD_TO_ZONE] = "Add to zone",
 };

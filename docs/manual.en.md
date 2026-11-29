@@ -135,6 +135,7 @@ opened and closes it. The VFO quick menu works the same.
 | TS Filter | On: only the channel's timeslot is heard |
 | Talkaround | On a repeater channel: talk direct on the receive frequency |
 | Dist sort | Channels of the zone in order of distance from you (needs your location) |
+| Add to zone | Pick a zone, then append this channel to it (the zone itself, not All Channels) |
 
 ### Channel details
 
@@ -250,7 +251,7 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
 | Tx <--> Rx | Swap the frequencies |
 | Rx --> Tx / Tx --> Rx | Copy the receive frequency to transmit / the other way |
 | Filter, DMR Filter, CC Scan, TS Filter | As in the channel menu |
-| VFO --> New Chan | Save the VFO as a new channel ("New channel N", in All Channels) |
+| VFO --> New Chan | Save the VFO as a new channel ("New channel N"); also appended to the zone in use, unless All Channels is selected |
 | Tone scan | Find the CTCSS / DCS tone the other station uses (any key stops on the tone found) |
 | Scan low = RX / Scan high = RX | The receive frequency becomes the lower / upper limit of the VFO scan |
 
@@ -410,6 +411,10 @@ SK2 + # on a main screen: choose one and press the menu key, it becomes the tran
 <img src="manual/en/zones.png" alt="Zones">
 
 Choose the zone; "All Channels" is every channel of the codeplug.
+
+A channel already in the codeplug can be added to a zone from the radio: select it, then Quick Menu → Add to zone
+and pick the zone. Saving a VFO with VFO --> New Chan adds the new channel to the zone in use. Channels are appended at the end;
+renaming zones and reordering channels still need the CPS.
 
 ### RSSI
 

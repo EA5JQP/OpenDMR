@@ -99,6 +99,7 @@ static bool has_channel = false;    // a channel at the position (else none: the
 static codeplug_channel_t radio_ch; // the channel for the radio: reversed, the timeslot and TG of tx_target.c
 static tx_target_t target;          // its TG (DMR)
 static int zone_number = 0;
+static bool zone_changed = false; // a channel was added to the zone from a menu: read it again on entry
 static int position = 0;
 static bool green_down = false; // the left / right key went down on this screen: a release from a list isn't ours
 static bool red_down = false;
@@ -473,8 +474,10 @@ static void enter(void *arg)
     red_down = false;
     direct_channel = 0;
     bool sort = (settings.bitfield_options & BIT_SORT_DISTANCE) != 0;
+    bool changed = zone_changed;
 
-    if (!started || (current != zone_number) || (sort != sorted)) {
+    zone_changed = false;
+    if (!started || changed || (current != zone_number) || (sort != sorted)) {
         started = true;
         sorted = sort; // the distance sort turned on or off in the quick menu: the zone read again
         select_zone(current);
@@ -489,6 +492,11 @@ static void enter(void *arg)
     }
     load(); // the channel may have been written (channel details, VFO --> channel) or the zone changed (zone list)
     (void)dual_watch_show(); // dual watch on: shown over this screen, its selected path this channel
+}
+
+void channel_screen_zone_changed(void)
+{
+    zone_changed = true;
 }
 
 static void leave(void)
