@@ -42,7 +42,9 @@ typedef enum {
     YSF_HASH_DOUBLE, // second tap: do the double-tap action
 } ysf_hash_result_t;
 
-ysf_hash_result_t ysf_hash_event(const ui_event_t *ev, bool ysf, bool scan_active);
+// short_action: keymap_action(ev, screen) == KEYMAP_NUMBER_ENTRY, i.e. this is the event that would open the DG-ID
+// picker. In the channel screen it is the # release (it has a long press); in the VFO it is the # press.
+ysf_hash_result_t ysf_hash_event(const ui_event_t *ev, bool ysf, bool scan_active, bool short_action);
 void ysf_hash_cancel(void);
 
 #endif

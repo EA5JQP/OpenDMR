@@ -871,7 +871,8 @@ static bool handle(const ui_event_t *ev)
     }
     {
         ysf_hash_result_t hash =
-            ysf_hash_event(ev, (vfo()->mode == CODEPLUG_MODE_YSF), scan.active || tone_scan.active);
+            ysf_hash_event(ev, (vfo()->mode == CODEPLUG_MODE_YSF), scan.active || tone_scan.active,
+                           keymap_action(ev, KEYMAP_SCREEN_VFO) == KEYMAP_NUMBER_ENTRY);
 
         if (hash == YSF_HASH_WAIT) {
             return true;

@@ -402,8 +402,20 @@ static volatile bool dtmf_pending;
 #define DTMF_FRAMES_PER_DIGIT 4
 #define DTMF_GAP_FRAMES       1
 
+// The whole command is ~30 frames (~14400 dibits), far more than the 4096-dibit TX FIFO. Key the transmitter as soon
+// as the FIFO is full enough, then append the remaining frames while the modem drains it (as the voice transmit()
+// does). Waiting for room before keying would hang forever and leave tx_busy set: the next attempt then failed.
+static bool dtmf_keyed, dtmf_abort;
+
 static void dtmf_put_frame(const uint8_t *dibits)
 {
+    if (!dtmf_keyed && (p25_phy_tx_room() < YSF_FRAME_DIBITS + 144)) {
+        dtmf_keyed = afrx_fifo_key(ysf_tx_low_power != 0);
+        if (!dtmf_keyed) {
+            dtmf_abort = true;
+            return;
+        }
+    }
     while (p25_phy_tx_room() < YSF_FRAME_DIBITS + 144) {
         vTaskDelay(pdMS_TO_TICKS(2));
     }
@@ -419,6 +431,8 @@ static void dtmf_data(void)
         return;
     }
     afrx_fifo_prepare(ysf_tx_dev);
+    dtmf_keyed = false;
+    dtmf_abort = false;
     char src[16];
     codeplug_get_radio_name(src);
     src[YSF_CALL_LEN] = 0;
@@ -443,11 +457,17 @@ static void dtmf_data(void)
     uint8_t dch[10];
     static const uint8_t silence[5][9] = {{0}};
     for (uint8_t i = 0; i < length; i++) {
+        if (dtmf_abort) {
+            goto done;
+        }
         for (int repeat = 0; repeat < DTMF_FRAMES_PER_DIGIT; repeat++) {
             f.fn = (uint8_t)fn;
             ysf_vd2_dch(fn, dst, src, NULL, dch);
             ysf_tx_vd2_dtmf(&f, dch, dtmf_seq[i], tx_dibits);
             dtmf_put_frame(tx_dibits);
+            if (dtmf_abort) {
+                goto done;
+            }
             fn = (fn >= 6) ? 0 : fn + 1;
         }
         // Without a gap the decoder keeps the key pressed and ignores the following digits.
@@ -456,15 +476,24 @@ static void dtmf_data(void)
             ysf_vd2_dch(fn, dst, src, NULL, dch);
             ysf_tx_vd2(&f, dch, silence, tx_dibits);
             dtmf_put_frame(tx_dibits);
+            if (dtmf_abort) {
+                goto done;
+            }
             fn = (fn >= 6) ? 0 : fn + 1;
         }
     }
     // The end of transmission commits the sequence in the gateway (CDTMF::decodeVDMode2Slice(), end = true).
     ysf_tx_hc_tc(&f, YSF_FI_TC, dst, src, tx_dibits);
+    if (!dtmf_keyed) {
+        dtmf_keyed = afrx_fifo_key(ysf_tx_low_power != 0);
+        if (!dtmf_keyed) {
+            goto done;
+        }
+    }
     dtmf_put_frame(tx_dibits);
 
-    bool started = afrx_fifo_key(ysf_tx_low_power != 0);
-    afrx_fifo_finish(started);
+done:
+    afrx_fifo_finish(dtmf_keyed);
     dtmf_pending = false;
 }
 

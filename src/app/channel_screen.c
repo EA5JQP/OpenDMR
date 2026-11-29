@@ -874,7 +874,9 @@ static bool handle(const ui_event_t *ev)
         return false;
     }
     if (has_channel) {
-        ysf_hash_result_t hash = ysf_hash_event(ev, channel.mode == CODEPLUG_MODE_YSF, scan.active);
+        ysf_hash_result_t hash =
+            ysf_hash_event(ev, channel.mode == CODEPLUG_MODE_YSF, scan.active,
+                           keymap_action(ev, KEYMAP_SCREEN_CHANNEL) == KEYMAP_NUMBER_ENTRY);
 
         if (hash == YSF_HASH_WAIT) {
             return true;
