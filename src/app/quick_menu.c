@@ -418,8 +418,10 @@ static void select_item(item_t item)
             vfo_to_new_channel();
             return;
         case QM_ADD_TO_ZONE:
+            settings_save_if_changed();
+            ui_pop(); // the menu closed first: the zone list goes over the channel screen
             add_to_zone();
-            break;
+            return;
         case QM_SWAP:
         case QM_RX_TO_TX:
         case QM_TX_TO_RX:

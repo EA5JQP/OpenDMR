@@ -52,6 +52,8 @@ try:
 
     go_to(radio, 'New channel 5')
     radio.quick_menu('Add to zone')
+    radio.key('green')  # the row opens the zone list
+    radio.wait(lambda s: s.get('title') != 'Channel quick menu')
     radio.row('Test zone')
     radio.key('green')
     channel_screen(radio)
