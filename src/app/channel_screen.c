@@ -994,9 +994,12 @@ static void draw(void)
     panel.name = name;
     panel.frequency = freq;
     panel.tx_frequency = tx_freq;
+    // rows hidden by the display options: their room goes to the name (channel_panel.c)
     if (extra_option(EXTRA_OPTION_HIDE_FREQUENCY)) {
-        panel.frequency = NULL; // the channel panel leaves the space empty when there is no frequency to draw
-        panel.tx_frequency = NULL;
+        panel.removed |= CHANNEL_PANEL_FREQUENCIES;
+    }
+    if (extra_option(EXTRA_OPTION_HIDE_RECENT_CALLERS)) {
+        panel.removed |= CHANNEL_PANEL_RECENT_ROWS;
     }
     panel.line_icon = ICONS_COUNT;
 
