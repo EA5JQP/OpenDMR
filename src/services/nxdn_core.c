@@ -327,7 +327,13 @@ static void vch(const int16_t *sym, uint8_t out[9])
     }
 }
 
-/* ---- a frame ---- */
+#define COAST_FRAMES_MAX 2
+
+static bool is_superframe(uint8_t lich)
+{
+    uint8_t func = NXDN_LICH_FUNC(lich);
+    return (func == 2); // SACCH superframe
+}
 
 static int32_t iabs(int32_t v)
 {
