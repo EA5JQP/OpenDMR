@@ -506,7 +506,7 @@ static void end_call(void)
 }
 
 static const afrx_ops_t ops = {
-    .bw = AFREC_BW_NXDN,
+    .bw = AFREC_BW_FLAT,
     .overlay = OVERLAY_AMBE,
     .play = &play_cfg,
     .rx_init = rx_init,

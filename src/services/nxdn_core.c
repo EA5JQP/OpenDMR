@@ -128,7 +128,7 @@ void nxdn_rx_init(nxdn_rx *r, nxdn_frame_cb cb, void *ctx)
     r->ctx = ctx;
     r->period = SPS_NOMINAL;
     r->polarity = 1;
-    r->deemph_q4 = 77; // 4.8 samples
+    r->deemph_q4 = 0; // flat discriminator (AFREC_BW_FLAT: no de-emphasis undone)
     r->hunt_first = -1;
     r->last_lich = -1;
     r->coasted = 0;
