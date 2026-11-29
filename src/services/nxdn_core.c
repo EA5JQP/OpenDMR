@@ -552,6 +552,13 @@ static void process(nxdn_rx *r)
             r->t0 = r->cand_t[pick];
             r->state = 1;
             r->unchecked = 0;
+            if (f.lich_ok) {
+                r->last_lich = (int8_t)f.lich;
+                r->coasted = 0;
+            } else {
+                r->last_lich = -1;
+                r->coasted = 0;
+            }
             deliver(r, &f);
             r->t0 += NXDN_FRAME_SYMS * r->period;
             continue;
