@@ -994,6 +994,10 @@ static void draw(void)
     panel.name = name;
     panel.frequency = freq;
     panel.tx_frequency = tx_freq;
+    if (extra_option(EXTRA_OPTION_HIDE_FREQUENCY)) {
+        panel.frequency = NULL; // the channel panel leaves the space empty when there is no frequency to draw
+        panel.tx_frequency = NULL;
+    }
     panel.line_icon = ICONS_COUNT;
 
     if (channel.mode == CODEPLUG_MODE_DMR) {
