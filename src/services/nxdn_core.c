@@ -378,20 +378,13 @@ static bool frame_decode(const nxdn_rx *r, int32_t t0, int polarity, int32_t c, 
     f.fsw_corr = (uint16_t)((c < 0) ? 0 : c);
     f.level = 3 * a;
     uint8_t lb[8];
-    int inner_syms = 0;
     for (int k = 0; k < LICH_SYMS; k++) {
         lb[k] = (p[k] < 0) ? 1 : 0;
-        // In NXDN TS 1-A (fig 4.5-7), LICH bits are strictly outer symbols (+3 or -3, nominal magnitude ~768 in Q8).
-        // If the symbol magnitude is less than halfway to the inner symbol boundary (~512 in Q8), count as inner symbol.
-        // Random noise will have inner symbols (~50% of the time); real signals will not have more than 1 under noise.
-        if (iabs((int32_t)p[k]) < 512) {
-            inner_syms++;
-        }
     }
     for (int k = 0; k < 7; k++) {
         f.lich = (uint8_t)((f.lich << 1) | lb[k]);
     }
-    f.lich_ok = ((lb[0] ^ lb[1] ^ lb[2] ^ lb[3]) == lb[7]) && (inner_syms <= 1);
+    f.lich_ok = ((lb[0] ^ lb[1] ^ lb[2] ^ lb[3]) == lb[7]);
     bool can_coast = (r->state == 1) && (r->last_lich >= 0) && is_superframe((uint8_t)r->last_lich) &&
                      (r->coasted < COAST_FRAMES_MAX);
     int rf = NXDN_LICH_RF(f.lich);
