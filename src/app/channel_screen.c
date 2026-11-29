@@ -72,6 +72,7 @@
 #include "quick_keys.h"
 #include "tx_target.h"
 #include "number_entry.h"
+#include "ysf_hash.h"
 #include "fm_radio.h"
 #include "contacts.h"
 #include "aprs.h"
@@ -470,6 +471,7 @@ static void enter(void *arg)
     int current = (settings_valid() && (settings.current_zone >= 0)) ? settings.current_zone : 0;
 
     (void)arg;
+    ysf_hash_cancel();
     green_down = false;
     red_down = false;
     direct_channel = 0;
@@ -878,6 +880,23 @@ static bool handle(const ui_event_t *ev)
 {
     if (lock_screen_filter(ev)) {
         return false;
+    }
+    if (has_channel) {
+        ysf_hash_result_t hash =
+            ysf_hash_event(ev, channel.mode == CODEPLUG_MODE_YSF, scan.active,
+                           keymap_action(ev, KEYMAP_SCREEN_CHANNEL) == KEYMAP_NUMBER_ENTRY);
+
+        if (hash == YSF_HASH_WAIT) {
+            return true;
+        }
+        if (hash == YSF_HASH_DOUBLE) {
+            ui_push(&number_entry_screen, NUMBER_ENTRY_YSF_ROOM);
+            return true;
+        }
+        if (hash == YSF_HASH_SINGLE) {
+            do_action(KEYMAP_NUMBER_ENTRY);
+            return true;
+        }
     }
 
     switch (ev->type) {
