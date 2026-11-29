@@ -392,10 +392,13 @@ static bool frame_decode(const nxdn_rx *r, int32_t t0, int polarity, int32_t c, 
         f.lich = (uint8_t)((f.lich << 1) | lb[k]);
     }
     f.lich_ok = ((lb[0] ^ lb[1] ^ lb[2] ^ lb[3]) == lb[7]) && (inner_syms <= 1);
+    bool can_coast = (r->state == 1) && (r->last_lich >= 0) && is_superframe((uint8_t)r->last_lich) &&
+                     (r->coasted < COAST_FRAMES_MAX);
     int rf = NXDN_LICH_RF(f.lich);
-    if (f.lich_ok && ((rf == 1) || (rf == 2))) { // traffic: SACCH + two halves
+    bool traffic = f.lich_ok ? ((rf == 1) || (rf == 2)) : can_coast;
+    if (traffic) { // traffic: SACCH + two halves
         f.sacch_ok = sacch(&p[LICH_SYMS], &f.sacch_sr, &f.sacch_data);
-        int option = NXDN_LICH_OPTION(f.lich);
+        int option = f.lich_ok ? NXDN_LICH_OPTION(f.lich) : NXDN_LICH_OPTION(r->last_lich);
         for (int h = 0; h < 2; h++) {
             const int16_t *half = &p[LICH_SYMS + SACCH_SYMS + h * 2 * VCH_SYMS];
             bool is_facch = false;
@@ -413,10 +416,8 @@ static bool frame_decode(const nxdn_rx *r, int32_t t0, int polarity, int32_t c, 
         }
     }
     *out = f;
-    // a frame: a traffic one whose SACCH or a FACCH1 CRC holds (the LICH's parity alone passes noise one time in two,
-    // and a control channel's had no check: idle noise taken for frames held the lock on it when a call began, its
-    // first frames then lost while the lock ran out, 2026-11-20)
-    return f.lich_ok && ((rf == 1) || (rf == 2)) && (f.sacch_ok || f.facch_ok);
+    // a frame: a traffic one whose SACCH or a FACCH1 CRC holds, or coasting during an active superframe call
+    return (f.lich_ok && ((rf == 1) || (rf == 2)) && (f.sacch_ok || f.facch_ok)) || (can_coast && f.halves);
 }
 
 static void deliver(nxdn_rx *r, const nxdn_frame_t *f)
