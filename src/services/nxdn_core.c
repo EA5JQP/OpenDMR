@@ -589,10 +589,18 @@ static void process(nxdn_rx *r)
             nxdn_frame_t f;
             if (frame_decode(r, r->t0, r->polarity, bc, &f)) {
                 r->unchecked = 0;
+                if (f.lich_ok) {
+                    r->last_lich = (int8_t)f.lich;
+                    r->coasted = 0;
+                } else if (r->last_lich >= 0) {
+                    r->coasted++;
+                }
             } else if (++r->unchecked >= MAX_UNCHECKED) { // an FSW, nothing in the frame checked: noise
                 r->state = 0;
                 r->hunt_t = r->t0 + NXDN_FRAME_SYMS * r->period;
                 r->hunt_first = -1;
+                r->last_lich = -1;
+                r->coasted = 0;
                 r->lost_sync++;
                 deliver(r, &f);
                 continue;
@@ -602,6 +610,8 @@ static void process(nxdn_rx *r)
             r->state = 0;
             r->hunt_t = r->t0;
             r->hunt_first = -1;
+            r->last_lich = -1;
+            r->coasted = 0;
             r->lost_sync++;
             continue;
         }
