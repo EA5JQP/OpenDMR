@@ -411,9 +411,12 @@ static volatile bool dtmf_pending;
 
 // The gateway needs the same symbol in at least three consecutive slices (CDTMF::decodeVDMode2Slice()) and a
 // symbol-free frame between digits to release the previous one. Four 100 ms frames per digit and one silence frame
-// between them also survive a frame lost on the air; about 3 seconds for the six-digit command.
+// between them also survive a frame lost on the air; with the lead below about 4 seconds for the six-digit command.
 #define DTMF_FRAMES_PER_DIGIT 4
 #define DTMF_GAP_FRAMES       1
+// Silence frames after the header, before the first digit: a hotspot coming from idle with DMR and YSF both enabled
+// (MMDVM) missed ~0.9 s of the start whatever the preamble (late entry), the '#' with it. A command is not in a hurry
+#define DTMF_LEAD_FRAMES 10
 
 // The whole command is ~30 frames (~14400 dibits), far more than the 4096-dibit TX FIFO. Key the transmitter as soon
 // as the FIFO is full enough, then append the remaining frames while the modem drains it (as the voice transmit()
@@ -469,6 +472,16 @@ static void dtmf_data(void)
     int fn = 0;
     uint8_t dch[10];
     static const uint8_t silence[5][9] = {{0}};
+    for (int lead_frame = 0; lead_frame < DTMF_LEAD_FRAMES; lead_frame++) {
+        f.fn = (uint8_t)fn;
+        ysf_vd2_dch(fn, dst, src, NULL, dch);
+        ysf_tx_vd2(&f, dch, silence, tx_dibits);
+        dtmf_put_frame(tx_dibits);
+        if (dtmf_abort) {
+            goto done;
+        }
+        fn = (fn >= 6) ? 0 : fn + 1;
+    }
     for (uint8_t i = 0; i < length; i++) {
         if (dtmf_abort) {
             goto done;
