@@ -376,8 +376,11 @@ static bool read_handle(const ui_event_t *ev)
                 ask_delete(read_box, read_index, true);
                 return false;
             }
-            if (read_box == SMS_OUTBOX) { // sent again, as it was
-                if (sms_send(msg.dst, msg.group, msg.peer, msg.text)) {
+            if (read_box == SMS_OUTBOX) { // sent again, as it was; in its own mode only (a DMR one on M17: to all)
+                codeplug_channel_t channel;
+                bool same_mode = radio_get_channel(&channel) &&
+                                 (channel.mode == ((msg.mode == SMS_MODE_M17) ? CODEPLUG_MODE_M17 : CODEPLUG_MODE_DMR));
+                if (same_mode && sms_send(msg.dst, msg.group, msg.peer, msg.text)) {
                     ui_notify(TEXT_SMS, TEXT_SMS_SENDING, UI_NOTICE_TX, 3000);
                     ui_pop(); // back to the outbox: the new one on top
                 } else {
