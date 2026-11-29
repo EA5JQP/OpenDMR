@@ -388,10 +388,10 @@ static bool frame_decode(const nxdn_rx *r, int32_t t0, int polarity, int32_t c, 
     bool can_coast = (r->state == 1) && (r->last_lich >= 0) && is_superframe((uint8_t)r->last_lich) &&
                      (r->coasted < COAST_FRAMES_MAX);
     int rf = NXDN_LICH_RF(f.lich);
-    bool traffic = f.lich_ok ? ((rf == 1) || (rf == 2)) : can_coast;
-    if (traffic) { // traffic: SACCH + two halves
+    bool lich_traffic = f.lich_ok && ((rf == 1) || (rf == 2));
+    if (lich_traffic || can_coast) { // traffic: SACCH + two halves
         f.sacch_ok = sacch(&p[LICH_SYMS], &f.sacch_sr, &f.sacch_data);
-        int option = f.lich_ok ? NXDN_LICH_OPTION(f.lich) : NXDN_LICH_OPTION(r->last_lich);
+        int option = lich_traffic ? NXDN_LICH_OPTION(f.lich) : NXDN_LICH_OPTION(r->last_lich);
         for (int h = 0; h < 2; h++) {
             const int16_t *half = &p[LICH_SYMS + SACCH_SYMS + h * 2 * VCH_SYMS];
             bool is_facch = false;
@@ -410,7 +410,7 @@ static bool frame_decode(const nxdn_rx *r, int32_t t0, int polarity, int32_t c, 
     }
     *out = f;
     // a frame: a traffic one whose SACCH or a FACCH1 CRC holds, or coasting during an active superframe call
-    return (f.lich_ok && ((rf == 1) || (rf == 2)) && (f.sacch_ok || f.facch_ok)) || (can_coast && f.halves);
+    return (lich_traffic && (f.sacch_ok || f.facch_ok)) || (can_coast && f.halves);
 }
 
 static void deliver(nxdn_rx *r, const nxdn_frame_t *f)
@@ -589,7 +589,8 @@ static void process(nxdn_rx *r)
             nxdn_frame_t f;
             if (frame_decode(r, r->t0, r->polarity, bc, &f)) {
                 r->unchecked = 0;
-                if (f.lich_ok) {
+                int rf = NXDN_LICH_RF(f.lich);
+                if (f.lich_ok && ((rf == 1) || (rf == 2)) && (f.sacch_ok || f.facch_ok)) {
                     r->last_lich = (int8_t)f.lich;
                     r->coasted = 0;
                 } else if (r->last_lich >= 0) {
