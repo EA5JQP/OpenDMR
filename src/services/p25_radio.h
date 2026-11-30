@@ -61,7 +61,8 @@ uint32_t p25_call_tg_or_pc(const p25_call_t *call);
 // receive after it is released and the last data unit is out
 void p25_radio_transmit(bool on);
 // The channel's NAC (transmitted; received: only calls with it, CODEPLUG_P25_NAC_RX_ANY / 0xF7F any) and the talk
-// group transmitted to (tx_target.c; 0: none, 1 then)
+// group transmitted to (tx_target.c; 0: none, 1 then). P25 trunk following uses the channel's RX group list as
+// an allowlist when it is configured, and otherwise follows this target.
 void p25_radio_set_target(uint16_t nac, uint16_t tgid);
 void p25_ev_log(uint16_t event, uint16_t arg); // the delay log (p25_radio.c), also for DMR to compare
 bool p25_radio_transmitting(void); // asked, or still sending

@@ -197,7 +197,7 @@ comes the talk group, with the NAC on the right of its line (e.g. `NAC 293`).
 <a id="p25-trunk-following"></a>**P25 trunk following** (Phase 1, receive only): with Options → Radio options → P25 trunking on, set a P25
 channel to **RX only**, its frequency to the system's control channel, its talk group to the one to listen to and its
 NAC to the system's (`F7E` if unknown). On the control channel the radio reads the band plan and the voice channel
-grants; a grant for that talk group takes it to the voice channel, and at the end of the call (a terminator, or about
+grants; a grant for that talk group (or, if the channel has an RX group list, for any group in the list) takes it to the voice channel, and at the end of the call (a terminator, or about
 0.4 s without voice) it goes back to the control channel. One talk group only; no registration, no affiliation and no
 transmitting on the system. Standard messages only (vendor grants such as Motorola's are not followed), no Phase 2
 (TDMA). Not while scanning or changing channels; turned off during a call, that call still ends on the control

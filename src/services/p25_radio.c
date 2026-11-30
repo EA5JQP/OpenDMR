@@ -254,6 +254,30 @@ void p25_radio_set_target(uint16_t nac, uint16_t tgid)
     tx_tgid = (tgid != 0) ? tgid : 1;
 }
 
+static bool grant_matches_rx_group(const p25_group_grant *grant, bool *configured)
+{
+    codeplug_channel_t channel;
+    codeplug_rx_group_t group;
+    codeplug_contact_t contact;
+
+    *configured = false;
+    if (grant->group_id == 0) { // never a group to follow, whatever the list
+        return false;
+    }
+    if (!radio_get_channel(&channel) || (channel.rx_group_list == 0) ||
+        !codeplug_get_rx_group(channel.rx_group_list, &group)) {
+        return false;
+    }
+    *configured = true;
+    for (int i = 0; i < group.contact_count; i++) {
+        if (codeplug_get_contact(group.contacts[i], &contact) &&
+            (contact.call_type == CODEPLUG_CALL_GROUP) && (contact.id == grant->group_id)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // A voice frame decoded into the playback's queue (an encrypted call's: not played, no key)
 static void voice(const uint8_t imbe[18])
 {
@@ -276,7 +300,12 @@ static void voice(const uint8_t imbe[18])
 static bool follow_grant(const p25_group_grant *grant, uint16_t nac)
 {
     uint64_t frequency_hz;
-    if (!p25_group_grant_matches_target(grant, tx_tgid) ||
+    bool rx_group_configured;
+    bool target_matches = grant_matches_rx_group(grant, &rx_group_configured);
+    if (!rx_group_configured) {
+        target_matches = p25_group_grant_matches_target(grant, tx_tgid);
+    }
+    if (!target_matches ||
         !p25_band_plan_frequency(&band_plan, grant->channel_id, grant->channel_number, &frequency_hz) ||
         (frequency_hz / 10 > UINT32_MAX)) {
         return false;
