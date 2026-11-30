@@ -53,6 +53,7 @@
 #include "imbe.h"
 #include "imbe_fx.h"
 #include "p25_frame.h"
+#include "p25_trunking.h"
 #include "p25_phy.h"
 #include "p25_demod.h"
 #include "p25_radio.h"
@@ -88,10 +89,15 @@ static p25_rx rx OVERLAY_BSS;
 static int ldu_voiced; // voice frames of the LDU coming in decoded already (receive())
 static imbe_decoder dec OVERLAY_BSS;
 static int16_t pcm[PCM_FRAMES][IMBE_N] OVERLAY_BSS;
+static p25_band_plan band_plan OVERLAY_BSS;
 static uint8_t tap_dibits[144];
 static int tap_n;
 
 static p25_call_t call;
+static uint32_t control_frequency;
+static volatile bool retune_reset;
+static bool trunk_follow_enabled;
+static bool following_call;
 static TickType_t last_ldu;
 static volatile TickType_t heard_at; // a data unit with the channel's NAC decoded (p25_radio_heard_within())
 static volatile bool heard;
@@ -190,6 +196,7 @@ static void call_publish(void)
 
 static void call_end(void)
 {
+    bool restore_control = following_call;
     if (call.active) {
         p25_call_log_t *l = &p25_call_log[p25_call_log_head % P25_CALL_LOG];
         l->start_ms = call_start_ms;
@@ -207,7 +214,11 @@ static void call_end(void)
         p25_call_log_head++;
     }
     call.active = false;
+    following_call = false;
     voice_play_end(); // what is queued played out, then the speaker off
+    if (restore_control && control_frequency != 0) {
+        radio_p25_follow_frequency(control_frequency);
+    }
     call_publish();
 }
 
@@ -255,6 +266,52 @@ static void voice(const uint8_t imbe[18])
         return;
     }
     voice_play_put();
+}
+
+static bool follow_grant(const p25_group_grant *grant, uint16_t nac)
+{
+    uint64_t frequency_hz;
+    if (!p25_group_grant_matches_target(grant, tx_tgid) ||
+        !p25_band_plan_frequency(&band_plan, grant->channel_id, grant->channel_number, &frequency_hz) ||
+        (frequency_hz / 10 > UINT32_MAX)) {
+        return false;
+    }
+    uint32_t frequency = (uint32_t)(frequency_hz / 10);
+    if (!codeplug_frequency_is_valid(frequency) || (frequency == control_frequency) ||
+        !radio_p25_follow_frequency(frequency)) {
+        return false;
+    }
+
+    following_call = true;
+    call_begin();
+    call.nac = nac;
+    call.tgid = grant->group_id;
+    call.src = grant->source_id;
+    call.dst = 0;
+    call.lco = 0;
+    call.encrypted = (grant->service_options & 0x40) != 0;
+    last_ldu = xTaskGetTickCount();
+    call_publish();
+    return true;
+}
+
+static void tsdu(const p25_frame *frame)
+{
+    if (!trunk_follow_enabled || following_call) {
+        return;
+    }
+    for (int i = 0; i < frame->ntsbk; i++) {
+        p25_band_plan_update(&band_plan, &frame->tsbk[i]);
+    }
+    p25_group_grant grants[2];
+    for (int i = 0; i < frame->ntsbk; i++) {
+        int count = p25_group_grants(&frame->tsbk[i], grants);
+        for (int j = 0; j < count; j++) {
+            if (follow_grant(&grants[j], frame->nac)) {
+                return;
+            }
+        }
+    }
 }
 
 static void unit(int duid)
@@ -306,6 +363,9 @@ static void unit(int duid)
         if (call.active) {
             call_end(); // the voice queued plays out
         }
+        break;
+    case P25_DUID_TSDU:
+        tsdu(f);
         break;
     default:
         break;
@@ -385,6 +445,14 @@ static void rx_init(void)
 
 static void samples(int16_t *x, int n)
 {
+    if (retune_reset) {
+        retune_reset = false;
+        p25_demod_init(&dm, on_dibit, NULL);
+        p25_rx_init(&rx, P25_NAC_ANY);
+        imbe_dec_init(&dec);
+        ldu_voiced = 0;
+        tap_n = 0;
+    }
     p25_demod_samples(&dm, x, n);
 }
 
@@ -550,6 +618,11 @@ bool p25_radio_heard_within(uint32_t ms)
 
 void p25_radio_start(void)
 {
+    p25_band_plan_reset(&band_plan);
+    control_frequency = radio_rx_frequency();
+    trunk_follow_enabled = radio_p25_follow_allowed();
+    following_call = false;
+    retune_reset = false;
     if (afrx_start(&ops)) {
         heard = false;
         memset(&published, 0, sizeof(published));
@@ -563,7 +636,14 @@ void p25_radio_stop(void)
     }
     afrx_stop();
     call.active = false;
+    following_call = false;
+    retune_reset = false;
     call_publish();
+}
+
+void p25_radio_rx_retuned(void)
+{
+    retune_reset = true;
 }
 
 uint32_t p25_call_tg_or_pc(const p25_call_t *c)
