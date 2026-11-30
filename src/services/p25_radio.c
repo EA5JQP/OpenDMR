@@ -63,6 +63,7 @@
 #include "dmr_ids.h"
 #include "voice_play.h"
 #include "afrx.h"
+#include "extra_options.h"
 
 #define PCM_FRAMES     20 // 400 ms of decoded voice
 #define PLAY_START     3  // frames queued before the playback starts: they come as their parts of the LDU are in, a
@@ -96,8 +97,11 @@ static int tap_n;
 static p25_call_t call;
 static uint32_t control_frequency;
 static volatile bool retune_reset;
-static bool trunk_follow_enabled;
+static bool trunk_follow_enabled; // an RX-only channel, not scanning: may follow grants (the option decides)
 static bool following_call;
+static volatile TickType_t tsdu_at; // the last TSDU decoded with trunk following on
+static volatile bool tsdu_heard;
+static bool control_shown; // what the screens were told (poll())
 static TickType_t last_ldu;
 static volatile TickType_t heard_at; // a data unit with the channel's NAC decoded (p25_radio_heard_within())
 static volatile bool heard;
@@ -214,6 +218,7 @@ static void call_end(void)
         p25_call_log_head++;
     }
     call.active = false;
+    call.voice_freq = 0;
     following_call = false;
     voice_play_end(); // what is queued played out, then the speaker off
     if (restore_control && control_frequency != 0) {
@@ -290,6 +295,7 @@ static bool follow_grant(const p25_group_grant *grant, uint16_t nac)
     call.dst = 0;
     call.lco = 0;
     call.encrypted = (grant->service_options & 0x40) != 0;
+    call.voice_freq = frequency;
     last_ldu = xTaskGetTickCount();
     call_publish();
     return true;
@@ -297,9 +303,12 @@ static bool follow_grant(const p25_group_grant *grant, uint16_t nac)
 
 static void tsdu(const p25_frame *frame)
 {
-    if (!trunk_follow_enabled || following_call) {
+    // The option starts following; turned off during a call, the call still ends on the control channel
+    if (!trunk_follow_enabled || following_call || !extra_option(EXTRA_OPTION_P25_TRUNK_FOLLOW)) {
         return;
     }
+    tsdu_at = xTaskGetTickCount();
+    tsdu_heard = true;
     for (int i = 0; i < frame->ntsbk; i++) {
         p25_band_plan_update(&band_plan, &frame->tsbk[i]);
     }
@@ -458,6 +467,13 @@ static void samples(int16_t *x, int n)
 
 static void poll(void)
 {
+    bool control = p25_radio_control_heard();
+
+    if (control != control_shown) { // the "CC" by the NAC: drawn again
+        control_shown = control;
+        ui_event_t ev = {.type = UI_EVENT_DATA, .what = UI_DATA_SIGNAL};
+        ui_post(&ev);
+    }
     if (call.active && ((xTaskGetTickCount() - last_ldu) >= pdMS_TO_TICKS(CALL_TIMEOUT))) {
         call_end();
     }
@@ -623,6 +639,8 @@ void p25_radio_start(void)
     trunk_follow_enabled = radio_p25_follow_allowed();
     following_call = false;
     retune_reset = false;
+    tsdu_heard = false;
+    control_shown = false;
     if (afrx_start(&ops)) {
         heard = false;
         memset(&published, 0, sizeof(published));
@@ -644,6 +662,14 @@ void p25_radio_stop(void)
 void p25_radio_rx_retuned(void)
 {
     retune_reset = true;
+}
+
+bool p25_radio_control_heard(void)
+{
+    if (!trunk_follow_enabled || !extra_option(EXTRA_OPTION_P25_TRUNK_FOLLOW)) {
+        return false;
+    }
+    return following_call || (tsdu_heard && ((xTaskGetTickCount() - tsdu_at) < pdMS_TO_TICKS(1000)));
 }
 
 uint32_t p25_call_tg_or_pc(const p25_call_t *c)

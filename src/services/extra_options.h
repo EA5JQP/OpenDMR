@@ -38,6 +38,7 @@
 #define EXTRA_OPTION_HIDE_RECENT_CALLERS (1UL << 2) // the channel screen's last two callers (off: shown)
 #define EXTRA_OPTION_AUTO_TIMEZONE       (1UL << 3)
 #define EXTRA_OPTION_HIDE_FREQUENCY      (1UL << 4) // the channel screen's RX / TX frequencies (off: shown)
+#define EXTRA_OPTION_P25_TRUNK_FOLLOW    (1UL << 5) // RX-only P25 channels follow trunk grants (p25_radio.c)
 
 // APRS "Send via": bits 1..2 of the same block, a 2 bit value (0: AFSK, 1: DMR, 2: both)
 #define APRS_VIA_AFSK 0u
