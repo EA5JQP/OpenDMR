@@ -83,7 +83,8 @@ volatile uint32_t ysf_tx_lead = 192;
 volatile uint32_t ysf_tx_low_power;    // not 0: 50 mW (tests with the radios side by side)
 volatile uint32_t ysf_tx_stats[4];     // calls, frames, the longest AMBE encoding (us), underruns (the last call's)
 
-static const p25_demod_sync DEMOD_SYNC = {YSF_SYNC, YSF_SYNC_DIBITS, 17}; // hunting: 17 of 20 signs right
+// hunting: 17 of 20 signs right; the equaliser's middle tap YSF's (p25_demod.h)
+static const p25_demod_sync DEMOD_SYNC = {YSF_SYNC, YSF_SYNC_DIBITS, 17, 259};
 
 static p25_demod dm OVERLAY_BSS;
 static ysf_rx rx OVERLAY_BSS;
@@ -303,6 +304,16 @@ static void rx_init(void)
     vocoderReset();
 }
 
+// p25_phy_tx_put() has no room check: a frame put into a full FIFO would wrap and corrupt the stream the modem
+// sends. One frame plus a block of margin leaves the interrupt room to take the last block of the previous frame.
+static void tx_put_frame(const uint8_t *d)
+{
+    while (p25_phy_tx_room() < YSF_FRAME_DIBITS + 144) {
+        vTaskDelay(pdMS_TO_TICKS(2));
+    }
+    p25_phy_tx_put(d, YSF_FRAME_DIBITS);
+}
+
 /* A transmission while the PTT stays held (afrx.c: the call ended, the playback and the recording off): the preamble
    and the header into the FIFO and the transmitter keyed (the first V/D frame comes 5 mic frames and their encoding
    later, ~110 ms: the preamble and the header cover that); then a frame for every 5 mic frames. The PTT released:
@@ -324,12 +335,15 @@ static void transmit(void)
     uint32_t lead = (ysf_tx_lead > TX_LEAD_MAX) ? TX_LEAD_MAX : ysf_tx_lead;
     while (lead > 0) {
         uint32_t k = (lead > YSF_FRAME_DIBITS) ? YSF_FRAME_DIBITS : lead;
+        while (p25_phy_tx_room() < YSF_FRAME_DIBITS + 144) {
+            vTaskDelay(pdMS_TO_TICKS(2));
+        }
         ysf_tx_preamble(tx_dibits, (int)k);
         p25_phy_tx_put(tx_dibits, (int)k);
         lead -= k;
     }
     ysf_tx_hc_tc(&f, YSF_FI_HC, dst, src, tx_dibits);
-    p25_phy_tx_put(tx_dibits, YSF_FRAME_DIBITS);
+    tx_put_frame(tx_dibits);
     bool started = afrx_fifo_key(ysf_tx_low_power != 0);
     p25_ev_log(61, started); // the preamble and the header in, keyed
     int16_t mic[160];
@@ -370,7 +384,7 @@ static void transmit(void)
         f.fn = (uint8_t)fn;
         ysf_vd2_dch(fn, dst, src, NULL, dch);
         ysf_tx_vd2(&f, dch, (const uint8_t(*)[9])tx_ambe, tx_dibits);
-        p25_phy_tx_put(tx_dibits, YSF_FRAME_DIBITS);
+        tx_put_frame(tx_dibits);
         if (ysf_tx_stats[1] < 3) {
             p25_ev_log(64, (uint16_t)ysf_tx_stats[1]); // a V/D frame into the FIFO (arg: its number in the call)
         }
@@ -379,12 +393,157 @@ static void transmit(void)
     }
     if (started) {
         ysf_tx_hc_tc(&f, YSF_FI_TC, dst, src, tx_dibits);
-        p25_phy_tx_put(tx_dibits, YSF_FRAME_DIBITS);
+        tx_put_frame(tx_dibits);
     }
     uint32_t underruns = afrx_fifo_finish(started);
     if (started) {
         ysf_tx_stats[3] = underruns;
     }
+}
+
+/* ---- a Wires-X room command (DTMF in the voice channels of V/D mode 2 frames) ----
+   Sent as a one-shot data transmission through the receiver's task, like M17's packet mode: the frames go into the
+   FIFO, the PTT is keyed once, then the last blocks are sent and the transmitter released. No audio is encoded and
+   no DG-ID is touched: the hotspot's gateway reads the digits and switches the room itself. */
+static const afrx_ops_t ops;
+static uint8_t dtmf_seq[CODEPLUG_DTMF_CODE_LENGTH];
+static uint8_t dtmf_len;
+static volatile bool dtmf_pending;
+
+// The gateway needs the same symbol in at least three consecutive slices (CDTMF::decodeVDMode2Slice()) and a
+// symbol-free frame between digits to release the previous one. Four 100 ms frames per digit and one silence frame
+// between them also survive a frame lost on the air; with the lead below about 4 seconds for the six-digit command.
+#define DTMF_FRAMES_PER_DIGIT 4
+#define DTMF_GAP_FRAMES       1
+// Silence frames after the header, before the first digit: a hotspot coming from idle with DMR and YSF both enabled
+// (MMDVM) missed ~0.9 s of the start whatever the preamble (late entry), the '#' with it. A command is not in a hurry
+#define DTMF_LEAD_FRAMES 10
+
+// The whole command is ~30 frames (~14400 dibits), far more than the 4096-dibit TX FIFO. Key the transmitter as soon
+// as the FIFO is full enough, then append the remaining frames while the modem drains it (as the voice transmit()
+// does). Waiting for room before keying would hang forever and leave tx_busy set: the next attempt then failed.
+static bool dtmf_keyed, dtmf_abort;
+
+static void dtmf_put_frame(const uint8_t *dibits)
+{
+    if (!dtmf_keyed && (p25_phy_tx_room() < YSF_FRAME_DIBITS + 144)) {
+        dtmf_keyed = afrx_fifo_key(ysf_tx_low_power != 0);
+        if (!dtmf_keyed) {
+            dtmf_abort = true;
+            return;
+        }
+    }
+    while (p25_phy_tx_room() < YSF_FRAME_DIBITS + 144) {
+        vTaskDelay(pdMS_TO_TICKS(2));
+    }
+    p25_phy_tx_put(dibits, YSF_FRAME_DIBITS);
+}
+
+static void dtmf_data(void)
+{
+    uint8_t length = dtmf_len;
+
+    if (length == 0) {
+        dtmf_pending = false;
+        return;
+    }
+    afrx_fifo_prepare(ysf_tx_dev);
+    dtmf_keyed = false;
+    dtmf_abort = false;
+    char src[16];
+    codeplug_get_radio_name(src);
+    src[YSF_CALL_LEN] = 0;
+    const char *dst = "**********"; // ALL, as the voice calls
+    ysf_fich_t f = {.fi = YSF_FI_HC, .cs = 2, .cm = 0, .ft = 6, .dev = 0, .dt = YSF_DT_VD2,
+                    .sc = (uint8_t)(tx_dgid & 0x7F)};
+
+    uint32_t lead = (ysf_tx_lead > TX_LEAD_MAX) ? TX_LEAD_MAX : ysf_tx_lead;
+    while (lead > 0) {
+        uint32_t k = (lead > YSF_FRAME_DIBITS) ? YSF_FRAME_DIBITS : lead;
+        while (p25_phy_tx_room() < YSF_FRAME_DIBITS + 144) {
+            vTaskDelay(pdMS_TO_TICKS(2));
+        }
+        ysf_tx_preamble(tx_dibits, (int)k);
+        p25_phy_tx_put(tx_dibits, (int)k);
+        lead -= k;
+    }
+    ysf_tx_hc_tc(&f, YSF_FI_HC, dst, src, tx_dibits);
+    dtmf_put_frame(tx_dibits);
+
+    int fn = 0;
+    uint8_t dch[10];
+    static const uint8_t silence[5][9] = {{0}};
+    for (int lead_frame = 0; lead_frame < DTMF_LEAD_FRAMES; lead_frame++) {
+        f.fn = (uint8_t)fn;
+        ysf_vd2_dch(fn, dst, src, NULL, dch);
+        ysf_tx_vd2(&f, dch, silence, tx_dibits);
+        dtmf_put_frame(tx_dibits);
+        if (dtmf_abort) {
+            goto done;
+        }
+        fn = (fn >= 6) ? 0 : fn + 1;
+    }
+    for (uint8_t i = 0; i < length; i++) {
+        if (dtmf_abort) {
+            goto done;
+        }
+        for (int repeat = 0; repeat < DTMF_FRAMES_PER_DIGIT; repeat++) {
+            f.fn = (uint8_t)fn;
+            ysf_vd2_dch(fn, dst, src, NULL, dch);
+            ysf_tx_vd2_dtmf(&f, dch, dtmf_seq[i], tx_dibits);
+            dtmf_put_frame(tx_dibits);
+            if (dtmf_abort) {
+                goto done;
+            }
+            fn = (fn >= 6) ? 0 : fn + 1;
+        }
+        // Without a gap the decoder keeps the key pressed and ignores the following digits.
+        for (int gap = 0; (i + 1 < length) && (gap < DTMF_GAP_FRAMES); gap++) {
+            f.fn = (uint8_t)fn;
+            ysf_vd2_dch(fn, dst, src, NULL, dch);
+            ysf_tx_vd2(&f, dch, silence, tx_dibits);
+            dtmf_put_frame(tx_dibits);
+            if (dtmf_abort) {
+                goto done;
+            }
+            fn = (fn >= 6) ? 0 : fn + 1;
+        }
+    }
+    // The end of transmission commits the sequence in the gateway (CDTMF::decodeVDMode2Slice(), end = true).
+    ysf_tx_hc_tc(&f, YSF_FI_TC, dst, src, tx_dibits);
+    if (!dtmf_keyed) {
+        dtmf_keyed = afrx_fifo_key(ysf_tx_low_power != 0);
+        if (!dtmf_keyed) {
+            goto done;
+        }
+    }
+    dtmf_put_frame(tx_dibits);
+
+done:
+    afrx_fifo_finish(dtmf_keyed);
+    dtmf_pending = false;
+}
+
+bool ysf_radio_send_dtmf(const uint8_t *code)
+{
+    uint8_t length = 0;
+
+    if (code == NULL) {
+        return false;
+    }
+    while ((length < CODEPLUG_DTMF_CODE_LENGTH) && (code[length] != 0xFF)) {
+        length++;
+    }
+    if ((length == 0) || dtmf_pending || afrx_transmitting() || !afrx_running(&ops)) {
+        return false;
+    }
+    for (uint8_t i = 0; i < length; i++) {
+        dtmf_seq[i] = (uint8_t)(code[i] & 0x0F);
+    }
+    dtmf_len = length;
+    dtmf_pending = true;
+    afrx_data();
+    return true;
 }
 
 void ysf_radio_set_dgid(uint8_t dgid)
@@ -433,6 +592,7 @@ static const afrx_ops_t ops = {
     .poll = poll,
     .end_call = end_call,
     .transmit = transmit,
+    .data = dtmf_data,
     .stats = {
         .halves = &ysf_radio_stats.halves,
         .missed = &ysf_radio_stats.missed_halves,

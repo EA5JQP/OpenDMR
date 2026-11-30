@@ -85,6 +85,7 @@
 #include "keymap.h"
 #include "quick_keys.h"
 #include "tx_target.h"
+#include "ysf_hash.h"
 #include "number_entry.h"
 #include "fm_radio.h"
 #include "scan.h"
@@ -472,7 +473,7 @@ int vfo_screen_scanning(void)
 // Skipped with * (nuisance delete, scan_skipped_frequencies): until cleared in the quick menu or power off
 static bool scan_skipped(uint32_t frequency)
 {
-    return scan_skipped_has(&scan_skipped_frequencies, frequency) || scan_saved_has(frequency);
+    return scan_skipped_has(&scan_skipped_frequencies, frequency) || scan_skip_has(frequency);
 }
 
 // One VFO step on in the scan direction, round within the limits (skipped frequencies left out); 0: none left
@@ -626,6 +627,7 @@ static void change_squelch(int direction)
 static void enter(void *arg)
 {
     (void)arg;
+    ysf_hash_cancel();
     set_home_mode(true);
     green_down = red_down = false;
     held = 0;
@@ -634,6 +636,7 @@ static void enter(void *arg)
 
 static void leave(void)
 {
+    ysf_hash_cancel();
     scan_stop(&scan);
     digit_entry_stop(&entry);
 }
@@ -812,7 +815,7 @@ static bool handle_event(const ui_event_t *ev)
                     (void)keymap_action(ev, KEYMAP_SCREEN_VFO);
                     return true;
                 case SCAN_KEY_SKIP_SAVED:
-                    ui_key_beep(scan_saved_add(vfo()->rx_freq) ? SOUND_ACK : SOUND_ERROR);
+                    ui_key_beep(scan_skip_add(vfo()->rx_freq) ? SOUND_ACK : SOUND_ERROR);
                     // fall through
                 case SCAN_KEY_USED:
                 case SCAN_KEY_STOPPED:
@@ -865,6 +868,23 @@ static bool handle(const ui_event_t *ev)
 
     if (lock_screen_filter(ev)) {
         return false;
+    }
+    {
+        ysf_hash_result_t hash =
+            ysf_hash_event(ev, (vfo()->mode == CODEPLUG_MODE_YSF), scan.active || tone_scan.active,
+                           keymap_action(ev, KEYMAP_SCREEN_VFO) == KEYMAP_NUMBER_ENTRY);
+
+        if (hash == YSF_HASH_WAIT) {
+            return true;
+        }
+        if (hash == YSF_HASH_DOUBLE) {
+            ui_push(&number_entry_screen, NUMBER_ENTRY_YSF_ROOM);
+            return true;
+        }
+        if (hash == YSF_HASH_SINGLE) {
+            do_action(KEYMAP_NUMBER_ENTRY);
+            return true;
+        }
     }
     if (tone_scan.active && ((ev->type == UI_EVENT_KEY_PRESS) || (ev->type == UI_EVENT_ROTARY))) {
         tone_scan.active = false; // a key stops it, on the tone it was at
@@ -1047,8 +1067,8 @@ static void draw(void)
                  (unsigned long)((low % 100000) / 100), (unsigned long)(high / 100000),
                  (unsigned long)((high % 100000) / 100));
         draw_info_line(TX_Y + 10, text(TEXT_SCAN), buffer);
-        if (scan_skipped_frequencies.count + scan_saved_count()) { // nuisance delete: how many are left out
-            snprintf(buffer, sizeof(buffer), "%u", (unsigned)(scan_skipped_frequencies.count + scan_saved_count()));
+        if (scan_skipped_frequencies.count + scan_skip_count()) { // nuisance delete: how many are left out
+            snprintf(buffer, sizeof(buffer), "%u", (unsigned)(scan_skipped_frequencies.count + scan_skip_count()));
             draw_info_line(TX_Y + 34, text(TEXT_SCAN_SKIPPED), buffer);
         }
     } else {

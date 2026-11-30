@@ -48,6 +48,7 @@
 #include <string.h>
 
 #include "ysf_core.h"
+#include "crc.h"
 #include "ambe.h"
 #include "p25_fec.h"
 
@@ -80,18 +81,6 @@ static void put_bit(uint8_t *dib, int pos, int b)
 {
     uint8_t m = (uint8_t)(1U << (1 - (pos & 1)));
     dib[pos >> 1] = (uint8_t)(b ? (dib[pos >> 1] | m) : (dib[pos >> 1] & ~m));
-}
-
-static uint16_t crc16(const uint8_t *d, int n)
-{
-    uint16_t c = 0;
-    for (int i = 0; i < n; i++) {
-        c ^= (uint16_t)(d[i] << 8);
-        for (int k = 0; k < 8; k++) {
-            c = (c & 0x8000) ? (uint16_t)((c << 1) ^ 0x1021) : (uint16_t)(c << 1);
-        }
-    }
-    return (uint16_t)~c;
 }
 
 /* ---- the convolutional code with the interleave: message bits (one a byte) <-> coded bits on the air ---- */
@@ -218,7 +207,7 @@ static void fich_put(const ysf_fich_t *f, uint8_t *frame)
 {
     uint8_t d[6];
     ysf_fich_pack(f, d);
-    uint16_t c = crc16(d, 4);
+    uint16_t c = crc16(&CRC16_DMR, d, 4);
     d[4] = (uint8_t)(c >> 8);
     d[5] = (uint8_t)c;
     for (int k = 0; k < 4; k++) { // 12 bits each: byte 0 + high nibble of 1, low nibble of 1 + byte 2, ...
@@ -255,7 +244,7 @@ static bool fich_get(const uint8_t *frame, ysf_fich_t *f, uint8_t *metric)
     }
     uint8_t d[6] = {(uint8_t)(v[0] >> 4), (uint8_t)((v[0] << 4) | (v[1] >> 8)), (uint8_t)v[1],
                     (uint8_t)(v[2] >> 4), (uint8_t)((v[2] << 4) | (v[3] >> 8)), (uint8_t)v[3]};
-    if (crc16(d, 4) != (uint16_t)((d[4] << 8) | d[5])) {
+    if (crc16(&CRC16_DMR, d, 4) != (uint16_t)((d[4] << 8) | d[5])) {
         return false;
     }
     ysf_fich_unpack(d, f);
@@ -278,7 +267,7 @@ static void dch_put(const uint8_t *data, int n, int second, uint8_t *frame)
     for (int i = 0; i < n; i++) {
         wd[i] = data[i] ^ WHITE[i];
     }
-    uint16_t c = crc16(wd, n);
+    uint16_t c = crc16(&CRC16_DMR, wd, n);
     wd[n] = (uint8_t)(c >> 8);
     wd[n + 1] = (uint8_t)c;
     bytes_to_msg(wd, n + 2);
@@ -296,7 +285,7 @@ static bool dch_get(const uint8_t *frame, int n, int second, uint8_t *data)
     unconv_il(8 * n + 16, (n == 10) ? 5 : 9);
     uint8_t wd[22];
     msg_to_bytes(wd, n + 2);
-    if (crc16(wd, n) != (uint16_t)((wd[n] << 8) | wd[n + 1])) {
+    if (crc16(&CRC16_DMR, wd, n) != (uint16_t)((wd[n] << 8) | wd[n + 1])) {
         return false;
     }
     for (int i = 0; i < n; i++) {
@@ -561,6 +550,68 @@ void ysf_tx_vd2(const ysf_fich_t *f, const uint8_t dch[10], const uint8_t voice[
         uint8_t d49[49];
         ambe_decode_frame(voice[j], d49);
         vd2_voice_put(d49, out, j);
+    }
+}
+
+/* ---- V/D mode 2 DTMF ----
+   A gateway (YSFGateway, cdTMF::decodeVDMode2Slice()) reads the raw voice channel bits of a V/D mode 2 frame: no
+   deinterleave, no whitening. Each of the five channels is 13 bytes: a signature mask and a disjoint symbol mask.
+   Tables from g4klx/YSFClients YSFGateway/DTMF.cpp (the same decoder Pi-Star and WPSD run). */
+static const uint8_t DTMF_VD2_SIG[13] = {0x08U, 0x80U, 0xC9U, 0x10U, 0x26U, 0xA0U, 0xE3U, 0x31U,
+                                          0xE2U, 0xE6U, 0xD5U, 0x08U, 0x88U};
+static const uint8_t DTMF_VD2_MASK[13] = {0xCCU, 0xCCU, 0xDDU, 0xDDU, 0xEEU, 0xEEU, 0xFFU, 0xFFU,
+                                           0xEEU, 0xEEU, 0xDDU, 0x99U, 0x98U};
+static const uint8_t DTMF_VD2_SYM_MASK[11] = {0x33U, 0x33U, 0x22U, 0x22U, 0x11U, 0x11U,
+                                               0x11U, 0x11U, 0x22U, 0x66U, 0x66U};
+static const uint8_t DTMF_VD2_SYM[16][11] = {
+    {0x33U, 0x11U, 0x22U, 0x02U, 0x00U, 0x00U, 0x01U, 0x11U, 0x00U, 0x04U, 0x62U}, // 0
+    {0x33U, 0x10U, 0x20U, 0x20U, 0x00U, 0x01U, 0x01U, 0x10U, 0x00U, 0x04U, 0x62U}, // 1
+    {0x22U, 0x23U, 0x02U, 0x02U, 0x00U, 0x10U, 0x01U, 0x01U, 0x00U, 0x04U, 0x62U}, // 2
+    {0x22U, 0x22U, 0x00U, 0x20U, 0x00U, 0x11U, 0x01U, 0x00U, 0x00U, 0x04U, 0x62U}, // 3
+    {0x11U, 0x11U, 0x22U, 0x02U, 0x01U, 0x00U, 0x00U, 0x11U, 0x00U, 0x06U, 0x44U}, // 4
+    {0x11U, 0x10U, 0x20U, 0x20U, 0x01U, 0x01U, 0x00U, 0x10U, 0x00U, 0x06U, 0x44U}, // 5
+    {0x00U, 0x23U, 0x02U, 0x02U, 0x01U, 0x10U, 0x00U, 0x01U, 0x00U, 0x06U, 0x44U}, // 6
+    {0x00U, 0x22U, 0x00U, 0x20U, 0x01U, 0x11U, 0x00U, 0x00U, 0x00U, 0x06U, 0x44U}, // 7
+    {0x33U, 0x11U, 0x22U, 0x02U, 0x10U, 0x00U, 0x11U, 0x11U, 0x22U, 0x60U, 0x22U}, // 8
+    {0x33U, 0x10U, 0x20U, 0x20U, 0x10U, 0x01U, 0x11U, 0x10U, 0x22U, 0x60U, 0x22U}, // 9
+    {0x22U, 0x23U, 0x02U, 0x02U, 0x10U, 0x10U, 0x11U, 0x01U, 0x22U, 0x60U, 0x22U}, // A
+    {0x22U, 0x22U, 0x00U, 0x20U, 0x10U, 0x11U, 0x11U, 0x00U, 0x22U, 0x60U, 0x22U}, // B
+    {0x11U, 0x11U, 0x22U, 0x02U, 0x11U, 0x00U, 0x10U, 0x11U, 0x22U, 0x62U, 0x04U}, // C
+    {0x11U, 0x10U, 0x20U, 0x20U, 0x11U, 0x01U, 0x10U, 0x10U, 0x22U, 0x62U, 0x04U}, // D
+    {0x00U, 0x23U, 0x02U, 0x02U, 0x11U, 0x10U, 0x10U, 0x01U, 0x22U, 0x62U, 0x04U}, // *
+    {0x00U, 0x22U, 0x00U, 0x20U, 0x11U, 0x11U, 0x10U, 0x00U, 0x22U, 0x62U, 0x04U}, // #
+};
+
+static void dtmf_vd2_symbol(uint8_t code, uint8_t out[13])
+{
+    for (int k = 0; k < 13; k++) {
+        out[k] = (uint8_t)(DTMF_VD2_SIG[k] & DTMF_VD2_MASK[k]);
+    }
+    for (int i = 0; i < 11; i++) {
+        int k = (i < 6) ? i : (i + 2); // bytes 6 and 7 carry no symbol bits
+        out[k] = (uint8_t)((out[k] & (uint8_t)~DTMF_VD2_SYM_MASK[i]) |
+                           (DTMF_VD2_SYM[code][i] & DTMF_VD2_SYM_MASK[i]));
+    }
+}
+
+void ysf_tx_vd2_dtmf(const ysf_fich_t *f, const uint8_t dch[10], uint8_t symbol, uint8_t out[YSF_FRAME_DIBITS])
+{
+    ysf_fich_t h = *f;
+    uint8_t vch[13];
+
+    h.fi = YSF_FI_CC;
+    h.dt = YSF_DT_VD2;
+    memset(out, 0, YSF_FRAME_DIBITS);
+    put_sync(out);
+    fich_put(&h, out);
+    dch_put(dch, 10, 0, out);
+    dtmf_vd2_symbol((uint8_t)(symbol & 0x0F), vch);
+    for (int j = 0; j < 5; j++) {
+        for (int k = 0; k < 13; k++) {
+            for (int bit = 0; bit < 8; bit++) {
+                put_bit(out, 240 + 40 + (144 * j) + (8 * k) + bit, (vch[k] >> (7 - bit)) & 1);
+            }
+        }
     }
 }
 

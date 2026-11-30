@@ -45,6 +45,7 @@
 #include "widgets.h"
 #include "text.h"
 #include "list_screen.h"
+#include "menus.h"
 #include "settings.h"
 #include "codeplug.h"
 #include "codeplug_text.h"
@@ -91,6 +92,7 @@ typedef enum {
     QM_SCAN_LOW,  // the VFO's scan limits (vfo_screen.c scan): the RX frequency
     QM_SCAN_HIGH,
     QM_LOCKOUT,      // the channel / VFO frequency locked out of the scans (lockouts.c): off / temp / permanent
+    QM_ADD_TO_ZONE,  // append this channel to the zone in use (channels, not a VFO: the channel menu only)
 } item_t;
 
 typedef struct {
@@ -102,7 +104,7 @@ typedef struct {
 // The dual watch first (it is turned off here, the paths are changed on its screen as on the home screens)
 static const uint8_t channel_items[] = {QM_DUAL_WATCH, QM_CHANNEL_DETAILS, QM_CHANNEL_TO_VFO, QM_VFO_TO_CHANNEL,
                                         QM_FILTER,     QM_DMR_FILTER,      QM_CC_SCAN,        QM_TS_FILTER,
-                                        QM_TALKAROUND, QM_DISTANCE_SORT,   QM_LOCKOUT};
+                                        QM_TALKAROUND, QM_DISTANCE_SORT,   QM_LOCKOUT, QM_ADD_TO_ZONE};
 static const uint8_t vfo_items[] = {QM_DUAL_WATCH, QM_CHANNEL_DETAILS, QM_VFO_AB,    QM_SWAP,       QM_RX_TO_TX,
                                     QM_TX_TO_RX,   QM_FILTER,          QM_DMR_FILTER, QM_CC_SCAN,   QM_TS_FILTER,
                                     QM_VFO_TO_NEW, QM_TONE_SCAN,       QM_SCAN_LOW,  QM_SCAN_HIGH, QM_LOCKOUT};
@@ -213,6 +215,8 @@ static uint8_t dmr_filter(void)
     return (settings.dmr_destination_filter < DMR_FILTERS) ? settings.dmr_destination_filter : 0;
 }
 
+static void scan_limit(item_t item);
+
 // LEFT (-1) / RIGHT (+1): the setting itself (saved when the menu is left)
 static void change(item_t item, int direction)
 {
@@ -260,6 +264,14 @@ static void change(item_t item, int direction)
                 tone_scan_type = (uint8_t)(tone_scan_type + direction);
             }
             return;
+        case QM_SCAN_LOW:
+        case QM_SCAN_HIGH: // RIGHT: the RX frequency, as OK; LEFT: none again (the scan takes the RX frequency's band)
+            if (on) {
+                scan_limit(item);
+                return;
+            }
+            ((item == QM_SCAN_LOW) ? settings.vfo_scan_low : settings.vfo_scan_high)[vfo_screen_current()] = 0;
+            break;
         default:
             return;
     }
@@ -331,8 +343,8 @@ static void vfo_to_channel(void)
     codeplug_write_channel(ref, &channel);
 }
 
-// The VFO in use as a new channel "New channel N" (validateNewChannel()), then the channel screen. It is in "all
-// channels" only: it isn't added to the zone of the channel screen yet.
+// The VFO in use as a new channel "New channel N" (validateNewChannel()), then the channel screen. The new channel
+// is in "all channels"; when a real zone is selected it is appended to it too, so it is reachable from there.
 static void vfo_to_new_channel(void)
 {
     char name[CODEPLUG_NAME_LENGTH + 8];
@@ -346,7 +358,15 @@ static void vfo_to_new_channel(void)
     snprintf(name, sizeof(name), "%s %d", text(TEXT_NEW_CHANNEL), number);
     memset(channel.name, 0xFF, CODEPLUG_NAME_LENGTH);
     memcpy(channel.name, name, MIN(strlen(name), (size_t)CODEPLUG_NAME_LENGTH));
-    if (codeplug_write_new_channel(&channel) > 0) {
+    number = codeplug_write_new_channel(&channel);
+    if (number > 0) {
+        if (!in_all_channels()) {
+            if (codeplug_add_channel_to_zone(settings.current_zone, number)) {
+                channel_screen_zone_changed();
+            } else {
+                ui_key_beep(SOUND_ERROR);
+            }
+        }
         vfo_screen_leave();
     }
 }
@@ -367,6 +387,16 @@ static void put_back(void)
     }
     dual_watch_wanted = dual_watch_is_on();
     settings_changed();
+}
+
+// The channel of the channel screen, appended to the zone picked from the zone list
+static void add_to_zone(void)
+{
+    if (load_channel()) {
+        zone_list_add_to(ref);
+    } else {
+        ui_key_beep(SOUND_ERROR);
+    }
 }
 
 static void select_item(item_t item)
@@ -396,6 +426,11 @@ static void select_item(item_t item)
         case QM_VFO_TO_NEW:
             settings_save_if_changed();
             vfo_to_new_channel();
+            return;
+        case QM_ADD_TO_ZONE:
+            settings_save_if_changed();
+            ui_pop(); // the menu closed first: the zone list goes over the channel screen
+            add_to_zone();
             return;
         case QM_SWAP:
         case QM_RX_TO_TX:
@@ -490,6 +525,7 @@ static const char *format_item(item_t item, char *name, size_t name_size, char *
         [QM_SCAN_LOW] = TEXT_SCAN_LOW,
         [QM_SCAN_HIGH] = TEXT_SCAN_HIGH,
         [QM_LOCKOUT] = TEXT_SCAN_LOCKOUT,
+        [QM_ADD_TO_ZONE] = TEXT_ADD_TO_ZONE,
     };
     const char *value = NULL;
 
