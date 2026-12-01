@@ -110,7 +110,8 @@ Ports (COM & LPT).
 
 ## Branches and releases
 
-- **`develop`**: the development branch, where changes are merged (send pull requests to `develop`);
+- **`develop`**: the development branch, where changes are merged (send pull requests to `develop`, after reading
+  [CONTRIBUTING.md](CONTRIBUTING.md): built with this toolchain and tested on a radio);
 - **`main`**: releases only. `develop` is merged into it once tested, and each release is tagged `v<version>` on
   `main`.
 
