@@ -98,7 +98,7 @@ DMR 热点（MMDVM）、VOX、可自定义的按键……见 [使用说明书](d
 
 ## 分支和发布
 
-- **`develop`**：开发分支，改动都合并到这里（贡献请向 `develop` 提 Pull Request）；
+- **`develop`**：开发分支，改动都合并到这里（贡献请先读 [CONTRIBUTING.zh.md](CONTRIBUTING.zh.md)：用本仓库的工具链编译、在电台上测过，再向 `develop` 提 Pull Request）；
 - **`main`**：只用于发布，`develop` 测试好以后合并进来，每次发布在 `main` 上打 tag `v<版本>`。
 
 ```powershell
