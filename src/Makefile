@@ -12,6 +12,7 @@ CROSS   ?= csky-elfabiv2-
 CC      := $(CROSS)gcc
 OBJCOPY := $(CROSS)objcopy
 OBJDUMP := $(CROSS)objdump
+READELF := $(CROSS)readelf
 SIZE    := $(CROSS)size
 
 BUILD   := build
@@ -57,15 +58,34 @@ S_SRCS  := $(foreach d,$(SRCDIRS),$(wildcard $(d)/*.S))
 OBJS    := $(addprefix $(BUILD)/,$(C_SRCS:.c=.o) $(S_SRCS:.S=.o))            $(patsubst $(VOCODER)/%.c,$(BUILD)/vocoder/%.o,$(wildcard $(VOCODER)/*.c)) \
            $(patsubst $(P25CORE)/%.c,$(BUILD)/p25/%.o,$(P25_SRCS))
 
-all: $(TARGET)_BFUV32.bin $(TARGET).elf.asm
+all: $(TARGET)_BFUV32.bin $(TARGET).elf.asm check-cpu
 	$(SIZE) $(TARGET).elf
+
+# The image must be CK803S code, and the check looks at the ELF because -mcpu alone is not enough: a toolchain without
+# the gcc driver (hand-built cc1 + as + ld wrappers) loses -mcpu and the multilib, links the ck810 libc/libgcc, whose
+# mulu / mulua / mfhi / mflo / mthi / mtlo the CK803S cannot run, and the radio resets in a loop at boot. A warning
+# with ALLOW_WRONG_CPU=1 (a deliberate other target), an error otherwise, before the image can be flashed.
+check-cpu: $(TARGET).elf
+	@cpu=$$($(READELF) -A $< | sed -n 's/.*Tag_CSKY_CPU_NAME:[[:space:]]*"\([^"]*\)".*/\1/p'); \
+	if [ "$$cpu" = "ck803s" ]; then \
+	  echo "  CPU: $$cpu, multilib $$($(CC) $(CPU) -print-multi-directory)"; \
+	elif [ "$(ALLOW_WRONG_CPU)" = "1" ]; then \
+	  echo "  WARNING: $< is $$cpu code, not ck803s (ALLOW_WRONG_CPU=1): the CK803S may not run it"; \
+	else \
+	  echo "  ERROR: $< is $$cpu code, not ck803s: the CK803S cannot run it."; \
+	  echo "  The toolchain lost $(CPU) or links another multilib (README, \"Building\": the"; \
+	  echo "  csky-elfabiv2-gcc driver of the Xuantie-800 CDS is needed, toolchain/MinGW)."; \
+	  echo "  ALLOW_WRONG_CPU=1 builds it anyway, as a warning."; \
+	  exit 1; \
+	fi
 
 $(BUILD)/services/timezone_data.o: services/timezone-data/tzdb.bin
 
 $(TARGET).elf: $(OBJS) ckcpu.ld
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LIBS)
 
-$(TARGET).bin: $(TARGET).elf
+# Nothing to flash is made before the check passes
+$(TARGET).bin: $(TARGET).elf check-cpu
 	$(OBJCOPY) -O binary $< $@
 
 # 256-byte header as the OpenDM32 releases: "BFUV32-V2", 0xFF padding, "END" at 0xFD (the loader skips it)
@@ -104,5 +124,5 @@ clean:
 
 -include $(OBJS:.o=.d)
 
-.PHONY: all clean FORCE
+.PHONY: all clean check-cpu FORCE
 FORCE:
