@@ -677,8 +677,8 @@ Once the stock sector is back (a backup written back, for example), it is used a
   PTT (the beacon goes out on the channel after each transmission). A channel opts in by naming a configuration: one
   without it never beacons, and a receive-only channel never beacons either. With no beacon frequency, an FM channel
   beacons on its own frequency; a DMR, P25, NXDN, AM or USB channel never beacons. PTT mode beacons only on FM
-  channels. The radio's channel editor offers the APRS configuration only on FM channels; on a DMR, P25 or NXDN channel
-  it can only be set with the CPS. While the beacon goes out the radio tunes FM to that frequency for the frame and
+  channels. The configuration is chosen in the CPS or on the radio (Channel details, APRS), on a channel of any mode.
+  While the beacon goes out the radio tunes FM to that frequency for the frame and
   comes back: the channel you had selected is left as it was, and a call being received holds the beacon for the next
   round.
 - "Transmit QSY" (in the APRS configuration, in the CPS): the beacon's comment begins with the channel's voice
