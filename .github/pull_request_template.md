@@ -1,6 +1,7 @@
 <!--
-Thanks! Please read CONTRIBUTING.md first. Open this as a draft until the checklist is done:
-only pull requests marked "Ready for review" are reviewed.
+Thanks! Please read CONTRIBUTING.md first. A clear issue (bug, idea, design or fix described) often helps more than
+a pull request, and we would rather have one than an AI-generated pull request.
+Open this as a draft until the checklist is done: only pull requests marked "Ready for review" are reviewed.
 -->
 
 ## What and why

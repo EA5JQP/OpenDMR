@@ -2,18 +2,29 @@
 
 [中文](CONTRIBUTING.zh.md)
 
-Thanks for helping. This firmware runs on radios people use on the air, so every change has to be built and tried on
-a radio before it is reviewed. These rules come from the reviews so far; following them saves you and us rounds of
-review.
+Thanks for helping. This firmware runs on radios people use on the air, so every code change has to be built and
+tried on a radio before it is reviewed. These rules come from the reviews so far; following them saves you and us
+rounds of review.
 
-## 1. Only tested pull requests are reviewed
+## 1. Issues help most
+
+A clear bug report, an idea, a design suggestion or a description of a fix is usually worth more to us than a pull
+request. We would rather have a good issue than an AI-generated pull request: we fix and test on our radios anyway,
+and reviewing code nobody ran costs more than writing it. If you do send code, sections 2 to 7 apply.
+
+- For a bug: radio model, firmware version (Firmware info), what you did, what you expected, what happened. A CPS
+  log or a photo of the screen helps.
+- For a feature: what you want to do on the radio, not only how it should be built. Bigger features are best
+  discussed in an issue before anyone writes the code.
+
+## 2. Only tested pull requests are reviewed
 
 - Open the pull request as a **draft** while you are still working on it or have not tried it on a radio yet.
-- Mark it **Ready for review** only after the checks in sections 2 and 3 are done, and say in the description how
+- Mark it **Ready for review** only after the checks in sections 3 and 4 are done, and say in the description how
   you tested it.
 - Drafts are not reviewed. We may answer a question in a draft, but the review starts when it is ready.
 
-## 2. Build with the repository's toolchain
+## 3. Build with the repository's toolchain
 
 - Use the toolchain described in the [README](README.en.md#building) (`toolchain/MinGW`, the Xuantie-800 CDS
   `csky-elfabiv2-gcc`). The firmware is only built and tested with it.
@@ -22,7 +33,7 @@ review.
 - Don't change build files, `src/hal/newlib.c` or other shared code to make another toolchain work. If you need that,
   open an issue first.
 
-## 3. Test on a radio
+## 4. Test on a radio
 
 - Flash your build (`py tools\debug\fw_update.py src\build\opendmr.bin --port COMx`) and use the feature the way a
   user would: the keys, the screens, the result on the air.
@@ -36,14 +47,14 @@ review.
 - Host tests are welcome in addition, never instead. Put them next to the code they test (`dmr_soft/c/`, `nxdn/c/`,
   `m17/c/`, `p25/c/test/`); don't add a top-level `tests/` directory with stubs of the firmware.
 
-## 4. One change per pull request
+## 5. One change per pull request
 
 - Branch from the current `develop` and send the pull request to `develop`.
 - One feature or one fix per pull request. Don't stack unrelated changes, and don't carry the commits of your other
   pull requests. If a change really needs another one first, say so and keep it as small as possible.
 - Leave out changes that are not part of it: `.gitmodules`, the README, translations, formatting of untouched code.
 
-## 5. What the change must keep
+## 6. What the change must keep
 
 - **Code style**: [docs/coding-style.md](docs/coding-style.md); format with `clang-format -i <file>`
   (`.clang-format`, clang-format 19).
@@ -55,16 +66,9 @@ review.
 - **Manuals**: a change users can see goes into both manuals, `docs/manual.en.md` and `docs/manual.md`.
 - **CPS**: codeplug editor changes go to [opendmr-cps](https://github.com/va3bpf/opendmr-cps).
 
-## 6. Licence and sources
+## 7. Licence and sources
 
 - Contributions are accepted under this repository's licence ([LICENSE](LICENSE), [NOTICE](NOTICE)), including its
   no-commercial-use term.
 - Don't add code or data you may not share under it: no code from the stock firmware, no vendor codec, nothing
   copied from projects with an incompatible licence. Name the source of anything you ported.
-
-## 7. Issues
-
-- For a bug: radio model, firmware version (Firmware info), what you did, what you expected, what happened. A CPS
-  log or a photo of the screen helps.
-- For a feature: what you want to do on the radio, not only how it should be built. Bigger features are best
-  discussed in an issue before you write the code.
