@@ -278,6 +278,7 @@ const uint32_t text_key_hashes[TEXT_COUNT] = {
     0x8A032178u, // TEXT_SECONDS
     0x8A4E0473u, // TEXT_PWR_SET
     0x8B159BA4u, // TEXT_FM_MIC_GAIN
+    0x8B2A2E82u, // TEXT_UI_GRID
     0x8C3E08A8u, // TEXT_SELECT_TX
     0x8C57F4E6u, // TEXT_ALL
     0x8C6B223Bu, // TEXT_THEME_DEEP_SEA
@@ -765,6 +766,7 @@ const uint16_t text_key_ids[TEXT_COUNT] = {
     TEXT_SECONDS,
     TEXT_PWR_SET,
     TEXT_FM_MIC_GAIN,
+    TEXT_UI_GRID,
     TEXT_SELECT_TX,
     TEXT_ALL,
     TEXT_THEME_DEEP_SEA,
