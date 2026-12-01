@@ -39,8 +39,6 @@
  *
  * The main firmware changes a copy, applied by the left key, written to the codeplug only with SK2 held (else the
  * change lasts until the channel is left); here the change is in use at once and always written.
- * Not editable yet, shown as numbers: the TG list, the contact and the APRS configuration (their lists aren't read
- * from the codeplug yet).
  */
 
 #include <stdio.h>
@@ -438,10 +436,8 @@ static void change(int item, int direction, bool fast, uint8_t modifiers)
                 step_contact(direction);
             }
             break;
-        case ITEM_APRS:
-            if (fm) {
-                step_aprs(direction);
-            }
+        case ITEM_APRS: // every mode: a DMR channel sends its position over DMR with it (aprs.c, #269)
+            step_aprs(direction);
             break;
         default:
             break;
@@ -664,9 +660,7 @@ static void format_item(int item, char *label, size_t label_size, char *out, siz
             break;
         }
         case ITEM_APRS:
-            if (!fm) {
-                snprintf(out, size, "%s", na);
-            } else if (edit->aprs_config_index == 0) {
+            if (edit->aprs_config_index == 0) {
                 snprintf(out, size, "%s", text(TEXT_NONE));
             } else {
                 codeplug_aprs_config_t config;
