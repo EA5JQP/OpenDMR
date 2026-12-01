@@ -297,6 +297,7 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_UI_LONGITUDE] = "Lon",
     [TEXT_UI_NO_FIX] = "No fix",
     [TEXT_UI_SATS] = "Sats",
+    [TEXT_UI_GRID] = "Grid",
     [TEXT_UI_IN_PASS] = "In pass",
     [TEXT_UI_TIME_LEFT] = "Left",
     [TEXT_UI_TIME_TO] = "In",

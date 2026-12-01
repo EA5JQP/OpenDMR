@@ -301,6 +301,7 @@ typedef enum {
     TEXT_UI_LONGITUDE,
     TEXT_UI_NO_FIX,
     TEXT_UI_SATS,
+    TEXT_UI_GRID,
     TEXT_UI_IN_PASS,
     TEXT_UI_TIME_LEFT,
     TEXT_UI_TIME_TO,
