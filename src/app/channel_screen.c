@@ -1015,7 +1015,7 @@ static void draw(void)
     }
     snprintf(freq, sizeof(freq), "%lu.%04lu", (unsigned long)(radio_ch.rx_freq / 100000), // "MHz": channel_panel.c
              (unsigned long)((radio_ch.rx_freq % 100000) / 10));
-    if (radio_ch.flag4 & FLAG4_RX_ONLY) {
+    if (codeplug_channel_rx_only(&radio_ch)) {
         snprintf(tx_freq, sizeof(tx_freq), "--");
     } else {
         snprintf(tx_freq, sizeof(tx_freq), "%lu.%04lu", (unsigned long)(radio_ch.tx_freq / 100000),
