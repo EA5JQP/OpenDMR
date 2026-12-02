@@ -64,7 +64,6 @@
 #include "dmr_ids.h"
 #include "voice_play.h"
 #include "afrx.h"
-#include "extra_options.h"
 
 #define PCM_FRAMES     20 // 400 ms of decoded voice
 #define PLAY_START     3  // frames queued before the playback starts: they come as their parts of the LDU are in, a
@@ -101,7 +100,7 @@ static int tap_n;
 static p25_call_t call;
 static uint32_t control_frequency;
 static volatile bool retune_reset;
-static bool trunk_follow_enabled; // an RX-only channel, not scanning: may follow grants (the option decides)
+static bool trunk_follow_enabled; // a P25 control channel (codeplug_channel_p25_trunk()), not scanning: follows grants
 static bool following_call;
 static p25_group_grant followed; // the grant followed: the call starts with its voice (call_begin()), not before
 static uint32_t followed_freq;
@@ -396,8 +395,8 @@ static bool follow_grant(const p25_group_grant *grant)
 
 static void tsdu(const p25_frame *frame)
 {
-    // The option starts following; turned off during a call, the call still ends on the control channel
-    if (!trunk_follow_enabled || following_call || !extra_option(EXTRA_OPTION_P25_TRUNK_FOLLOW)) {
+    // While following a call the control channel isn't heard: its grants after it
+    if (!trunk_follow_enabled || following_call) {
         return;
     }
     tsdu_at = xTaskGetTickCount();
@@ -793,7 +792,7 @@ void p25_radio_rx_retuned(void)
 
 bool p25_radio_control_heard(void)
 {
-    if (!trunk_follow_enabled || !extra_option(EXTRA_OPTION_P25_TRUNK_FOLLOW)) {
+    if (!trunk_follow_enabled) {
         return false;
     }
     return following_call || (tsdu_heard && ((xTaskGetTickCount() - tsdu_at) < pdMS_TO_TICKS(1000)));

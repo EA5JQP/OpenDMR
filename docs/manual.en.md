@@ -142,7 +142,7 @@ opened and closes it. The VFO quick menu works the same.
 <img src="manual/en/channel-details.png" alt="Channel details 1"> <img src="manual/en/channel-details-2.png" alt="Channel details 2"> <img src="manual/en/channel-details-3.png" alt="Channel details 3"> <img src="manual/en/channel-details-4.png" alt="Channel details 4">
 
 Name, receive and transmit frequencies, mode, DMR ID, colour code (the NAC on a P25 channel, the RAN on an NXDN channel, the CAN on an M17 channel, the DG-ID on a YSF channel), timeslot, TG list, contact, receive and transmit
-CTCSS/DCS, bandwidth, step, transmit timeout, Rx only, zone skip, all skip, VOX, channel power, squelch, beep, eco,
+CTCSS/DCS, bandwidth, step, transmit timeout, Rx only, P25 trunking (a P25 control channel), zone skip, all skip, VOX, channel power, squelch, beep, eco,
 talker alias transmit on TS1 / TS2, APRS configuration.
 
 - ▲ ▼ choose, ◀ ▶ or the knob change;
@@ -194,15 +194,14 @@ comes the talk group, with the NAC on the right of its line (e.g. `NAC 293`).
   the CPS may change its NAC**.
 - Known issues and the technical details: [docs/p25.md](p25.md) (in Chinese).
 
-<a id="p25-trunk-following"></a>**P25 trunk following** (Phase 1, receive only): with Options → Radio options → P25 trunking on, set a P25
-channel to **RX only**, its frequency to the system's control channel, its talk group to the one to listen to and its
-NAC to the system's (`F7E` if unknown). On the control channel the radio reads the band plan and the voice channel
+<a id="p25-trunk-following"></a>**P25 trunk following** (Phase 1, receive only): set a P25 channel's
+**P25 trunking** (channel details) on: it is then a control channel and never transmits. Set its frequency to the
+system's control channel, its talk group to the one to listen to and its NAC to the system's (`F7E` if unknown). On the control channel the radio reads the band plan and the voice channel
 grants; a grant takes it to the voice channel, by the **DMR Filter** of the quick menu: None any talk group in clear
 (encrypted calls are skipped), TGL that talk group or one of the channel's TG list, TG and Ct that talk group. At the
 end of the call (a terminator, or about 0.4 s without voice) it goes back to the control channel. No registration, no affiliation and no
 transmitting on the system. Standard messages only (vendor grants such as Motorola's are not followed), no Phase 2
-(TDMA). Not while scanning or changing channels; turned off during a call, that call still ends on the control
-channel. Channels and the VFO both work. **\*** during a followed call locks its talk group out of trunk following
+(TDMA). Not while scanning or changing channels. Channels and the VFO both work. **\*** during a followed call locks its talk group out of trunk following
 (the call ends): short until power off, held for good (up to 32 each, on every P25 system); they are listed in
 Scan lockouts. While the control channel is heard (control data decoded within the last
 second) `CC` shows before the NAC on the talk group line; no `CC`: the frequency or the NAC is wrong, or the signal is
@@ -371,8 +370,8 @@ screen with one more path watched: the **selected path** is the home screen's ch
 - Both paths the same: both panels shown, the same, one path watched; a change shows on both.
 - The paths are watched in turn; a path with a signal is kept while the signal lasts and a moment after (for the
   answer).
-- A P25 path can be a trunked system's control channel ([P25 trunk following](#p25-trunk-following): the option on,
-  the channel RX only): a grant it follows keeps the radio on the call; the control channel alone doesn't hold the
+- A P25 path can be a trunked system's control channel ([P25 trunk following](#p25-trunk-following)): a grant it
+  follows keeps the radio on the call; the control channel alone doesn't hold the
   path. There is one receiver: calls can be missed while it is on the other path.
 - Each path: channel number or VFO, mode and power; the name large; the receive and transmit frequencies; the
   timeslot and talk group, or the tone.
@@ -579,7 +578,6 @@ these settings.**
 | User Power | PA drive of the "user" power level (+W-), 0 - 4100 (steps of 10 with SK2 held) |
 | DMR crc | Off: DMR data CRC errors are ignored |
 | DMR SMS format | The format DMR messages are sent in, see [Messages](#messages) |
-| P25 trunking | Off by default. On: an RX-only P25 channel on a trunked system's control channel follows the calls the DMR Filter lets through, see [P25 trunk following](#p25-trunk-following) |
 
 RAS repeaters need `DMR crc = Off`: their LC CRC is computed with a secret key, so the standard check fails on purpose.
 The FEC still runs; only the final CRC check is skipped.
