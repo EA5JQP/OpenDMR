@@ -130,7 +130,7 @@ opened and closes it. The VFO quick menu works the same.
 | Channel --> VFO | Copy this channel into the VFO in use, then go to the VFO |
 | VFO --> Channel | Overwrite this channel with the VFO in use (asks first) |
 | Filter | Analogue tone filter: `CTCSS\|DCS` hears only signals with the right tone, `None` hears all |
-| DMR Filter | None / this talk group / this contact / the talk groups of the RX group list |
+| DMR Filter | None / this talk group / this contact / the talk groups of the RX group list; also which calls P25 trunk following takes ([P25 trunk following](#p25-trunk-following)) |
 | CC Scan | On: finds the colour code by itself (the colour code filter off) |
 | TS Filter | On: only the channel's timeslot is heard |
 | Talkaround | On a repeater channel: talk direct on the receive frequency |
@@ -197,7 +197,8 @@ comes the talk group, with the NAC on the right of its line (e.g. `NAC 293`).
 <a id="p25-trunk-following"></a>**P25 trunk following** (Phase 1, receive only): with Options → Radio options → P25 trunking on, set a P25
 channel to **RX only**, its frequency to the system's control channel, its talk group to the one to listen to and its
 NAC to the system's (`F7E` if unknown). On the control channel the radio reads the band plan and the voice channel
-grants; a grant for that talk group, or for one of the channel's TG list, takes it to the voice channel, and at the
+grants; a grant takes it to the voice channel, by the **DMR Filter** of the quick menu: None any talk group in clear
+(encrypted calls are skipped), TGL that talk group or one of the channel's TG list, TG and Ct that talk group. At the
 end of the call (a terminator, or about 0.4 s without voice) it goes back to the control channel. No registration, no affiliation and no
 transmitting on the system. Standard messages only (vendor grants such as Motorola's are not followed), no Phase 2
 (TDMA). Not while scanning or changing channels; turned off during a call, that call still ends on the control
@@ -572,7 +573,7 @@ these settings.**
 | User Power | PA drive of the "user" power level (+W-), 0 - 4100 (steps of 10 with SK2 held) |
 | DMR crc | Off: DMR data CRC errors are ignored |
 | DMR SMS format | The format DMR messages are sent in, see [Messages](#messages) |
-| P25 trunking | Off by default. On: an RX-only P25 channel on a trunked system's control channel follows the calls of its talk group and of its TG list, see [P25 trunk following](#p25-trunk-following) |
+| P25 trunking | Off by default. On: an RX-only P25 channel on a trunked system's control channel follows the calls the DMR Filter lets through, see [P25 trunk following](#p25-trunk-following) |
 
 RAS repeaters need `DMR crc = Off`: their LC CRC is computed with a secret key, so the standard check fails on purpose.
 The FEC still runs; only the final CRC check is skipped.
