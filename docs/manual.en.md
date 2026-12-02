@@ -287,7 +287,8 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
     country also shows without the database: it comes from the ID's first 3 digits;
   - the position: the pin lights up when the call carries one (ETSI GPS Info, as sent by other radios), with the
     distance and the direction from your position ("12.3 km NE"); without your position, the caller's coordinates;
-  - the talk group (or whom a private call is for), the S meter, the bottom bar as on the screen under it.
+  - the talk group (or whom a private call is for): a group call contact's name with its number after it in small
+    (P25 and NXDN calls too), the S meter, the bottom bar as on the screen under it.
   The caller shows within about 0.7 s. Names come from the contacts, the DMR ID database, or the caller's talker alias.
 - Calls go into Last heard. **SK2** calls back the talk group just heard (a private call: the caller).
 - On DMR and P25 channels, the channel screen shows the last two callers of Last heard of that same protocol (callsign
