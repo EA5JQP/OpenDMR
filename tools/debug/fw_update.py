@@ -368,7 +368,16 @@ def main():
         return False
 
     def different():
-        return [a for a, d in sectors if u.sector_crc(a) != zlib.crc32(d)]
+        # A reply garbled on the way (a CH340 at a fast speed) looks like a sector that differs: such a sector is asked
+        # again, and two replies that don't agree are the link's fault (a step down), not the sector's
+        found = []
+        for a, d in sectors:
+            crc = u.sector_crc(a)
+            if crc != zlib.crc32(d):
+                if u.sector_crc(a) != crc:
+                    raise LinkError('the CRC replies for 0x%X differ' % a)
+                found.append(a)
+        return found
 
     for n, (address, data) in enumerate(sectors):
         if u.slower(lambda: write(address, data), args.port):
