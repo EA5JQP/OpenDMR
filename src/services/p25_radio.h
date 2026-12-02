@@ -70,6 +70,7 @@ bool p25_radio_heard_within(uint32_t ms); // a data unit with the channel's NAC 
 // Trunk following: the talk group of the call followed (0: none); a call of tg followed ended (locked out), back to
 // the control channel
 uint16_t p25_radio_followed_group(void);
+bool p25_radio_following(void); // gone to a voice channel: waiting for the voice (0.4 s at most), or the call
 void p25_radio_drop_group(uint16_t tg);
 extern volatile uint32_t p25_tx_source; // 0 the mic, 1 test frames (p25_phy_tx_frame())
 extern volatile uint32_t p25_tx_stats[4]; // calls, LDUs, encoder frames, mic buffers

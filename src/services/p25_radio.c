@@ -759,6 +759,11 @@ void p25_radio_start(void)
     }
 }
 
+bool p25_radio_following(void)
+{
+    return following_call;
+}
+
 uint16_t p25_radio_followed_group(void)
 {
     return (following_call && call.active) ? followed.group_id : 0; // the grant's: the one a lockout keeps out

@@ -128,6 +128,8 @@ uint8_t radio_noise(void);      // the last noise reading (the RSSI screen)
 
 void radio_set_scanning(bool on); // scanning: no receive beeps, no beacons or bursts, fast readings on DMR
 bool radio_is_scanning(void);
+// The scan is the dual watch's: P25 trunk following allowed in it (radio_p25_follow_allowed())
+void radio_set_dual_watch(bool on);
 // Scanning a digital channel: the strongest reading since the last retune settled, and how many (0: none yet)
 uint8_t radio_scan_peak(uint16_t *samples);
 

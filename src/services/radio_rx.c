@@ -461,6 +461,11 @@ bool radio_is_scanning(void)
     return rs.is_scanning;
 }
 
+void radio_set_dual_watch(bool on)
+{
+    rs.dual_watch = on;
+}
+
 static bool rx_beeps(void)
 {
     return !rs.is_scanning && (settings.beep_options & BEEP_RX_CARRIER) && (settings.audio_prompt_mode != SOUND_PROMPT_SILENT);

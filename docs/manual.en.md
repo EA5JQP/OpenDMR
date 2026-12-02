@@ -371,6 +371,9 @@ screen with one more path watched: the **selected path** is the home screen's ch
 - Both paths the same: both panels shown, the same, one path watched; a change shows on both.
 - The paths are watched in turn; a path with a signal is kept while the signal lasts and a moment after (for the
   answer).
+- A P25 path can be a trunked system's control channel ([P25 trunk following](#p25-trunk-following): the option on,
+  the channel RX only): a grant it follows keeps the radio on the call; the control channel alone doesn't hold the
+  path. There is one receiver: calls can be missed while it is on the other path.
 - Each path: channel number or VFO, mode and power; the name large; the receive and transmit frequencies; the
   timeslot and talk group, or the tone.
 - A path with a signal: a green bar on its left, its S meter on the last line. A DMR call: the caller's callsign
