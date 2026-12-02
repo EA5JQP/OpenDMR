@@ -99,6 +99,8 @@ static uint32_t control_frequency;
 static volatile bool retune_reset;
 static bool trunk_follow_enabled; // an RX-only channel, not scanning: may follow grants (the option decides)
 static bool following_call;
+static uint16_t rx_group[CODEPLUG_RX_GROUP_CONTACTS]; // followed too, with the selected talk group (load_rx_group())
+static int rx_group_count;
 static volatile TickType_t tsdu_at; // the last TSDU decoded with trunk following on
 static volatile bool tsdu_heard;
 static bool control_shown; // what the screens were told (poll())
@@ -254,24 +256,36 @@ void p25_radio_set_target(uint16_t nac, uint16_t tgid)
     tx_tgid = (tgid != 0) ? tgid : 1;
 }
 
-static bool grant_matches_rx_group(const p25_group_grant *grant, bool *configured)
+// The group calls of the channel's RX group list (16 bits), read from the flash here (the radio task, at the start)
+// and not by follow_grant() (the receive task)
+static void load_rx_group(void)
 {
     codeplug_channel_t channel;
     codeplug_rx_group_t group;
     codeplug_contact_t contact;
 
-    *configured = false;
-    if (grant->group_id == 0) { // never a group to follow, whatever the list
-        return false;
-    }
+    rx_group_count = 0;
     if (!radio_get_channel(&channel) || (channel.rx_group_list == 0) ||
         !codeplug_get_rx_group(channel.rx_group_list, &group)) {
-        return false;
+        return;
     }
-    *configured = true;
     for (int i = 0; i < group.contact_count; i++) {
-        if (codeplug_get_contact(group.contacts[i], &contact) &&
-            (contact.call_type == CODEPLUG_CALL_GROUP) && (contact.id == grant->group_id)) {
+        if (codeplug_get_contact(group.contacts[i], &contact) && (contact.call_type == CODEPLUG_CALL_GROUP) &&
+            (contact.id != 0) && (contact.id <= UINT16_MAX)) {
+            rx_group[rx_group_count++] = (uint16_t)contact.id;
+        }
+    }
+}
+
+// A grant followed: for the selected talk group or one of the channel's RX group list (as DMR's RX group filter,
+// dmr_tg_filter())
+static bool grant_wanted(const p25_group_grant *grant)
+{
+    if (p25_group_grant_matches_target(grant, tx_tgid)) {
+        return true;
+    }
+    for (int i = 0; (i < rx_group_count) && (grant->group_id != 0); i++) {
+        if (rx_group[i] == grant->group_id) {
             return true;
         }
     }
@@ -300,12 +314,7 @@ static void voice(const uint8_t imbe[18])
 static bool follow_grant(const p25_group_grant *grant, uint16_t nac)
 {
     uint64_t frequency_hz;
-    bool rx_group_configured;
-    bool target_matches = grant_matches_rx_group(grant, &rx_group_configured);
-    if (!rx_group_configured) {
-        target_matches = p25_group_grant_matches_target(grant, tx_tgid);
-    }
-    if (!target_matches ||
+    if (!grant_wanted(grant) ||
         !p25_band_plan_frequency(&band_plan, grant->channel_id, grant->channel_number, &frequency_hz) ||
         (frequency_hz / 10 > UINT32_MAX)) {
         return false;
@@ -666,6 +675,10 @@ void p25_radio_start(void)
     p25_band_plan_reset(&band_plan);
     control_frequency = radio_rx_frequency();
     trunk_follow_enabled = radio_p25_follow_allowed();
+    rx_group_count = 0;
+    if (trunk_follow_enabled) {
+        load_rx_group();
+    }
     following_call = false;
     retune_reset = false;
     tsdu_heard = false;
