@@ -458,7 +458,7 @@ bool radio_channel_is_dmr(void)
 bool radio_p25_follow_allowed(void)
 {
     codeplug_channel_t channel;
-    return !rs.is_scanning && radio_get_channel(&channel) && channel.mode == CODEPLUG_MODE_P25 &&
+    return (!rs.is_scanning || rs.dual_watch) && radio_get_channel(&channel) && channel.mode == CODEPLUG_MODE_P25 &&
            (channel.flag4 & FLAG4_RX_ONLY);
 }
 
@@ -471,7 +471,7 @@ bool radio_p25_follow_frequency(uint32_t frequency)
 
     taskENTER_CRITICAL();
     if (!rs.has_requested || rs.requested.mode != CODEPLUG_MODE_P25 || !(rs.requested.flag4 & FLAG4_RX_ONLY) ||
-        rs.is_scanning || rs.is_transmitting || rs.has_new_channel) {
+        (rs.is_scanning && !rs.dual_watch) || rs.is_transmitting || rs.has_new_channel) {
         taskEXIT_CRITICAL();
         return false;
     }
