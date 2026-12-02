@@ -67,6 +67,10 @@ void p25_radio_set_target(uint16_t nac, uint16_t tgid);
 void p25_ev_log(uint16_t event, uint16_t arg); // the delay log (p25_radio.c), also for DMR to compare
 bool p25_radio_transmitting(void); // asked, or still sending
 bool p25_radio_heard_within(uint32_t ms); // a data unit with the channel's NAC decoded in the last ms (the scan)
+// Trunk following: the talk group of the call followed (0: none); a call of tg followed ended (locked out), back to
+// the control channel
+uint16_t p25_radio_followed_group(void);
+void p25_radio_drop_group(uint16_t tg);
 extern volatile uint32_t p25_tx_source; // 0 the mic, 1 test frames (p25_phy_tx_frame())
 extern volatile uint32_t p25_tx_stats[4]; // calls, LDUs, encoder frames, mic buffers
 

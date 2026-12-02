@@ -57,6 +57,7 @@
 #include "p25_phy.h"
 #include "p25_demod.h"
 #include "p25_radio.h"
+#include "p25_lockouts.h"
 #include "codeplug.h"
 #include "ui.h"
 #include "last_heard.h"
@@ -105,6 +106,7 @@ static bool following_call;
 static p25_group_grant followed; // the grant followed: the call starts with its voice (call_begin()), not before
 static uint32_t followed_freq;
 static TickType_t followed_at;
+static volatile uint16_t drop_group; // p25_radio_drop_group(): the call followed ended by poll()
 static uint16_t encrypted_groups[ENCRYPTED_GROUPS]; // talk groups last heard encrypted (note_encrypted())
 static int encrypted_next;
 static uint16_t rx_group[CODEPLUG_RX_GROUP_CONTACTS]; // followed too, with the selected talk group (load_rx_group())
@@ -326,12 +328,13 @@ static bool group_encrypted(uint16_t group_id)
     return false;
 }
 
-// A grant followed, by the DMR filter of the quick menu (as dmr_tg_filter()): None every group call in clear (an
-// encrypted one would take the radio away from the others, with nothing played; note_encrypted()); TGL the selected
-// talk group or one of the channel's RX group list; TG and Ct the selected talk group
+// A grant followed, unless its talk group is locked out (p25_lockouts.h), by the DMR filter of the quick menu (as
+// dmr_tg_filter()): None every group call in clear (an encrypted one would take the radio away from the others, with
+// nothing played; note_encrypted()); TGL the selected talk group or one of the channel's RX group list; TG and Ct the
+// selected talk group
 static bool grant_wanted(const p25_group_grant *grant)
 {
-    if (grant->group_id == 0) {
+    if ((grant->group_id == 0) || p25_lockouts_has(grant->group_id)) {
         return false;
     }
     switch (settings.dmr_destination_filter) {
@@ -567,6 +570,13 @@ static void poll(void)
         ui_event_t ev = {.type = UI_EVENT_DATA, .what = UI_DATA_SIGNAL};
         ui_post(&ev);
     }
+    uint16_t drop = drop_group;
+    if (drop != 0) {
+        drop_group = 0;
+        if (following_call && call.active && (followed.group_id == drop)) {
+            call_end(); // back to the control channel
+        }
+    }
     if (call.active && ((xTaskGetTickCount() - last_ldu) >= pdMS_TO_TICKS(CALL_TIMEOUT))) {
         call_end();
     } else if (following_call && !call.active &&
@@ -739,6 +749,7 @@ void p25_radio_start(void)
         load_rx_group();
     }
     following_call = false;
+    drop_group = 0;
     retune_reset = false;
     tsdu_heard = false;
     control_shown = false;
@@ -746,6 +757,16 @@ void p25_radio_start(void)
         heard = false;
         memset(&published, 0, sizeof(published));
     }
+}
+
+uint16_t p25_radio_followed_group(void)
+{
+    return (following_call && call.active) ? followed.group_id : 0; // the grant's: the one a lockout keeps out
+}
+
+void p25_radio_drop_group(uint16_t tg)
+{
+    drop_group = tg;
 }
 
 void p25_radio_stop(void)

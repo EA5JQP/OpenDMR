@@ -202,7 +202,9 @@ grants; a grant takes it to the voice channel, by the **DMR Filter** of the quic
 end of the call (a terminator, or about 0.4 s without voice) it goes back to the control channel. No registration, no affiliation and no
 transmitting on the system. Standard messages only (vendor grants such as Motorola's are not followed), no Phase 2
 (TDMA). Not while scanning or changing channels; turned off during a call, that call still ends on the control
-channel. Channels and the VFO both work. While the control channel is heard (control data decoded within the last
+channel. Channels and the VFO both work. **\*** during a followed call locks its talk group out of trunk following
+(the call ends): short until power off, held for good (up to 32 each, on every P25 system); they are listed in
+Scan lockouts. While the control channel is heard (control data decoded within the last
 second) `CC` shows before the NAC on the talk group line; no `CC`: the frequency or the NAC is wrong, or the signal is
 too weak. During a call followed, the status bar shows the voice channel's frequency (e.g. `432.5000`).
 
@@ -339,7 +341,8 @@ While transmitting:
   frequency: On locks it out for good (also after a Stop mode scan ended on it), Off puts it back in the scans,
   however it was locked out.
 - Main menu → **Scan lockouts** lists all of them, the kind on the right: Temp (until power off), Saved (a VFO
-  frequency), Zone skip / All skip (a channel, from the codeplug: also those set in the CPS or the channel details).
+  frequency), Zone skip / All skip (a channel, from the codeplug: also those set in the CPS or the channel details),
+  and the P25 talk groups locked out of trunk following (`P25 TG …`, Temp or Saved).
   The menu key on a row unlocks it, the last row unlocks them all.
 - Radio options: Scan delay (how long it stays), Scan dwell (the time on each channel / frequency), Scan mode (Hold /
   Pause / Stop), Scan On Boot.

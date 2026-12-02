@@ -71,6 +71,7 @@
 #include "tones.h"
 #include "menus.h"
 #include "channel_screen.h"
+#include "lockouts.h"
 #include "channel_details.h"
 #include "quick_menu.h"
 #include "vfo_screen.h"
@@ -683,10 +684,12 @@ static bool do_action(keymap_action_t action)
             contacts_open_quick_list(v_is_fm());
             return false;
         case KEYMAP_TS_OR_BANDWIDTH:
-            toggle_ts_or_bandwidth();
+            if (!lockouts_followed_group(false)) {
+                toggle_ts_or_bandwidth();
+            }
             return true;
         case KEYMAP_TS_CLEAR:
-            if (!v_is_fm()) {
+            if (!lockouts_followed_group(true) && !v_is_fm()) {
                 tx_target_clear_timeslot();
             }
             return true;
