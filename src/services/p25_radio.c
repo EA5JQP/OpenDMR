@@ -69,6 +69,9 @@
 #define PLAY_START     3  // frames queued before the playback starts: they come as their parts of the LDU are in, a
 #define PLAY_START_MS  25 // frame about every 20 ms with the LDU's header between (the first of an LDU: kept this long)
 #define CALL_TIMEOUT   400 // ms without an LDU: the call ended
+#define P25_SERVICE_ENCRYPTED 0x40 // a grant's service options: an encrypted call
+#define P25_GRANT_UPDATE      0x02 // GRP_V_CH_GRANT_UPDT: no service options
+#define ENCRYPTED_GROUPS      8
 
 volatile p25_radio_stats_t p25_radio_stats;
 
@@ -99,9 +102,6 @@ static uint32_t control_frequency;
 static volatile bool retune_reset;
 static bool trunk_follow_enabled; // an RX-only channel, not scanning: may follow grants (the option decides)
 static bool following_call;
-#define P25_SERVICE_ENCRYPTED 0x40 // a grant's service options: an encrypted call
-#define P25_GRANT_UPDATE      0x02 // GRP_V_CH_GRANT_UPDT: no service options
-#define ENCRYPTED_GROUPS      8
 static uint16_t encrypted_groups[ENCRYPTED_GROUPS]; // talk groups last heard encrypted (note_encrypted())
 static int encrypted_next;
 static uint16_t rx_group[CODEPLUG_RX_GROUP_CONTACTS]; // followed too, with the selected talk group (load_rx_group())
@@ -315,8 +315,8 @@ static bool group_encrypted(uint16_t group_id)
 }
 
 // A grant followed, by the DMR filter of the quick menu (as dmr_tg_filter()): None every group call in clear (an
-// encrypted one would take the radio away from the others, with nothing played; note_encrypted()); TGL the selected talk group or one
-// of the channel's RX group list; TG and Ct the selected talk group
+// encrypted one would take the radio away from the others, with nothing played; note_encrypted()); TGL the selected
+// talk group or one of the channel's RX group list; TG and Ct the selected talk group
 static bool grant_wanted(const p25_group_grant *grant)
 {
     if (grant->group_id == 0) {
