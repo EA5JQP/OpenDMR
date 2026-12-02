@@ -56,6 +56,7 @@
 #include "quick_menu.h"
 #include "channel_details.h"
 #include "vfo_screen.h"
+#include "lockouts.h"
 #include "lock_screen.h"
 #include "radio.h"
 #include "tx_screen.h"
@@ -674,6 +675,9 @@ static bool do_action(keymap_action_t action)
             reversed = !reversed;
             break;
         case KEYMAP_TS_OR_BANDWIDTH:
+            if (lockouts_followed_group(false)) {
+                break;
+            }
             if (dmr) {
                 tx_target_toggle_timeslot(&channel);
                 compute_radio_channel();
@@ -685,7 +689,7 @@ static bool do_action(keymap_action_t action)
             }
             break;
         case KEYMAP_TS_CLEAR:
-            if (dmr) {
+            if (!lockouts_followed_group(true) && dmr) {
                 tx_target_clear_timeslot();
             }
             break;
