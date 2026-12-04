@@ -47,6 +47,11 @@
 #define SWITCH_W     34
 #define SWITCH_H     18
 #define SWITCH_KNOB  14
+#define ARROW_W      5  // a chevron: 5 wide, 9 high
+#define ARROW_GAP    6  // between a chevron and the value
+#define LEVEL_W      56 // the percentage's bar
+#define LEVEL_H      4
+#define LEVEL_ALPHA  4 // of FB_ALPHA_OPAQUE: the bar's empty part
 
 // A row's box: the selected one a faint band of the accent colour across the screen (the line above it cleared; the
 // text on it in its usual colours), else the background and a faint line along its bottom from the text (the last row
@@ -82,6 +87,18 @@ static void draw_switch(int32_t right, int32_t y, bool on)
     paint_round_rect(x, y, SWITCH_W, SWITCH_H, SWITCH_H / 2, theme_colour(on ? THEME_COLOUR_RX : THEME_COLOUR_TEXT_DIM),
                      FB_ALPHA_OPAQUE);
     paint_round_rect(kx, y + 2, SWITCH_KNOB, SWITCH_KNOB, SWITCH_KNOB / 2, paint_rgb(0xFFFFFF), FB_ALPHA_OPAQUE);
+}
+
+// A chevron, 2 px thick, pointing left or right, centred on cy from x (ARROW_W wide)
+static void draw_chevron(int32_t x, int32_t cy, bool left, theme_colour_t colour)
+{
+    for (int32_t d = 0; d < ARROW_W - 1; d++) {
+        int32_t px = left ? (x + (ARROW_W - 2) - d) : (x + d);
+
+        draw_fill_rect(px, cy - 4 + d, 2, 1, colour);
+        draw_fill_rect(px, cy + 4 - d, 2, 1, colour);
+    }
+    draw_fill_rect(left ? x : (x + ARROW_W - 2), cy, 2, 1, colour);
 }
 
 // A switch's value: 1 on, 0 off; -1 not a switch
@@ -185,7 +202,8 @@ void list_view_draw_row(int32_t row, const list_view_row_t *data)
     int32_t text_y = y + ((LIST_VIEW_ROW_HEIGHT - font->line_height) / 2);
     int32_t x = ROW_X;
     theme_colour_t name_colour = (data->dimmed ? THEME_COLOUR_TEXT_DIM : THEME_COLOUR_TEXT);
-    theme_colour_t value_colour = THEME_COLOUR_TEXT_LABEL;
+    theme_colour_t value_colour = (data->changed ? THEME_COLOUR_ACCENT : THEME_COLOUR_TEXT_LABEL);
+    bool arrows = data->selected && data->adjustable && (data->cursor <= 0) && !data->swatch;
     int on = switch_value(data);
 
     if ((row < 0) || (row >= LIST_VIEW_ROWS)) {
@@ -208,6 +226,16 @@ void list_view_draw_row(int32_t row, const list_view_row_t *data)
     if (on >= 0) {
         draw_switch(right, y + ((LIST_VIEW_ROW_HEIGHT - SWITCH_H) / 2), (on == 1));
         name_right = right - SWITCH_W - NAME_GAP;
+    } else if (data->value && arrows) {
+        // the value the keys change: between arrows, in the text colour (the accent one changed)
+        int32_t cy = y + (LIST_VIEW_ROW_HEIGHT / 2);
+        int32_t width = font_text_width(font, data->value);
+
+        draw_chevron(right - ARROW_W, cy, false, THEME_COLOUR_ACCENT);
+        draw_text(right - ARROW_W - ARROW_GAP, text_y, data->value, font, FONT_ALIGN_RIGHT,
+                  data->changed ? THEME_COLOUR_ACCENT : THEME_COLOUR_TEXT);
+        draw_chevron(right - ARROW_W - (2 * ARROW_GAP) - width - ARROW_W, cy, true, THEME_COLOUR_ACCENT);
+        name_right = right - (2 * (ARROW_W + ARROW_GAP)) - width - NAME_GAP;
     } else if (data->value) {
         const font_t *value_font = (data->small_value ? &font_roboto17 : font);
         int32_t name_width = (data->name ? font_text_width(font, data->name) : 0);
@@ -223,6 +251,20 @@ void list_view_draw_row(int32_t row, const list_view_row_t *data)
         draw_value(right, text_y + (font->ascent - value_font->ascent), data, value_font, value_colour,
                    THEME_COLOUR_ACCENT);
         name_right = right - width - NAME_GAP;
+        if (data->has_level && ((name_right - LEVEL_W - NAME_GAP) > x)) {
+            // a percentage: its bar before it, the empty part faint, the filled one as the value
+            int32_t bx = name_right - LEVEL_W;
+            int32_t by = y + ((LIST_VIEW_ROW_HEIGHT - LEVEL_H) / 2);
+            int32_t fill = (LEVEL_W * MIN(data->level, 100)) / 100;
+
+            paint_round_rect(bx, by, LEVEL_W, LEVEL_H, LEVEL_H / 2, theme_colour(THEME_COLOUR_TEXT_DIM), LEVEL_ALPHA);
+            if (fill > 0) {
+                paint_round_rect(bx, by, MAX(fill, LEVEL_H), LEVEL_H, LEVEL_H / 2,
+                                 theme_colour(data->changed ? THEME_COLOUR_ACCENT : THEME_COLOUR_TEXT_LABEL),
+                                 FB_ALPHA_OPAQUE);
+            }
+            name_right = bx - NAME_GAP;
+        }
     }
 
     if (data->name) {

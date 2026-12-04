@@ -61,6 +61,15 @@ void (*ui_list_settings_drop)(void);
 // The list with changes not confirmed yet (OK / Cancel); NULL: none. One at most: it opens nothing meanwhile
 static const ui_list_t *editing;
 
+// The values of the items changed meanwhile, as they were shown before (list_view.c: a value changed in the accent
+// colour); the first CHANGED_MAX items changed
+#define CHANGED_MAX 8
+static struct {
+    const ui_item_t *item;
+    char value[VALUE_SIZE];
+} changed_from[CHANGED_MAX];
+static uint8_t changed_count;
+
 void ui_list_open_item(const ui_item_t *item)
 {
     if (item->type == UI_ITEM_LIST) {
@@ -131,6 +140,57 @@ static bool bit_is_on(const ui_bit_t *bit)
     return ((*bit->word & bit->mask) != 0) != bit->inverted;
 }
 
+static const char *format_value(const ui_item_t *item, char *buffer, size_t size);
+
+// Its value as it is, before its first change while editing
+static void remember_value(const ui_item_t *item)
+{
+    for (uint8_t i = 0; i < changed_count; i++) {
+        if (changed_from[i].item == item) {
+            return;
+        }
+    }
+    if (changed_count < CHANGED_MAX) {
+        const char *value = format_value(item, changed_from[changed_count].value, VALUE_SIZE);
+
+        if (value != changed_from[changed_count].value) {
+            snprintf(changed_from[changed_count].value, VALUE_SIZE, "%s", value ? value : "");
+        }
+        changed_from[changed_count++].item = item;
+    }
+}
+
+// Its value differs from the one before the changes (OK / Cancel to come)
+static bool value_changed(const ui_item_t *item, const char *value)
+{
+    for (uint8_t i = 0; i < changed_count; i++) {
+        if (changed_from[i].item == item) {
+            return strcmp(changed_from[i].value, value ? value : "") != 0;
+        }
+    }
+    return false;
+}
+
+// Changed with LEFT / RIGHT (the arrows on the selected one): a choice, a number, a custom value with change()
+static bool item_adjustable(const ui_item_t *item)
+{
+    return (item->type == UI_ITEM_CHOICE) || (item->type == UI_ITEM_NUMBER) ||
+           ((item->type == UI_ITEM_CUSTOM) && ((const ui_custom_t *)item->target)->change);
+}
+
+// A number in "%": its place between its minimum and maximum, 0 - 100; false: not a percentage
+static bool item_level(const ui_item_t *item, uint8_t *level)
+{
+    const ui_number_t *number = item->target;
+
+    if ((item->type != UI_ITEM_NUMBER) || !number->unit || (strcmp(number->unit, "%") != 0) ||
+        (number->max <= number->min)) {
+        return false;
+    }
+    *level = (uint8_t)(((number_get(number) - number->min) * 100) / (number->max - number->min));
+    return true;
+}
+
 // LEFT (-1) / RIGHT (+1) on an item; true: it changed something to show. Before the list's first change, a copy of
 // the settings (Cancel puts it back)
 static bool change_value(const ui_item_t *item, int direction, uint8_t modifiers)
@@ -140,6 +200,10 @@ static bool change_value(const ui_item_t *item, int direction, uint8_t modifiers
         if (!editing && ui_list_settings_take) {
             ui_list_settings_take();
             editing = list();
+            changed_count = 0;
+        }
+        if (editing) {
+            remember_value(item);
         }
     }
     switch (item->type) {
@@ -366,6 +430,7 @@ static void finish(bool ok, bool home)
         ui_list_settings_restore();
     }
     editing = NULL;
+    changed_count = 0;
     if (home) {
         ui_home();
     } else {
@@ -496,7 +561,11 @@ static void draw(void)
             .value = format_value(&l->items[index], value, sizeof(value)),
             .selected = (index == selected),
             .is_switch = item_is_switch(&l->items[index]),
+            .adjustable = item_adjustable(&l->items[index]),
         };
+
+        data.has_level = item_level(&l->items[index], &data.level);
+        data.changed = (editing == l) && value_changed(&l->items[index], data.value);
 
         list_view_draw_row(row, &data);
     }

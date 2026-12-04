@@ -211,6 +211,10 @@ typedef struct {
     bool small_value; // the value a size smaller (a list of long values: key combinations)
     bool swatch;     // a colour box on the right (after the value): a frame, filled by list_view_fill_swatch()
     bool is_switch;  // on / off: the value (text(TEXT_ON) or not) shown as a switch
+    bool adjustable; // LEFT / RIGHT change the value: selected, it gets arrows on its sides
+    bool has_level;  // a percentage: a small bar before the value, filled to level
+    uint8_t level;   // 0 - 100
+    bool changed;    // changed, not confirmed yet (OK / Cancel): in the accent colour
 } list_view_row_t;
 
 void list_view_draw_row(int32_t row, const list_view_row_t *data);  // row 0 (top) .. LIST_VIEW_ROWS - 1
