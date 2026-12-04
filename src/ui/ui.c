@@ -452,7 +452,20 @@ static void ui_task(void *arg)
             wait = (until < wait) ? until : wait;
         }
 
-        if (xQueueReceive(queue, &ev, wait) != pdTRUE) {
+        // the notice's time up, the screen's timer when it is due: looked at before the queue, not only when it times
+        // out (see below)
+        if (notice.showing && ((int32_t)(notice.due_ms - now) <= 0)) {
+            notice.showing = false; // its time is up
+            redraw = true;
+            continue;
+        }
+        // the screen's timer when it is due, before the queue: events coming one after the other (a strong signal's
+        // UI_DATA_SIGNAL) never left the queue empty for it to time out, and the timer never came (the dual watch
+        // stood still on a DMR signal, its 10 ms ticks gone)
+        if (timer_running && ((int32_t)(timer_due_ms - now) <= 0)) {
+            timer_running = false;
+            ev.type = UI_EVENT_TIMER;
+        } else if (xQueueReceive(queue, &ev, wait) != pdTRUE) {
             now = systime_get_ms();
             if (notice.showing && ((int32_t)(notice.due_ms - now) <= 0)) {
                 notice.showing = false; // its time is up

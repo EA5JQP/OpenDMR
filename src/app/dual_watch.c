@@ -687,12 +687,19 @@ static void draw_panel(int i, int tx)
         }
     }
 
-    // The header: CH n or VFO (a call: the path's name); on the right the power and the mode's box (a known caller:
-    // the ID instead), then the transmit path's tag, white on the transmit colour, in a place of its own
+    // The header: CH n or VFO (a call: the path's name); on the far right the transmit path's tag, white on the
+    // transmit colour, its place kept on both paths (nothing moves when the transmit path or the right side changes);
+    // before it the power and the mode's box (a known caller: the ID instead)
     const int32_t header_y = rows[ROW_HEADER].y;
     const int32_t text_y = header_y - 1; // roboto17: 21 rows on the 20 of the header
     const font_t *small = &font_roboto17;
+    const int32_t tag_w = tag_width(ICONS_TX, NULL, &font_roboto14);
 
+    right -= tag_w;
+    if (ptt) { // the transmit icon on a tag of the transmit colour (card.c)
+        (void)tag_draw(right, header_y - 1, PILL_HEIGHT + 2, ICONS_TX, NULL, &font_roboto14, THEME_COLOUR_TX);
+    }
+    right -= 6;
     if (known) {
         snprintf(buffer, sizeof(buffer), "ID %lu", (unsigned long)call.source);
         right -= font_text_width(small, buffer);
@@ -704,10 +711,6 @@ static void draw_panel(int i, int tx)
         // the mode on its box, as the bottom bar's (card.c)
         right -= mode_box_width(&font_roboto14) + 8;
         (void)mode_box_draw(right, header_y, PILL_HEIGHT, codeplug_mode_name(ch->mode), &font_roboto14);
-    }
-    if (ptt) { // the transmit path: the transmit icon on a tag of the transmit colour (card.c)
-        right -= tag_width(ICONS_TX, NULL, &font_roboto14) + 6;
-        (void)tag_draw(right, header_y - 1, PILL_HEIGHT + 2, ICONS_TX, NULL, &font_roboto14, THEME_COLOUR_TX);
     }
 
     // On the left, in what the right side left: CH n or VFO in the text colour (a call: the path's name)
