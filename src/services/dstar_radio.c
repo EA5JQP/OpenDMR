@@ -55,6 +55,7 @@
 #include "systime.h"
 #include "vocoder.h"
 #include "p25_phy.h"
+#include "p25_radio.h"
 #include "dstar_core.h"
 #include "dstar_demod.h"
 #include "dstar_radio.h"
@@ -84,6 +85,7 @@ uint8_t dstar_frame_log[FRAME_LOG][12] OVERLAY_BSS;
 volatile uint32_t dstar_frame_log_n;
 
 static dstar_call_t call;
+static uint32_t rx_frames_logged; // voice frames of the call in the delay log
 static bool header_seen; // this transmission's header received (voice frames follow it), until the end / lost
 static TickType_t last_frame;
 
@@ -103,6 +105,7 @@ static void call_begin(void)
         call.active = true;
         last_frame = xTaskGetTickCount();
         vocoderReset();
+        rx_frames_logged = 0;
         voice_play_prepare(); // the speaker on while the voice comes
         dstar_radio_stats.calls++;
         call_publish();
@@ -202,6 +205,7 @@ static void on_bit(void *ctx, int bit)
     }
     switch (dstar_rx_bit(&rx, bit)) {
     case DSTAR_RX_HEADER:
+        p25_ev_log(73, rx.header_ok); // the delay log: a header received (arg: its P_FCS right)
         header_seen = rx.header_ok;
         if (rx.header_ok) {
             call_begin();
@@ -209,6 +213,9 @@ static void on_bit(void *ctx, int bit)
         }
         break;
     case DSTAR_RX_VOICE:
+        if (call.active && (rx_frames_logged < 3)) {
+            p25_ev_log(74, (uint16_t)rx_frames_logged++); // a voice frame of the call received
+        }
         memcpy(dstar_frame_log[dstar_frame_log_n % FRAME_LOG], rx.buf, 12);
         dstar_frame_log_n++;
         on_voice();
@@ -277,9 +284,9 @@ static void end_call(void)
 // the outer symbols are sent (a 1 +3, a 0 -3); the chip shapes them with its raised cosine, not D-STAR's Gaussian
 volatile uint32_t dstar_tx_dev = 683;
 volatile uint32_t dstar_tx_low_power;    // not 0: 50 mW (tests with the radios side by side)
-// bits of bit sync (1010...) before the frame sync: the standard's 64 (13 ms) and even 32 were enough for the hotspot
-// (MMDVM_HS: header received 3 of 3 each); 160 (33 ms) leave room for the RF coming up (~30 ms)
-volatile uint32_t dstar_tx_lead = 160;
+// bits of bit sync (1010...) before the frame sync: the standard's 64 (13 ms); the hotspot (MMDVM_HS) received the
+// header with 32 to 320, 3 of 3 each. 160 cost 20 ms of voice delay for nothing (2026-12-03: 310 - 326 ms PTT to voice)
+volatile uint32_t dstar_tx_lead = 64;
 dstar_route_t dstar_tx_route = {"CQCQCQ", "DIRECT", "DIRECT", ""};
 volatile uint32_t dstar_tx_route_fixed;
 volatile uint32_t dstar_tx_stats[4];     // calls, frames, the longest AMBE encoding (us), underruns (the last call's)
@@ -385,11 +392,12 @@ static void tx_bits(const uint8_t *bits, int n)
 }
 
 /* A transmission while the PTT stays held (afrx.c: the call ended, the playback and the recording off): the bit sync,
-   the frame sync and the header (~170 ms) into the FIFO and the transmitter keyed; then a voice frame for every 20 ms
+   the frame sync and the header (~150 ms) into the FIFO and the transmitter keyed; then a voice frame for every 20 ms
    of the mic (the first after two: the encoder's frame of delay) with its slow data (the header resent, the data
    sync every 21st). The PTT released: the end pattern; once sent, back to receive. */
 static void transmit(void)
 {
+    p25_ev_log(70, 0); // the delay log (p25_radio.c): D-STAR transmit() begins (the mic on)
     vocoderReset();
     afrx_fifo_prepare(dstar_tx_dev);
     dstar_tx_stats[0]++;
@@ -414,6 +422,7 @@ static void transmit(void)
     dstar_header_encode(h, tx_bits_buf);
     tx_bits(tx_bits_buf, DSTAR_HEADER_BITS);
     bool started = afrx_fifo_key(dstar_tx_low_power != 0);
+    p25_ev_log(71, started); // the bit sync, the frame sync and the header in, keyed
     int16_t mic[160];
     int halves = 0;
     uint32_t n = 0;
@@ -439,6 +448,9 @@ static void transmit(void)
         dstar_tx_slow_data(h, msg, n, &frame[9]);
         dstar_bits_of(frame, 12, tx_bits_buf);
         tx_bits(tx_bits_buf, DSTAR_FRAME_BITS);
+        if (n < 3) {
+            p25_ev_log(72, (uint16_t)n); // a voice frame into the FIFO (arg: its number in the call)
+        }
         n++;
         dstar_tx_stats[1] = n;
     }
