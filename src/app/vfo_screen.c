@@ -630,7 +630,7 @@ static void enter(void *arg)
     set_home_mode(true);
     green_down = red_down = false;
     held = 0;
-    (void)dual_watch_show(); // dual watch on: shown over this screen, its selected path this VFO
+    scan_on_boot_enter(dual_watch_show()); // dual watch on: shown over this screen, its selected path this VFO
 }
 
 static void leave(void)
@@ -849,6 +849,11 @@ static bool handle_event(const ui_event_t *ev)
             step_frequency(ev->steps, editing_tx); // the one chosen (SK2 + up / down)
             return true;
         case UI_EVENT_TIMER:
+            if (scan_on_boot_take()) {
+                scan_begin(1);
+                ui_key_beep(SOUND_KEY); // nothing to scan: quiet, no error beep left for the next key
+                return true;
+            }
             if (tone_scan.active) {
                 return tone_scan_step();
             }
@@ -880,6 +885,7 @@ static bool handle(const ui_event_t *ev)
 {
     bool redraw;
 
+    scan_on_boot_input(ev);
     if (lock_screen_filter(ev)) {
         return false;
     }
