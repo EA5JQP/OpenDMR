@@ -355,6 +355,13 @@ uint32_t test_link_command(volatile uint8_t *request, volatile uint8_t *reply, u
                                  (ui_notice_kind_t)request[6], 100u * (((uint32_t)request[7] << 8) | request[8]))
                            ? 1 : 0;
             return 3;
+        case 'h': { // the screen drawn again: a screenshot asks for a strip (framebuffer.h fb_capture_strip), then this
+            ui_event_t ev = {.type = UI_EVENT_DATA, .what = UI_DATA_SIGNAL};
+
+            ui_redraw(); // whatever the screen on top does with the event
+            reply[2] = ui_post(&ev) ? 1 : 0;
+            return 3;
+        }
         default:
             return 0; // not one of these
     }
