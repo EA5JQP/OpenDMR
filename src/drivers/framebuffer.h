@@ -52,6 +52,10 @@ void fb_clear(uint16_t colour);                                                /
 void fb_fill(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t colour); // pixels [x0, x1) x [y0, y1), clipped
 void fb_set_pixel(int32_t x, int32_t y, uint16_t colour);
 void fb_blend_pixel(int32_t x, int32_t y, uint16_t colour, int32_t alpha); // colour over what is there (anti-aliasing)
+// Pixels [x0, x1) of row y, colour over what is there at alpha, in one go (translucent fills); clipped
+void fb_blend_span(int32_t x0, int32_t x1, int32_t y, uint16_t colour, int32_t alpha);
+// Rows [y0, y1) of column x, colour at alpha over a plain background (its first row's): one blend for them all
+void fb_blend_column(int32_t x, int32_t y0, int32_t y1, uint16_t colour, int32_t alpha);
 // A row of an image, w pixels in the native format, at x, y (the boot image, photos)
 void fb_draw_row(int32_t x, int32_t y, const uint16_t *pixels, int32_t w);
 

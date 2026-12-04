@@ -55,7 +55,6 @@
 // Fixed lines, whatever is known (the position comes a second or two into a call: nothing moves when it does). The
 // card style (widgets.h): the caller on a card with the receive colour's edge, the chips under it (the talk group, the
 // call's time, the NAC or RAN), the caller's position on a line of its own when the call carries it
-#define TOP_Y        38 // the channel or VFO name as the VFO screen's "VFO A" (vfo_screen.c TOP_Y), the ID on the right
 #define CARD_Y       60
 #define CARD_H       118 // the callsign and the three lines (name, place, country)
 #define CARD_H_SHORT 64  // a mode with callsigns only (M17, YSF, D-STAR): the callsign
@@ -183,8 +182,8 @@ static void group_name(uint32_t tg, char *out, size_t size)
 static void draw(const dmr_call_t *call, const char *mode, const char *status_item, const char *status_item2,
                  const char *channel_name, const char *power, const char *tg_right)
 {
-    const int32_t x = WIDGET_MARGIN;
-    const int32_t width = FB_WIDTH - (2 * WIDGET_MARGIN);
+    const int32_t x = WIDGET_SAFE;
+    const int32_t width = FB_WIDTH - (2 * WIDGET_SAFE);
     bool private_call = ((call->tg_or_pc >> 24) == LAST_HEARD_PC_FLAG);
     uint32_t called = call->tg_or_pc & 0xFFFFFF;
     const font_t *call_font; // callsign_font()
@@ -201,7 +200,6 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
     char line[40];
     char tg_name[LAST_HEARD_TEXT_SIZE] = "";
     const char *details[DETAILS];
-    int32_t lx;
 
     s_meter_set_signal(&meter, frame_signal_dbm());
     status.item1 = status_item;
@@ -237,15 +235,8 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
         }
     }
 
-    // The channel (or VFO) on the left, the caller's ID on the right
-    lx = 0;
-    if (id[0]) {
-        draw_text(x + width, TOP_Y, id, &font_roboto17, FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_LABEL);
-        lx = font_text_width(&font_roboto17, id) + 12;
-    }
-    if (channel_name && channel_name[0]) {
-        draw_text_fitted(x, TOP_Y, channel_name, &font_roboto17_bold, width - lx, THEME_COLOUR_TEXT);
-    }
+    // The channel (or VFO) on the left, the caller's ID on the right: the page's header line (card.c)
+    header_line_draw(HEADER_LINE_Y, channel_name, id);
 
     // The caller's card: the callsign large, the lines known under it
     const int32_t in_width = FB_WIDTH - WIDGET_SAFE - 8 - IN_X;
@@ -328,8 +319,6 @@ void qso_panel_draw_p25(const p25_call_t *call, const char *channel_name, const 
 static void draw_callsign_call(const char *mode, const char *src, const char *to, const char *status_item,
                                const char *to_right, const char *channel_name, const char *power)
 {
-    const int32_t x = WIDGET_MARGIN;
-    const int32_t width = FB_WIDTH - (2 * WIDGET_MARGIN);
     const font_t *call_font; // callsign_font()
     bars_status_t status = {.state = BARS_RECEIVING};
     s_meter_data_t meter = {.active = true, .open = true, .compact = true};
@@ -341,9 +330,7 @@ static void draw_callsign_call(const char *mode, const char *src, const char *to
     status.item1_bold = true;
     bars_draw_status(&status);
 
-    if (channel_name && channel_name[0]) {
-        draw_text_fitted(x, TOP_Y, channel_name, &font_roboto17_bold, width, THEME_COLOUR_TEXT);
-    }
+    header_line_draw(HEADER_LINE_Y, channel_name, NULL);
     card_draw(CARD_Y, CARD_Y + CARD_H_SHORT, CARD_RADIUS, true, theme_colour(THEME_COLOUR_RX));
     call_font = callsign_font(callsign, FB_WIDTH - WIDGET_SAFE - 8 - IN_X);
     draw_text(IN_X, CALLSIGN_Y + (font_roboto44_bold.ascent - call_font->ascent), callsign, call_font, FONT_ALIGN_LEFT,

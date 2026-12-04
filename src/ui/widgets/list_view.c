@@ -39,7 +39,6 @@
 // the others. Their title: bars.c
 #define ROW_X        (WIDGET_SAFE + 6) // the text in a row
 #define ROW_RIGHT    (FB_WIDTH - WIDGET_SAFE - 8)
-#define LINE_ALPHA   7 // of FB_ALPHA_OPAQUE: the separators
 #define TILE_WIDTH   26
 #define TILE_HEIGHT  24
 #define TILE_RADIUS  7
@@ -48,7 +47,6 @@
 #define ARROW_GAP    6  // between a chevron and the value
 #define LEVEL_W      56 // the percentage's bar
 #define LEVEL_H      4
-#define LEVEL_ALPHA  4 // of FB_ALPHA_OPAQUE: the bar's empty part
 
 // A row's box: the selected one a faint band of the accent colour across the screen (the line above it cleared; the
 // text on it in its usual colours), else the background and a faint line along its bottom from the text (the last row
@@ -63,8 +61,7 @@ static void draw_row_box(int32_t y, int32_t h, bool selected, int32_t line_x, bo
         paint_fill(0, y, FB_WIDTH, h, theme_colour(THEME_COLOUR_ACCENT),
                    theme_dark() ? SELECTED_ALPHA_DARK : SELECTED_ALPHA_LIGHT);
     } else if (line) {
-        paint_fill(line_x, y + h - 1, FB_WIDTH - WIDGET_SAFE - line_x, 1, theme_colour(THEME_COLOUR_TEXT_DIM),
-                   LINE_ALPHA);
+        separator_draw(line_x, y + h - 1, FB_WIDTH - WIDGET_SAFE - line_x);
     }
 }
 
@@ -198,6 +195,10 @@ void list_view_draw_row(int32_t row, const list_view_row_t *data)
     theme_colour_t name_colour = (data->dimmed ? THEME_COLOUR_TEXT_DIM : THEME_COLOUR_TEXT);
     theme_colour_t value_colour = (data->changed ? THEME_COLOUR_ACCENT : THEME_COLOUR_TEXT_LABEL);
     bool arrows = data->selected && data->adjustable && (data->cursor <= 0) && !data->swatch;
+    // a percentage keeps its bar while it is changed: the arrows around the bar and the value
+    bool level_arrows = arrows && (percentage(data->value) >= 0);
+
+    arrows = arrows && !level_arrows;
     int on = (data->is_bool && (data->cursor <= 0)) ? switch_value(data->value) : -1; // a bool: a switch
 
     if ((row < 0) || (row >= LIST_VIEW_ROWS)) {
@@ -231,6 +232,16 @@ void list_view_draw_row(int32_t row, const list_view_row_t *data)
         name_right = right - (2 * (ARROW_W + ARROW_GAP)) - width - NAME_GAP;
     } else if (data->value) {
         const font_t *value_font = (data->small_value ? &font_roboto17 : font);
+        int level = (data->cursor <= 0) ? percentage(data->value) : -1;
+
+        // a value the keys change ends where the right arrow starts, selected or not: nothing moves when it is
+        if (data->adjustable && (data->cursor <= 0) && !data->swatch) {
+            if (level_arrows) {
+                draw_chevron(right - ARROW_W, y + (LIST_VIEW_ROW_HEIGHT / 2), false, THEME_COLOUR_ACCENT);
+                value_colour = data->changed ? THEME_COLOUR_ACCENT : THEME_COLOUR_TEXT;
+            }
+            right -= ARROW_W + ARROW_GAP;
+        }
         int32_t name_width = (data->name ? font_text_width(font, data->name) : 0);
         int32_t width = value_width(data, value_font);
 
@@ -244,21 +255,18 @@ void list_view_draw_row(int32_t row, const list_view_row_t *data)
         draw_value(right, text_y + (font->ascent - value_font->ascent), data, value_font, value_colour,
                    THEME_COLOUR_ACCENT);
         name_right = right - width - NAME_GAP;
-        int level = (data->cursor <= 0) ? percentage(data->value) : -1;
+        // a percentage: in a room as wide as "100%", its bar before it at the same place on every row
+        int32_t bx = right - font_text_width(value_font, "100%") - NAME_GAP - LEVEL_W;
 
-        if ((level >= 0) && ((name_right - LEVEL_W - NAME_GAP) > x)) {
-            // a percentage: its bar before it, the empty part faint, the filled one as the value
-            int32_t bx = name_right - LEVEL_W;
+        if ((level >= 0) && ((bx - NAME_GAP) > x)) {
             int32_t by = y + ((LIST_VIEW_ROW_HEIGHT - LEVEL_H) / 2);
-            int32_t fill = (LEVEL_W * level) / 100;
 
-            paint_round_rect(bx, by, LEVEL_W, LEVEL_H, LEVEL_H / 2, theme_colour(THEME_COLOUR_TEXT_DIM), LEVEL_ALPHA);
-            if (fill > 0) {
-                paint_round_rect(bx, by, MAX(fill, LEVEL_H), LEVEL_H, LEVEL_H / 2,
-                                 theme_colour(data->changed ? THEME_COLOUR_ACCENT : THEME_COLOUR_TEXT_LABEL),
-                                 FB_ALPHA_OPAQUE);
+            level_bar_draw(bx, by, LEVEL_W, LEVEL_H, level,
+                           (data->changed || level_arrows) ? THEME_COLOUR_ACCENT : THEME_COLOUR_TEXT_LABEL);
+            if (level_arrows) { // the left arrow before the bar, in the gap kept for it
+                draw_chevron(bx - ARROW_GAP - ARROW_W, y + (LIST_VIEW_ROW_HEIGHT / 2), true, THEME_COLOUR_ACCENT);
             }
-            name_right = bx - NAME_GAP;
+            name_right = bx - ARROW_GAP - ARROW_W - NAME_GAP;
         }
     }
 

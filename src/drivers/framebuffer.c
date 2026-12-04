@@ -150,6 +150,49 @@ void RAM_CODE fb_blend_pixel(int32_t x, int32_t y, uint16_t colour, int32_t alph
     *p = (alpha >= FB_ALPHA_OPAQUE) ? colour : blend_cached(colour, *p, alpha);
 }
 
+void RAM_CODE fb_blend_span(int32_t x0, int32_t x1, int32_t y, uint16_t colour, int32_t alpha)
+{
+    x0 = MAX(x0, 0);
+    x1 = MIN(x1, FB_WIDTH);
+    if ((alpha <= 0) || (x0 >= x1) || (y < strip_top) || (y >= strip_bottom)) {
+        return;
+    }
+    uint16_t *p = pixel(x0, y);
+
+    if (alpha >= FB_ALPHA_OPAQUE) {
+        for (int32_t x = x0; x < x1; x++) {
+            *p++ = colour;
+        }
+        return;
+    }
+    // the background is mostly plain: its blend worked out again only where it changes
+    uint16_t under = (uint16_t)~*p;
+    uint16_t over = 0;
+
+    for (int32_t x = x0; x < x1; x++, p++) {
+        if (*p != under) {
+            under = *p;
+            over = blend(colour, under, alpha);
+        }
+        *p = over;
+    }
+}
+
+void RAM_CODE fb_blend_column(int32_t x, int32_t y0, int32_t y1, uint16_t colour, int32_t alpha)
+{
+    y0 = MAX(y0, strip_top);
+    y1 = MIN(y1, strip_bottom);
+    if ((alpha <= 0) || (x < 0) || (x >= FB_WIDTH) || (y0 >= y1)) {
+        return;
+    }
+    uint16_t *p = pixel(x, y0);
+    uint16_t c = (alpha >= FB_ALPHA_OPAQUE) ? colour : blend(colour, *p, alpha);
+
+    for (int32_t y = y0; y < y1; y++, p += FB_WIDTH) {
+        *p = c;
+    }
+}
+
 void RAM_CODE fb_draw_row(int32_t x, int32_t y, const uint16_t *pixels, int32_t w)
 {
     int32_t x0 = MAX(x, 0);
@@ -183,19 +226,22 @@ void RAM_CODE fb_draw_levels(int32_t x0, int32_t y0, const uint8_t *levels, int3
                              uint16_t colour)
 {
     int32_t bytes_per_row = (width + 1) >> 1;
+    // the rows in the strip and the columns on the screen, worked out once (not a pixel at a time)
+    int32_t gy0 = MAX(0, strip_top - y0);
+    int32_t gy1 = MIN(height, strip_bottom - y0);
+    int32_t gx0 = MAX(0, -x0);
+    int32_t gx1 = MIN(width, FB_WIDTH - x0);
+    bool solid = solid_levels;
 
-    for (int32_t gy = 0; gy < height; gy++, levels += bytes_per_row) {
-        int32_t y = y0 + gy;
+    for (int32_t gy = gy0; gy < gy1; gy++) {
+        const uint8_t *row = levels + (gy * bytes_per_row);
+        uint16_t *p = pixel(x0 + gx0, y0 + gy);
 
-        if ((y < strip_top) || (y >= strip_bottom)) {
-            continue;
-        }
-        for (int32_t gx = 0; gx < width; gx++) {
-            int32_t x = x0 + gx;
-            uint32_t level = (gx & 1) ? (levels[gx >> 1] & 0x0F) : (levels[gx >> 1] >> 4);
+        for (int32_t gx = gx0; gx < gx1; gx++, p++) {
+            uint32_t level = (gx & 1) ? (row[gx >> 1] & 0x0F) : (row[gx >> 1] >> 4);
 
-            if ((level != 0) && (x >= 0) && (x < FB_WIDTH)) {
-                level_pixel(pixel(x, y), colour, level, solid_levels);
+            if (level != 0) {
+                level_pixel(p, colour, level, solid);
             }
         }
     }
@@ -220,9 +266,8 @@ static uint32_t RAM_CODE seg_hash(const uint16_t *p, int32_t pixels)
     const uint32_t *w = (const uint32_t *)p;
     uint32_t h = 2166136261u;
 
-    for (pixels >>= 1; pixels > 0; pixels--) {
+    for (pixels >>= 1; pixels > 0; pixels--) { // FNV-1a over the words
         h = (h ^ *w++) * 16777619u;
-        h ^= (h >> 15);
     }
     return h;
 }

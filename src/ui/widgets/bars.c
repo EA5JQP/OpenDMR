@@ -70,9 +70,10 @@ void bars_draw_status(const bars_status_t *data)
 {
     const font_t *font = &font_roboto17_bold;
     const int32_t text_y = (WIDGET_STATUS_BAR_HEIGHT - font->line_height) / 2;
-    bool transmitting = (data->state == BARS_TRANSMITTING);
+    bool transmitting = (data->state == BARS_TRANSMITTING) || (data->state == BARS_WARNING); // white on the fill
     bool receiving = (data->state == BARS_RECEIVING);
-    theme_colour_t fill = (transmitting ? THEME_COLOUR_TX : (receiving ? THEME_COLOUR_RX : THEME_COLOUR_PANEL));
+    theme_colour_t fill = ((data->state == BARS_WARNING) ? THEME_COLOUR_WARNING
+                           : (transmitting ? THEME_COLOUR_TX : (receiving ? THEME_COLOUR_RX : THEME_COLOUR_PANEL)));
     theme_colour_t on = (transmitting ? THEME_COLOUR_WHITE : on_receive());
     theme_colour_t text = ((transmitting || receiving) ? on : THEME_COLOUR_PANEL_TEXT);
     theme_colour_t label = ((transmitting || receiving) ? on : THEME_COLOUR_PANEL_LABEL);
@@ -139,7 +140,11 @@ void bars_draw_status(const bars_status_t *data)
     }
 
     if (data->item2 && ((x + font_text_width(&font_roboto17, data->item2)) <= right)) {
-        font_draw_text(x, text_y, data->item2, &font_roboto17, FONT_ALIGN_LEFT, theme_colour(label));
+        x = font_draw_text(x, text_y, data->item2, &font_roboto17, FONT_ALIGN_LEFT, theme_colour(label)) + 10;
+    }
+    // the screen's icon after its items (the FM radio's stereo)
+    if (data->has_icon && ((x + ICONS_WIDTH) <= right)) {
+        icons_draw(x, (WIDGET_STATUS_BAR_HEIGHT - ICONS_SIZE) / 2, data->icon, text);
     }
 }
 
@@ -196,6 +201,16 @@ void bars_draw_mode(const bars_mode_t *data)
         right -= font_text_width(font, data->right) + 10;
     }
     draw_aprs_mark(right, text_y);
+}
+
+void bars_draw_message(const char *message, theme_colour_t colour)
+{
+    const int32_t bar_top = WIDGET_BOTTOM_BAR_TOP + 2;
+    const font_t *font = &font_roboto17;
+
+    band_draw(WIDGET_BOTTOM_BAR_TOP, FB_HEIGHT - WIDGET_BOTTOM_BAR_TOP, theme_colour(THEME_COLOUR_PANEL), false);
+    draw_text(FB_WIDTH / 2, bar_top + ((FB_HEIGHT - bar_top - font->line_height) / 2), message, font,
+              FONT_ALIGN_CENTER, colour);
 }
 
 void bars_draw_keys(const char *left, const char *right)

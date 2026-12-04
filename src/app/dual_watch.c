@@ -706,11 +706,9 @@ static void draw_panel(int i, int tx)
         right -= mode_box_width(&font_roboto14) + 8;
         (void)mode_box_draw(right, header_y, PILL_HEIGHT, codeplug_mode_name(ch->mode), &font_roboto14);
     }
-    if (ptt) {
+    if (ptt) { // the transmit path: the transmit icon on a tag of the transmit colour (card.c)
         right -= PTT_WIDTH + 6;
-        paint_round_rect(right, header_y - 1, PTT_WIDTH, PILL_HEIGHT + 2, 5, theme_colour(THEME_COLOUR_TX),
-                         FB_ALPHA_OPAQUE);
-        icons_draw(right + 3, header_y, ICONS_TX, THEME_COLOUR_WHITE); // its art: 16 px of 20 from the left
+        (void)tag_draw(right, header_y - 1, PILL_HEIGHT + 2, ICONS_TX, NULL, &font_roboto14, THEME_COLOUR_TX);
     }
 
     // On the left, in what the right side left: CH n or VFO in the text colour (a call: the path's name)

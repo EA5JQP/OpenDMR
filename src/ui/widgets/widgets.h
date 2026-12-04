@@ -54,9 +54,26 @@
 
 // A card over rows [y0, y1) between the safe margins; edge: its colour edge (native colour), or none
 void card_draw(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge);
+// The same at any x and width (a bubble, a box on a page)
+void card_box_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, bool has_edge, uint16_t edge);
+// A level 0 - 100 as a bar: the empty part faint, the rest in colour (list values "N%", timers, progress)
+void level_bar_draw(int32_t x, int32_t y, int32_t w, int32_t h, int level, theme_colour_t colour);
+void level_bar_draw_vertical(int32_t x, int32_t y, int32_t w, int32_t h, int level, theme_colour_t colour); // up
+// A faint 1 px line (between list rows, sections of a page)
+void separator_draw(int32_t x, int32_t y, int32_t w);
+// A solid tag: white icon and text on a box of fill (the transmit path, a satellite in its pass); returns the x after
+int32_t tag_draw(int32_t x, int32_t y, int32_t h, icons_id_t icon, const char *text, const font_t *font,
+                 theme_colour_t fill);
+// A page's first line (under the status bar): a name bold on the left, a value on the right (VFO A / the step, the
+// channel / the caller's ID, what is transmitted / its frequency)
+#define HEADER_LINE_Y 38
+void header_line_draw(int32_t y, const char *left, const char *right);
 #define CARD_FRAME    2  // a framed card's frame
 #define CARD_LIT_TINT 14 // of 256: a lit card's face toward its colour (card_draw_framed()): faint, the text over it
 void card_draw_framed(int32_t y0, int32_t y1, int32_t radius, uint16_t colour, int32_t tint, bool edge);
+// The same at any x and width (the notice bubble)
+void card_box_framed_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, uint16_t colour, int32_t tint,
+                          bool edge);
 #define CARD_FADE 160 // of 256: a faded card toward the background
 void card_draw_faded(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge);
 // A chip (a rounded label on a tint of colour) at x, y; strong: the text (and icon) in colour, else in the label
@@ -86,7 +103,8 @@ int32_t tile_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, ic
 typedef enum {
     BARS_IDLE = 0,
     BARS_RECEIVING,   // green line and signal
-    BARS_TRANSMITTING // red bar
+    BARS_TRANSMITTING, // red bar
+    BARS_WARNING       // the warning colour: a transmission refused, timed out
 } bars_state_t;
 
 typedef struct {
@@ -95,6 +113,8 @@ typedef struct {
     const char *item2;  // e.g. "CC1"
     bool item1_bold;
     bool scanning;
+    bool has_icon;   // an icon after the items (the FM radio's stereo)
+    icons_id_t icon;
 } bars_status_t;
 
 // On the right, from the services: the battery, and the time (the battery percentage when there is no clock)
@@ -120,6 +140,8 @@ const char *bars_power_label(int level);
 
 // The soft keys' bar instead: what the left (Menu / OK) and right (Home / Back) keys do here
 void bars_draw_keys(const char *left, const char *right); // NULL: nothing for that key
+// Or a message across it, centred, in colour (the CPS: keep the cable in)
+void bars_draw_message(const char *message, theme_colour_t colour);
 
 // ---- Channel panel: zone, channel name, frequency, and a line with an icon (talk group, tone) ----
 #define CHANNEL_PANEL_RECENT 2 // the last heard callers shown under the line

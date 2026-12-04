@@ -108,9 +108,6 @@
 #define VFO_STEP_SHIFT         4
 
 // Layout of drawVfoScreen(), LCD pixels
-#define TOP_Y          38
-#define CHIP_Y      42
-#define CHIP_HEIGHT 22
 #define RX_CARD_Y      60 // the receive and the transmit frequencies, a card each (widgets.h)
 #define TX_CARD_Y      122
 #define FREQ_CARD_H    56
@@ -120,7 +117,6 @@
 #define TONE_Y         192 // the chips: DMR the TG; FM the tone and the squelch
 #define S_METER_Y   250
 #define VALUE_X        (FREQ_IN_X + 70)
-#define LABEL_GAP   10
 
 const uint16_t vfo_screen_steps[VFO_SCREEN_STEPS] = {250, 500, 625, 1000, 1250, 2500, 3000, 5000};
 #define SSB_STEP 10 // USB, LSB: the knob tunes 100 Hz a click whatever the VFO's step
@@ -1062,11 +1058,12 @@ static void draw(void)
     }
     draw_status_bar(v);
 
-    // Which VFO, the step
+    // Which VFO, the step: the page's header line (card.c)
+    char step_text[24];
+
     snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
-    font_draw_text(WIDGET_MARGIN, TOP_Y, buffer, &font_roboto17_bold, FONT_ALIGN_LEFT, theme_colour(THEME_COLOUR_TEXT));
-    snprintf(buffer, sizeof(buffer), "%s %u.%uk", text(TEXT_STEPFREQ), step / 100, (step % 100) / 10);
-    draw_text(FB_WIDTH - WIDGET_MARGIN, TOP_Y, buffer, &font_roboto17, FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_LABEL);
+    snprintf(step_text, sizeof(step_text), "%s %u.%uk", text(TEXT_STEPFREQ), step / 100, (step % 100) / 10);
+    header_line_draw(HEADER_LINE_Y, buffer, step_text);
 
     // The receive and the transmit frequencies, as large; the one the keys change white, its step digit underlined. While
     // scanning, the range instead of the transmit one.

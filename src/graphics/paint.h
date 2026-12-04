@@ -42,8 +42,8 @@ uint16_t paint_mix(uint16_t a, uint16_t b, int32_t t); // a to b, t 0 (a) to 256
 void paint_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t colour, int32_t alpha);
 // Rows from top to bottom colour (the bands: the status bar, the bottom bar, list titles)
 void paint_vgradient(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t top, uint16_t bottom);
-// A box with round corners of radius r, anti-aliased; only its columns [clip_x0, clip_x1) (a card's colour edge:
-// the box's left part)
+// A box with its corners cut at 45 degrees by r (cards, chips, tiles: cheaper than round ones); a pill (r half its
+// height: switches) round and anti-aliased. Only its columns [clip_x0, clip_x1) (a card's colour edge: its left part)
 void paint_round_rect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t colour, int32_t alpha);
 void paint_round_rect_cols(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t colour, int32_t alpha,
                            int32_t clip_x0, int32_t clip_x1);

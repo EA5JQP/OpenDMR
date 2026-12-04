@@ -98,11 +98,12 @@ static void draw(void)
     row.value = rf;
     list_view_draw_row(4, &row);
 
-    draw_text(WIDGET_MARGIN, y, text(TEXT_CREDITS), font, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
+    // the credits under the rows, their text where the rows' is (list_view.c: the safe margin + 6)
+    draw_text(WIDGET_SAFE + 6, y, text(TEXT_CREDITS), font, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
     y += font->line_height + 4;
-    draw_text(WIDGET_MARGIN, y, "OpenGD77  OpenUV008", font, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_SECOND);
+    draw_text(WIDGET_SAFE + 6, y, "OpenGD77  OpenUV008", font, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_SECOND);
     y += font->line_height;
-    draw_text(WIDGET_MARGIN, y, "OpenDM32  FreeRTOS", font, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_SECOND);
+    draw_text(WIDGET_SAFE + 6, y, "OpenDM32  FreeRTOS", font, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_SECOND);
 
     bars_draw_keys(NULL, text(TEXT_UI_BACK));
 }

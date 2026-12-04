@@ -120,11 +120,6 @@ enum {
 #define FREQ_DOT_AFTER 3
 #define VALUE_SIZE     32
 
-// Layout of the number entry (the main firmware's widgetDigitEntryDraw() at WIDGET_MAIN_TOP + 10)
-#define ENTRY_LABEL_Y  (WIDGET_MAIN_TOP + 14)
-#define ENTRY_DIGITS_Y (ENTRY_LABEL_Y + 26)
-#define ENTRY_HINT_Y   (ENTRY_DIGITS_Y + 56)
-
 // Repeater shifts of LEFT / RIGHT on Rx / Tx, in 100 kHz
 static const uint8_t shifts[] = {0, 6, 10, 15, 16, 20, 46, 50, 70, 76, 90, 94};
 #define SHIFT_MAX ((int)(sizeof(shifts) / sizeof(shifts[0])) - 1)
@@ -914,19 +909,27 @@ static bool handle(const ui_event_t *ev)
     return false;
 }
 
-// The number being entered, as the VFO screen: entered digits, unlit zeros, the next one underlined
+// The number being entered on a card as the VFO's frequencies: its name in the top-left corner, entered digits, unlit
+// zeros, the next one underlined. A frequency in the VFO's digits on the receive or transmit colour, "MHz" in the
+// top-right corner; the DMR ID large on the accent colour (as number_entry.c's)
 static void draw_entry(int item)
 {
+    const int32_t card_y = HEADER_LINE_Y + 6;
+    const int32_t card_h = 68;
+    const int32_t x = WIDGET_SAFE + CARD_EDGE + 8; // after the card's colour edge
     bool id = (item == ITEM_DMR_ID);
+    theme_colour_t colour = id ? THEME_COLOUR_ACCENT : ((item == ITEM_TX) ? THEME_COLOUR_TX : THEME_COLOUR_RX);
 
     bars_draw_title(text(TEXT_CHANNEL_DETAILS), NULL);
-    draw_text(WIDGET_MARGIN, ENTRY_LABEL_Y,
-              (id ? text(TEXT_DMR_ID) : text((item == ITEM_TX) ? TEXT_UI_TX : TEXT_UI_RX)), &font_roboto17,
-              FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
-
-    digit_entry_draw(&entry, WIDGET_MARGIN, ENTRY_DIGITS_Y);
-    if (!id) {
-        draw_text(WIDGET_MARGIN, ENTRY_HINT_Y, "MHz", &font_roboto17, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
+    card_draw(card_y, card_y + card_h, CARD_RADIUS, true, theme_colour(colour));
+    draw_text(x, card_y + 3, (id ? text(TEXT_DMR_ID) : text((item == ITEM_TX) ? TEXT_UI_TX : TEXT_UI_RX)),
+              &font_roboto12_bold, FONT_ALIGN_LEFT, colour);
+    if (id) {
+        digit_entry_draw(&entry, x, card_y + 10); // roboto44: the digits' baseline 51 rows down the card
+    } else {
+        draw_text(FB_WIDTH - WIDGET_SAFE - 8, card_y + 3, "MHz", &font_roboto12, FONT_ALIGN_RIGHT,
+                  THEME_COLOUR_TEXT_DIM);
+        (void)digit_entry_draw_freq(&entry, x, card_y + 51 - FREQ_STYLE_VFO.large->ascent, &FREQ_STYLE_VFO);
     }
     bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_DELETE));
 }

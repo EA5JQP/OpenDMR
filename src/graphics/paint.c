@@ -62,9 +62,7 @@ void paint_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t colour, int
         return;
     }
     for (int32_t yy = y0; yy < y1; yy++) {
-        for (int32_t xx = x; xx < (x + w); xx++) {
-            fb_blend_pixel(xx, yy, colour, alpha);
-        }
+        fb_blend_span(x, x + w, yy, colour, alpha);
     }
 }
 
@@ -105,9 +103,7 @@ static void span(int32_t x0, int32_t x1, int32_t yy, uint16_t colour, int32_t al
         fb_fill(x0, yy, x1, yy + 1, colour);
         return;
     }
-    for (int32_t xx = x0; xx < x1; xx++) {
-        fb_blend_pixel(xx, yy, colour, alpha);
-    }
+    fb_blend_span(x0, x1, yy, colour, alpha);
 }
 
 // The corner pixels [from, to) of a row: dx of each from the corner's centre (quarter pixels), its coverage
@@ -124,11 +120,31 @@ static void corner_pixels(int32_t from, int32_t to, int32_t centre_q, int32_t dy
     }
 }
 
+// A rectangle with its corners cut at 45 degrees by r: each row's inset straight (no coverage worked out)
+static void paint_chamfer_rect_cols(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t colour,
+                                    int32_t alpha, int32_t clip_x0, int32_t clip_x1)
+{
+    int32_t y0 = MAX(y, fb_strip_top());
+    int32_t y1 = MIN(y + h, fb_strip_bottom());
+
+    for (int32_t yy = y0; yy < y1; yy++) {
+        int32_t from_edge = MIN(yy - y, (y + h - 1) - yy); // rows from the top or bottom edge
+        int32_t inset = MAX(0, r - from_edge - 1);
+
+        span(MAX(x + inset, clip_x0), MIN(x + w - inset, clip_x1), yy, colour, alpha);
+    }
+}
+
 // Each row: the corners' pixels worked out one by one, the run between them filled at once (a card is mostly the
-// run: drawing it pixel by pixel took a frame from 28 to over 100 ms)
+// run: drawing it pixel by pixel took a frame from 28 to over 100 ms). Only the pills (r half the height) are round:
+// the rest chamfered
 void paint_round_rect_cols(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t colour, int32_t alpha,
                            int32_t clip_x0, int32_t clip_x1)
 {
+    if ((2 * r) < MIN(w, h)) { // not a pill: chamfered corners (round ones cost a frame 4 ms)
+        paint_chamfer_rect_cols(x, y, w, h, r, colour, alpha, clip_x0, clip_x1);
+        return;
+    }
     int32_t y0 = MAX(y, fb_strip_top());
     int32_t y1 = MIN(y + h, fb_strip_bottom());
     int32_t cx0 = MAX(x, clip_x0);
@@ -182,6 +198,7 @@ void paint_meter_bar(int32_t x, int32_t y, int32_t w, int32_t h, int32_t lit, in
     for (int32_t i = 0; i < w; i++) {
         uint16_t c = (i < over_x) ? paint_meter_colour((i * 256) / MAX(1, over_x)) : over;
 
-        paint_fill(x + i, y, 1, h, c, (i < lit) ? FB_ALPHA_OPAQUE : unlit_alpha);
+        // a column on the plain card or background: one blend for its rows
+        fb_blend_column(x + i, y, y + h, c, (i < lit) ? FB_ALPHA_OPAQUE : unlit_alpha);
     }
 }

@@ -33,8 +33,10 @@
 #include <string.h>
 #include "codeplug.h"
 #include "paint.h"
-#include <string.h>
 #include "widgets.h"
+#include "fonts.h"
+#include "util.h"
+#include "draw.h"
 #include "text.h"
 
 #define CHIP_PADDING 9
@@ -44,11 +46,14 @@
 
 void card_draw(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge)
 {
-    int32_t w = FB_WIDTH - (2 * WIDGET_SAFE);
+    card_box_draw(WIDGET_SAFE, y0, FB_WIDTH - (2 * WIDGET_SAFE), y1 - y0, radius, has_edge, edge);
+}
 
-    paint_round_rect(WIDGET_SAFE, y0, w, y1 - y0, radius, theme_card(), FB_ALPHA_OPAQUE);
+void card_box_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, bool has_edge, uint16_t edge)
+{
+    paint_round_rect(x, y, w, h, radius, theme_card(), FB_ALPHA_OPAQUE);
     if (has_edge) {
-        paint_round_rect_cols(WIDGET_SAFE, y0, w, y1 - y0, radius, edge, FB_ALPHA_OPAQUE, 0, WIDGET_SAFE + CARD_EDGE);
+        paint_round_rect_cols(x, y, w, h, radius, edge, FB_ALPHA_OPAQUE, 0, x + CARD_EDGE);
     }
 }
 
@@ -70,14 +75,17 @@ void card_draw_faded(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint
 // the left when edge (the dual watch: the selected path framed in the accent colour; the receiving one lit)
 void card_draw_framed(int32_t y0, int32_t y1, int32_t radius, uint16_t colour, int32_t tint, bool edge)
 {
-    int32_t w = FB_WIDTH - (2 * WIDGET_SAFE);
+    card_box_framed_draw(WIDGET_SAFE, y0, FB_WIDTH - (2 * WIDGET_SAFE), y1 - y0, radius, colour, tint, edge);
+}
 
-    paint_round_rect(WIDGET_SAFE, y0, w, y1 - y0, radius, colour, FB_ALPHA_OPAQUE);
-    paint_round_rect(WIDGET_SAFE + CARD_FRAME, y0 + CARD_FRAME, w - (2 * CARD_FRAME), y1 - y0 - (2 * CARD_FRAME),
-                     radius - CARD_FRAME, paint_mix(theme_card(), colour, tint), FB_ALPHA_OPAQUE);
+void card_box_framed_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, uint16_t colour, int32_t tint,
+                          bool edge)
+{
+    paint_round_rect(x, y, w, h, radius, colour, FB_ALPHA_OPAQUE);
+    paint_round_rect(x + CARD_FRAME, y + CARD_FRAME, w - (2 * CARD_FRAME), h - (2 * CARD_FRAME), radius - CARD_FRAME,
+                     paint_mix(theme_card(), colour, tint), FB_ALPHA_OPAQUE);
     if (edge) {
-        paint_round_rect_cols(WIDGET_SAFE, y0, w, y1 - y0, radius, colour, FB_ALPHA_OPAQUE, 0,
-                              WIDGET_SAFE + CARD_EDGE);
+        paint_round_rect_cols(x, y, w, h, radius, colour, FB_ALPHA_OPAQUE, 0, x + CARD_EDGE);
     }
 }
 
@@ -188,4 +196,65 @@ int switch_value(const char *value)
         return -1;
     }
     return (strcmp(value, text(TEXT_ON)) == 0) ? 1 : ((strcmp(value, text(TEXT_OFF)) == 0) ? 0 : -1);
+}
+
+#define LEVEL_ALPHA     4 // of FB_ALPHA_OPAQUE: a level bar's empty part, faint
+#define SEPARATOR_ALPHA 7 // of FB_ALPHA_OPAQUE: a separator, faint
+
+void level_bar_draw(int32_t x, int32_t y, int32_t w, int32_t h, int level, theme_colour_t colour)
+{
+    int32_t fill = (w * CLAMP(level, 0, 100)) / 100;
+
+    paint_round_rect(x, y, w, h, h / 2, theme_colour(THEME_COLOUR_TEXT_DIM), LEVEL_ALPHA);
+    if (fill > 0) {
+        paint_round_rect(x, y, fill, h, h / 2, theme_colour(colour), FB_ALPHA_OPAQUE); // short: its ends smaller
+    }
+}
+
+void level_bar_draw_vertical(int32_t x, int32_t y, int32_t w, int32_t h, int level, theme_colour_t colour)
+{
+    int32_t fill = (h * CLAMP(level, 0, 100)) / 100;
+
+    paint_round_rect(x, y, w, h, w / 2, theme_colour(THEME_COLOUR_TEXT_DIM), LEVEL_ALPHA);
+    if (fill > 0) {
+        paint_round_rect(x, y + h - fill, w, fill, w / 2, theme_colour(colour), FB_ALPHA_OPAQUE); // as filled, no more
+    }
+}
+
+void separator_draw(int32_t x, int32_t y, int32_t w)
+{
+    paint_fill(x, y, w, 1, theme_colour(THEME_COLOUR_TEXT_DIM), SEPARATOR_ALPHA);
+}
+
+#define TAG_RADIUS 6 // as the chips'
+#define TAG_PAD    6
+
+int32_t tag_draw(int32_t x, int32_t y, int32_t h, icons_id_t icon, const char *text, const font_t *font,
+                 theme_colour_t fill)
+{
+    int32_t w = (2 * TAG_PAD) + ((icon < ICONS_COUNT) ? ICONS_WIDTH : 0) +
+                ((text && text[0]) ? (font_text_width(font, text) + ((icon < ICONS_COUNT) ? 4 : 0)) : 0);
+    int32_t cx = x + TAG_PAD;
+
+    paint_round_rect(x, y, w, h, TAG_RADIUS, theme_colour(fill), FB_ALPHA_OPAQUE);
+    if (icon < ICONS_COUNT) {
+        cx += icons_draw(cx, y + ((h - ICONS_SIZE) / 2), icon, THEME_COLOUR_WHITE) + 4;
+    }
+    if (text && text[0]) {
+        draw_text(cx, y + ((h - font->line_height) / 2), text, font, FONT_ALIGN_LEFT, THEME_COLOUR_WHITE);
+    }
+    return x + w;
+}
+
+void header_line_draw(int32_t y, const char *left, const char *right)
+{
+    int32_t right_x = FB_WIDTH - WIDGET_SAFE;
+
+    if (right && right[0]) {
+        draw_text(right_x, y, right, &font_roboto17, FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_LABEL);
+        right_x -= font_text_width(&font_roboto17, right) + 12;
+    }
+    if (left && left[0]) {
+        draw_text_fitted(WIDGET_SAFE, y, left, &font_roboto17_bold, right_x - WIDGET_SAFE, THEME_COLOUR_TEXT);
+    }
 }
