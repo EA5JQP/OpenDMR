@@ -184,6 +184,9 @@ typedef struct {
 
 // Each row under the previous one from top; returns the height of rows[grow]
 int32_t layout_column(layout_row_t *rows, int count, int grow, int32_t top);
+// The row (and over rows more below it: marks under the text) in the strip drawn (framebuffer.h): its values are worked
+// out and drawn only then (the screen is drawn once per strip). A removed row: never
+bool layout_row_drawn(const layout_row_t *row, int32_t over);
 
 // Text in a room: the first of the fonts (largest first) it fits with on one line, else in two cut at a space; else
 // the first it fits with in two lines cut anywhere; else (lines 0) the last font, one line cut with "..."

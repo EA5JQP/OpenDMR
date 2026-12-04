@@ -106,6 +106,9 @@ int32_t chip_draw_icon(int32_t x, int32_t y, icons_id_t icon, const char *text, 
     int32_t icon_w = icon_width(icon);
     int32_t w = chip_width(icon, text, font);
 
+    if (!fb_strip_hits(y, y + WIDGET_CHIP_HEIGHT)) {
+        return x + w + CHIP_GAP;
+    }
     paint_round_rect(x, y, w, WIDGET_CHIP_HEIGHT, CHIP_RADIUS, theme_colour(colour), CHIP_TINT);
     if (icon != ICONS_COUNT) {
         icons_draw(x + CHIP_PADDING - 2, y + ((WIDGET_CHIP_HEIGHT - ICONS_SIZE) / 2), icon, fg);
@@ -157,6 +160,17 @@ int32_t tile_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, ic
 
 int32_t mode_box_width(const font_t *font)
 {
+    // the widest name of each font asked for, worked out once (the dual watch's header and the bottom bar: two fonts)
+    static const font_t *measured[2];
+    static int32_t widths[2];
+    static uint8_t next;
+
+    for (int i = 0; i < 2; i++) {
+        if (measured[i] == font) {
+            return widths[i] + (2 * MODE_BOX_PAD);
+        }
+    }
+
     int32_t width = 0;
 
     for (uint8_t mode = 0; mode < CODEPLUG_MODES; mode++) {
@@ -164,6 +178,9 @@ int32_t mode_box_width(const font_t *font)
 
         width = (w > width) ? w : width;
     }
+    measured[next] = font;
+    widths[next] = width;
+    next ^= 1;
     return width + (2 * MODE_BOX_PAD);
 }
 
@@ -171,6 +188,9 @@ int32_t mode_box_draw(int32_t x, int32_t y, int32_t h, const char *mode, const f
 {
     int32_t w = mode_box_width(font);
 
+    if (!fb_strip_hits(y, y + h)) {
+        return x + w;
+    }
     paint_round_rect(x, y, w, h, MODE_BOX_RADIUS, theme_colour(THEME_COLOUR_ACCENT), FB_ALPHA_OPAQUE);
     font_draw_text(x + (w / 2), y + ((h - font->line_height) / 2), mode, font, FONT_ALIGN_CENTER,
                    theme_colour(THEME_COLOUR_ON_ACCENT));
@@ -241,6 +261,9 @@ int32_t tag_draw(int32_t x, int32_t y, int32_t h, icons_id_t icon, const char *t
     int32_t w = tag_width(icon, text, font);
     int32_t cx = x + TAG_PAD;
 
+    if (!fb_strip_hits(y, y + h)) {
+        return x + w;
+    }
     paint_round_rect(x, y, w, h, TAG_RADIUS, theme_colour(fill), FB_ALPHA_OPAQUE);
     if (icon < ICONS_COUNT) {
         cx += icons_draw(cx, y + ((h - ICONS_SIZE) / 2), icon, THEME_COLOUR_WHITE) + 4;
@@ -255,6 +278,9 @@ void header_line_draw(int32_t y, const char *left, const char *right)
 {
     int32_t right_x = FB_WIDTH - WIDGET_SAFE;
 
+    if (!fb_strip_hits(y - 4, y + font_roboto17_bold.line_height + 4)) {
+        return;
+    }
     if (right && right[0]) {
         draw_text(right_x, y, right, &font_roboto17, FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_LABEL);
         right_x -= font_text_width(&font_roboto17, right) + 12;

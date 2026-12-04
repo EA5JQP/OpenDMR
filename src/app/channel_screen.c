@@ -112,6 +112,9 @@ static last_heard_entry_t recent_entry; // 80 bytes: not on the UI task stack
 static char recent_name[CHANNEL_PANEL_RECENT][LAST_HEARD_TEXT_SIZE];
 static char recent_detail[CHANNEL_PANEL_RECENT][16];
 static char recent_when[CHANNEL_PANEL_RECENT][16];
+static uint32_t recent_frame; // the frame they were read for (ui_frame())
+static bool recent_valid = false;
+static uint8_t recent_found;
 
 // The squelch, power, mode, bandwidth and DG-ID changed with the keys on this screen: the channel's for now, never
 // written (only the channel details write a channel). Gone with another channel, the VFO, the channel details or power
@@ -1166,29 +1169,37 @@ static void draw(void)
         ((channel.mode == CODEPLUG_MODE_DMR) || (channel.mode == CODEPLUG_MODE_P25))) {
         bool p25 = (channel.mode == CODEPLUG_MODE_P25);
 
-        for (int i = 0; (i < last_heard_count()) && (panel.recent_count < CHANNEL_PANEL_RECENT); i++) {
-            if (!last_heard_get(i, &recent_entry)) {
-                break;
+        // read and formatted once per frame (ui_frame()), not in each strip: the callers' names come from the ID
+        // database in the SPI flash
+        if ((recent_frame != ui_frame()) || !recent_valid) {
+            recent_frame = ui_frame();
+            recent_valid = true;
+            recent_found = 0;
+            for (int i = 0; (i < last_heard_count()) && (recent_found < CHANNEL_PANEL_RECENT); i++) {
+                if (!last_heard_get(i, &recent_entry)) {
+                    break;
+                }
+                if (p25 ? (recent_entry.timeslot != LAST_HEARD_TS_UNKNOWN) : (recent_entry.timeslot > 1)) {
+                    continue; // only the callers of the channel's protocol (DMR: a timeslot; not NXDN's)
+                }
+                last_heard_format_caller(&recent_entry, recent_name[recent_found], sizeof(recent_name[recent_found]));
+                last_heard_format_elapsed(&recent_entry, now, recent_when[recent_found],
+                                          sizeof(recent_when[recent_found]));
+                if ((recent_entry.tg_or_pc >> 24) == LAST_HEARD_PC_FLAG) {
+                    snprintf(recent_detail[recent_found], sizeof(recent_detail[recent_found]), "%s", text(TEXT_PC));
+                } else {
+                    snprintf(recent_detail[recent_found], sizeof(recent_detail[recent_found]), "%s %lu",
+                             text(TEXT_TG), (unsigned long)(recent_entry.tg_or_pc & CODEPLUG_CONTACT_ID_MAX));
+                }
+                recent_found++;
             }
-            if (p25 ? (recent_entry.timeslot != LAST_HEARD_TS_UNKNOWN) : (recent_entry.timeslot > 1)) {
-                continue; // only the callers of the channel's protocol (DMR: a timeslot; not NXDN's)
-            }
-            last_heard_format_caller(&recent_entry, recent_name[panel.recent_count],
-                                     sizeof(recent_name[panel.recent_count]));
-            last_heard_format_elapsed(&recent_entry, now, recent_when[panel.recent_count],
-                                      sizeof(recent_when[panel.recent_count]));
-            if ((recent_entry.tg_or_pc >> 24) == LAST_HEARD_PC_FLAG) {
-                snprintf(recent_detail[panel.recent_count], sizeof(recent_detail[panel.recent_count]), "%s",
-                         text(TEXT_PC));
-            } else {
-                snprintf(recent_detail[panel.recent_count], sizeof(recent_detail[panel.recent_count]), "%s %lu",
-                         text(TEXT_TG), (unsigned long)(recent_entry.tg_or_pc & CODEPLUG_CONTACT_ID_MAX));
-            }
-            panel.recent[panel.recent_count] = recent_name[panel.recent_count];
-            panel.recent_detail[panel.recent_count] = recent_detail[panel.recent_count];
-            panel.recent_when[panel.recent_count] = recent_when[panel.recent_count];
-            panel.recent_count++;
         }
+        for (uint8_t i = 0; i < recent_found; i++) {
+            panel.recent[i] = recent_name[i];
+            panel.recent_detail[i] = recent_detail[i];
+            panel.recent_when[i] = recent_when[i];
+        }
+        panel.recent_count = recent_found;
     }
 
     bottom.item1 = power_text();

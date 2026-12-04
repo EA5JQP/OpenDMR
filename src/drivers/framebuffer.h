@@ -47,6 +47,9 @@
 void fb_strip_begin(int32_t strip);
 int32_t fb_strip_top(void); // the rows of the current strip: [top, bottom)
 int32_t fb_strip_bottom(void);
+// Rows [y0, y1) reach into the current strip: a part of the screen that doesn't is skipped whole (its text laid out,
+// its values formatted: the screen is drawn once per strip)
+bool fb_strip_hits(int32_t y0, int32_t y1);
 
 void fb_clear(uint16_t colour);                                                // the whole strip
 void fb_fill(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t colour); // pixels [x0, x1) x [y0, y1), clipped

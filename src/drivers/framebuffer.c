@@ -106,6 +106,11 @@ int32_t fb_strip_bottom(void)
     return strip_bottom;
 }
 
+bool fb_strip_hits(int32_t y0, int32_t y1)
+{
+    return (y0 < strip_bottom) && (y1 > strip_top);
+}
+
 void RAM_CODE fb_clear(uint16_t colour)
 {
     uint32_t both = ((uint32_t)colour << 16) | colour;
@@ -123,11 +128,25 @@ void RAM_CODE fb_fill(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c
     y0 = CLAMP(y0, strip_top, strip_bottom);
     y1 = CLAMP(y1, strip_top, strip_bottom);
 
+    // two pixels a word (a card's face is most of a strip: a pixel a store took it 1 ms)
+    uint32_t both = ((uint32_t)colour << 16) | colour;
+
     for (int32_t y = y0; y < y1; y++) {
         uint16_t *p = pixel(x0, y);
+        int32_t x = x0;
 
-        for (int32_t x = x0; x < x1; x++) {
+        if ((x < x1) && (((uintptr_t)p & 2) != 0)) {
             *p++ = colour;
+            x++;
+        }
+
+        uint32_t *w = (uint32_t *)p;
+
+        for (; (x + 1) < x1; x += 2) {
+            *w++ = both;
+        }
+        if (x < x1) {
+            *(uint16_t *)w = colour;
         }
     }
 }
@@ -222,6 +241,9 @@ static inline void RAM_CODE level_pixel(uint16_t *p, uint16_t colour, uint32_t l
     }
 }
 
+// A level 1..15 as an alpha of FB_ALPHA_OPAQUE: (level * 16) / 15 is the level itself up to 14, 15 opaque
+#define LEVEL_ALPHA(level) (((level) >= 15) ? FB_ALPHA_OPAQUE : (int32_t)(level))
+
 void RAM_CODE fb_draw_levels(int32_t x0, int32_t y0, const uint8_t *levels, int32_t width, int32_t height,
                              uint16_t colour)
 {
@@ -232,17 +254,51 @@ void RAM_CODE fb_draw_levels(int32_t x0, int32_t y0, const uint8_t *levels, int3
     int32_t gx0 = MAX(0, -x0);
     int32_t gx1 = MIN(width, FB_WIDTH - x0);
     bool solid = solid_levels;
+    // the blends over the last background met, kept here (a glyph is mostly over one plain colour): a level and the
+    // pixel under it give the colour without pulling the channels apart
+    uint16_t under = 0;
+    uint32_t valid = 0; // bit per alpha, for under
+    uint16_t blended[FB_ALPHA_OPAQUE + 1];
 
     for (int32_t gy = gy0; gy < gy1; gy++) {
         const uint8_t *row = levels + (gy * bytes_per_row);
         uint16_t *p = pixel(x0 + gx0, y0 + gy);
 
         for (int32_t gx = gx0; gx < gx1; gx++, p++) {
-            uint32_t level = (gx & 1) ? (row[gx >> 1] & 0x0F) : (row[gx >> 1] >> 4);
+            uint8_t two = row[gx >> 1];
 
-            if (level != 0) {
-                level_pixel(p, colour, level, solid);
+            if (two == 0) { // both pixels of the byte empty (most of a glyph's box)
+                if ((gx & 1) == 0) {
+                    gx++;
+                    p++;
+                }
+                continue;
             }
+
+            uint32_t level = (gx & 1) ? (two & 0x0F) : (two >> 4);
+
+            if (level == 0) {
+                continue;
+            }
+            if (solid) {
+                if (level >= 8) {
+                    *p = colour;
+                }
+                continue;
+            }
+            if (level >= 15) {
+                *p = colour;
+                continue;
+            }
+            if (*p != under) {
+                under = *p;
+                valid = 0;
+            }
+            if ((valid & (1UL << level)) == 0) {
+                blended[level] = blend(colour, under, LEVEL_ALPHA(level));
+                valid |= (1UL << level);
+            }
+            *p = blended[level];
         }
     }
 }

@@ -994,6 +994,9 @@ static void draw_frequency(int32_t card_y, bool is_tx, uint32_t frequency, unsig
     int32_t y = card_y + FREQ_BASELINE - style->large->ascent; // the large digits' line top
     char buffer[16];
 
+    if (!fb_strip_hits(card_y, card_y + FREQ_CARD_H + STEP_MARK_ROWS + 4)) { // the step marks may reach under it
+        return;
+    }
     card_draw(card_y, card_y + FREQ_CARD_H, CARD_RADIUS, true, theme_colour(colour));
     draw_text(FREQ_IN_X, card_y + 3, text(is_tx ? TEXT_UI_TX : TEXT_UI_RX), &font_roboto12_bold, FONT_ALIGN_LEFT,
               colour);

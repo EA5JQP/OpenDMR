@@ -650,6 +650,9 @@ static void draw_panel(int i, int tx)
     static const font_t *const name_fonts[] = {&font_roboto32_bold, &font_roboto24_bold};
     layout_row_t rows[ROWS];
 
+    if (!fb_strip_hits(top, top + CARD_H)) {
+        return;
+    }
     for (int r = 0; r < ROWS; r++) {
         rows[r].height = row_heights[r];
         rows[r].removed = false;
@@ -693,35 +696,37 @@ static void draw_panel(int i, int tx)
     const int32_t header_y = rows[ROW_HEADER].y;
     const int32_t text_y = header_y - 1; // roboto17: 21 rows on the 20 of the header
     const font_t *small = &font_roboto17;
-    const int32_t tag_w = tag_width(ICONS_TX, NULL, &font_roboto14);
+    if (layout_row_drawn(&rows[ROW_HEADER], 0)) {
+        const int32_t tag_w = tag_width(ICONS_TX, NULL, &font_roboto14);
 
-    right -= tag_w;
-    if (ptt) { // the transmit icon on a tag of the transmit colour (card.c)
-        (void)tag_draw(right, header_y - 1, PILL_HEIGHT + 2, ICONS_TX, NULL, &font_roboto14, THEME_COLOUR_TX);
-    }
-    right -= 6;
-    if (known) {
-        snprintf(buffer, sizeof(buffer), "ID %lu", (unsigned long)call.source);
-        right -= font_text_width(small, buffer);
-        draw_text(right, text_y, buffer, small, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
-    } else {
-        right -= font_text_width(small, bars_power_label((power < 10) ? power : 9));
-        draw_text(right, text_y, bars_power_label((power < 10) ? power : 9), small, FONT_ALIGN_LEFT,
-                  THEME_COLOUR_TEXT_LABEL);
-        // the mode on its box, as the bottom bar's (card.c)
-        right -= mode_box_width(&font_roboto14) + 8;
-        (void)mode_box_draw(right, header_y, PILL_HEIGHT, codeplug_mode_name(ch->mode), &font_roboto14);
-    }
+        right -= tag_w;
+        if (ptt) { // the transmit icon on a tag of the transmit colour (card.c)
+            (void)tag_draw(right, header_y - 1, PILL_HEIGHT + 2, ICONS_TX, NULL, &font_roboto14, THEME_COLOUR_TX);
+        }
+        right -= 6;
+        if (known) {
+            snprintf(buffer, sizeof(buffer), "ID %lu", (unsigned long)call.source);
+            right -= font_text_width(small, buffer);
+            draw_text(right, text_y, buffer, small, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
+        } else {
+            right -= font_text_width(small, bars_power_label((power < 10) ? power : 9));
+            draw_text(right, text_y, bars_power_label((power < 10) ? power : 9), small, FONT_ALIGN_LEFT,
+                      THEME_COLOUR_TEXT_LABEL);
+            // the mode on its box, as the bottom bar's (card.c)
+            right -= mode_box_width(&font_roboto14) + 8;
+            (void)mode_box_draw(right, header_y, PILL_HEIGHT, codeplug_mode_name(ch->mode), &font_roboto14);
+        }
 
-    // On the left, in what the right side left: CH n or VFO in the text colour (a call: the path's name)
-    if (caller) {
-        snprintf(buffer, sizeof(buffer), "%s", p->name);
-    } else if (p->vfo) {
-        snprintf(buffer, sizeof(buffer), "VFO");
-    } else {
-        snprintf(buffer, sizeof(buffer), "CH %d", path_ref(i));
+        // On the left, in what the right side left: CH n or VFO in the text colour (a call: the path's name)
+        if (caller) {
+            snprintf(buffer, sizeof(buffer), "%s", p->name);
+        } else if (p->vfo) {
+            snprintf(buffer, sizeof(buffer), "VFO");
+        } else {
+            snprintf(buffer, sizeof(buffer), "CH %d", path_ref(i));
+        }
+        draw_text_fitted(x, text_y, buffer, small, right - 6 - x, THEME_COLOUR_TEXT);
     }
-    draw_text_fitted(x, text_y, buffer, small, right - 6 - x, THEME_COLOUR_TEXT);
 
     // The name, large; a call: the caller's callsign (its ID when not known); typed on the selected path: the channel
     // number or the frequency. The path not selected and quiet: its name in the label colour
@@ -729,14 +734,16 @@ static void draw_panel(int i, int tx)
         other_receiving ? THEME_COLOUR_TEXT_DIM
                         : ((receiving || (i == selected())) ? THEME_COLOUR_TEXT : THEME_COLOUR_TEXT_LABEL);
 
-    if ((i == selected()) && vfo_screen_is_home() && vfo_screen_draw_entry(x, rows[ROW_NAME].y, &font_roboto24_bold)) {
-        // the frequency being typed
-    } else if (typing) {
-        snprintf(buffer, sizeof(buffer), "-> %d", channel_screen_typed());
-        draw_text(x, rows[ROW_NAME].y, buffer, &font_roboto24_bold, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
-    } else {
-        layout_text((caller ? who : p->name), name_fonts, 2, x, rows[ROW_NAME].y, IN_RIGHT - x, name_height,
-                    name_colour);
+    if (layout_row_drawn(&rows[ROW_NAME], 0)) {
+        if ((i == selected()) && vfo_screen_is_home() && vfo_screen_draw_entry(x, rows[ROW_NAME].y, &font_roboto24_bold)) {
+            // the frequency being typed
+        } else if (typing) {
+            snprintf(buffer, sizeof(buffer), "-> %d", channel_screen_typed());
+            draw_text(x, rows[ROW_NAME].y, buffer, &font_roboto24_bold, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
+        } else {
+            layout_text((caller ? who : p->name), name_fonts, 2, x, rows[ROW_NAME].y, IN_RIGHT - x, name_height,
+                        name_colour);
+        }
     }
 
     // The receive and the transmit frequencies on one line in the dual watch's style (freq_text.h: Saira 17), no "RX" /
@@ -748,7 +755,7 @@ static void draw_panel(int i, int tx)
     const int32_t freq_y = rows[ROW_FREQ].y + font_roboto17.ascent - style->large->ascent; // on the old baseline
 
     lx = x;
-    for (int f = 0; (f < 2) && !rows[ROW_FREQ].removed; f++) {
+    for (int f = 0; (f < 2) && layout_row_drawn(&rows[ROW_FREQ], 6); f++) { // the step marks under it
         uint32_t frequency = f ? ch->tx_freq : ch->rx_freq;
         int32_t start = lx;
 
@@ -765,34 +772,36 @@ static void draw_panel(int i, int tx)
     // icon and the value
     int32_t detail_end = IN_RIGHT;
 
-    if (codeplug_mode_is_analog(ch->mode)) {
-        int sql = (ch->sql != 0) ? ch->sql : settings.squelch_defaults[radio_band_of(ch->rx_freq)];
-        int32_t baseline = rows[ROW_DETAIL].y + font_roboto17.ascent;
+    if (layout_row_drawn(&rows[ROW_DETAIL], 0)) {
+        if (codeplug_mode_is_analog(ch->mode)) {
+            int sql = (ch->sql != 0) ? ch->sql : settings.squelch_defaults[radio_band_of(ch->rx_freq)];
+            int32_t baseline = rows[ROW_DETAIL].y + font_roboto17.ascent;
 
-        // the monitored path (#313): the speaker and "Monitor" in the warning colour instead
-        bool monitor = radio_monitoring_channel(ch);
-        theme_colour_t colour = monitor ? THEME_COLOUR_WARNING : THEME_COLOUR_TEXT_LABEL;
+            // the monitored path (#313): the speaker and "Monitor" in the warning colour instead
+            bool monitor = radio_monitoring_channel(ch);
+            theme_colour_t colour = monitor ? THEME_COLOUR_WARNING : THEME_COLOUR_TEXT_LABEL;
 
-        if (monitor) {
-            snprintf(buffer, sizeof(buffer), "%s", text(TEXT_KEY_MONITOR));
-        } else {
-            snprintf(buffer, sizeof(buffer), "%d%%", (sql - SQUELCH_MIN) * SQUELCH_PERCENT_STEP);
+            if (monitor) {
+                snprintf(buffer, sizeof(buffer), "%s", text(TEXT_KEY_MONITOR));
+            } else {
+                snprintf(buffer, sizeof(buffer), "%d%%", (sql - SQUELCH_MIN) * SQUELCH_PERCENT_STEP);
+            }
+            detail_end -= font_text_width(&font_roboto17, buffer);
+            draw_text(IN_RIGHT, rows[ROW_DETAIL].y, buffer, &font_roboto17, FONT_ALIGN_RIGHT, colour);
+            detail_end -= 4 + (monitor ? ICONS_WIDTH : ICONS_SQUELCH_WIDTH);
+            icons_draw(detail_end, baseline - 15, (monitor ? ICONS_SOUND : ICONS_SQUELCH), colour); // bars end on row 14
+            detail_end -= 8;
         }
-        detail_end -= font_text_width(&font_roboto17, buffer);
-        draw_text(IN_RIGHT, rows[ROW_DETAIL].y, buffer, &font_roboto17, FONT_ALIGN_RIGHT, colour);
-        detail_end -= 4 + (monitor ? ICONS_WIDTH : ICONS_SQUELCH_WIDTH);
-        icons_draw(detail_end, baseline - 15, (monitor ? ICONS_SOUND : ICONS_SQUELCH), colour); // bars end on row 14
-        detail_end -= 8;
-    }
-    if (ch->mode == CODEPLUG_MODE_DMR) {
-        // the timeslot, the colour code, the TG (no squelch on DMR: the line's room is theirs)
-        snprintf(detail, sizeof(detail), "TS%d  CC%u  TG %lu", ((ch->flag2 & 0x40) ? 2 : 1),
-                 (unsigned)codeplug_colour_code(ch), (unsigned long)(p->talk_group & CODEPLUG_CONTACT_ID_MAX));
-    } else {
-        tone_text(ch, detail, sizeof(detail));
-    }
-    if (detail[0] != '\0') { // cut short before the squelch (only the longest tones: two DCS codes)
-        draw_text_fitted(x, rows[ROW_DETAIL].y, detail, &font_roboto17, detail_end - x, THEME_COLOUR_TEXT_LABEL);
+        if (ch->mode == CODEPLUG_MODE_DMR) {
+            // the timeslot, the colour code, the TG (no squelch on DMR: the line's room is theirs)
+            snprintf(detail, sizeof(detail), "TS%d  CC%u  TG %lu", ((ch->flag2 & 0x40) ? 2 : 1),
+                     (unsigned)codeplug_colour_code(ch), (unsigned long)(p->talk_group & CODEPLUG_CONTACT_ID_MAX));
+        } else {
+            tone_text(ch, detail, sizeof(detail));
+        }
+        if (detail[0] != '\0') { // cut short before the squelch (only the longest tones: two DCS codes)
+            draw_text_fitted(x, rows[ROW_DETAIL].y, detail, &font_roboto17, detail_end - x, THEME_COLOUR_TEXT_LABEL);
+        }
     }
 
     // The S meter's bar: the signal while receiving; else unlit (its place kept: nothing moves)

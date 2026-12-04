@@ -80,6 +80,9 @@ void bars_draw_status(const bars_status_t *data)
     int32_t x = WIDGET_SAFE;
     char buffer[16];
 
+    if (!fb_strip_hits(0, WIDGET_STATUS_BAR_HEIGHT + 2)) {
+        return;
+    }
     band_draw(0, WIDGET_STATUS_BAR_HEIGHT, theme_colour(fill), true); // the bar only: the 2 rows under it the screen's
     draw_fill_rect(0, WIDGET_STATUS_BAR_HEIGHT, FB_WIDTH, 2, THEME_COLOUR_BACKGROUND);
 
@@ -173,6 +176,9 @@ void bars_draw_mode(const bars_mode_t *data)
     const int32_t text_y = bar_top + ((bar_height - font->line_height) / 2);
     int32_t x = WIDGET_SAFE;
 
+    if (!fb_strip_hits(WIDGET_BOTTOM_BAR_TOP, FB_HEIGHT)) {
+        return;
+    }
     band_draw(WIDGET_BOTTOM_BAR_TOP, FB_HEIGHT - WIDGET_BOTTOM_BAR_TOP, theme_colour(THEME_COLOUR_PANEL), false);
 
     if (data->mode) {
@@ -208,6 +214,9 @@ void bars_draw_message(const char *message, theme_colour_t colour)
     const int32_t bar_top = WIDGET_BOTTOM_BAR_TOP + 2;
     const font_t *font = &font_roboto17;
 
+    if (!fb_strip_hits(WIDGET_BOTTOM_BAR_TOP, FB_HEIGHT)) {
+        return;
+    }
     band_draw(WIDGET_BOTTOM_BAR_TOP, FB_HEIGHT - WIDGET_BOTTOM_BAR_TOP, theme_colour(THEME_COLOUR_PANEL), false);
     draw_text(FB_WIDTH / 2, bar_top + ((FB_HEIGHT - bar_top - font->line_height) / 2), message, font,
               FONT_ALIGN_CENTER, colour);
@@ -220,6 +229,9 @@ void bars_draw_keys(const char *left, const char *right)
     const font_t *font = &font_roboto17_bold;
     const int32_t text_y = bar_top + ((bar_height - font->line_height) / 2);
 
+    if (!fb_strip_hits(WIDGET_BOTTOM_BAR_TOP, FB_HEIGHT)) {
+        return;
+    }
     band_draw(WIDGET_BOTTOM_BAR_TOP, FB_HEIGHT - WIDGET_BOTTOM_BAR_TOP, theme_colour(THEME_COLOUR_PANEL), false);
 
     if (left) {
@@ -249,6 +261,9 @@ void bars_draw_title(const char *title, const char *position)
     int32_t x = TITLE_X;
     uint8_t icon = ui_title_icon();
 
+    if (!fb_strip_hits(0, WIDGET_STATUS_BAR_HEIGHT + 2)) {
+        return;
+    }
     band_draw(0, WIDGET_STATUS_BAR_HEIGHT, theme_colour(THEME_COLOUR_PANEL), true);    // the panel, no line
     draw_fill_rect(0, WIDGET_STATUS_BAR_HEIGHT, FB_WIDTH, 2, THEME_COLOUR_BACKGROUND); // as the status bar: 32 rows
 
