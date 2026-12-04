@@ -259,8 +259,12 @@ played, there is no callsign filter).
   right when via a repeater; a 20-character message in the caller's slow data is shown in the channel name's place.
 - Joining a call late: played once a second data sync (one every 420 ms) confirms it; the callsigns only if the caller
   resends its header in the slow data.
-- **Transmit**: from the radio's callsign (the CPS's General settings) to CQCQCQ, simplex (RPT1 / RPT2 DIRECT); the route
-  via a repeater or a hotspot (RPT1 / RPT2) cannot be set on the radio or in the CPS yet.
+- **Transmit**: from the radio's callsign (the CPS's General settings). **D-STAR** on the CPS's General page sets the
+  repeater's or hotspot's callsign and module (e.g. `VA3BPF`, `B`), MY2, YOUR (empty: CQCQCQ; `       E` is the
+  gateway's echo test) and a 20-character message.
+- **Via a repeater or hotspot**: a channel marked so (the CPS's "Via repeater / hotspot", or the **RPT** row of the
+  channel details on the radio, LEFT / RIGHT) sends RPT1 = the repeater's callsign + module (`VA3BPF B`), RPT2 = its
+  callsign + G; otherwise simplex (DIRECT).
 - Received by software demodulation (GMSK) and our own D-STAR vocoder, transmitted with our own D-STAR encoder; tested
   with an MMDVM hotspot (it receives our transmissions at 0.0 % BER).
 - The CPS does not support D-STAR channels yet: use the VFO, or set a channel's mode to D-STAR in its details on the radio.
@@ -826,5 +830,5 @@ firmware: see the README.
   ID to callsign database yet.
 - M17: simplex voice and text messages only (no other packet data, no encryption), always to ALL; the voice is duller than DMR / NXDN (Codec 2 3200).
 - YSF: DN (V/D mode 2) simplex voice only, always to ALL; VW (full rate) is shown, not played; no Wires-X, GPS, pictures or other data.
-- D-STAR: simplex voice, the message received (transmit to CQCQCQ; no repeater route setting yet; no GPS / D-PRS, fast data); tone frames are not played.
+- D-STAR: voice and the message (no GPS / D-PRS, fast data); one repeater (the CPS's General page); YOUR set in the CPS only; tone frames are not played.
 - Not fully tested on the air yet: the hotspot's CW ID, satellite passes, talkaround, distance sort.

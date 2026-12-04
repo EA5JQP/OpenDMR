@@ -664,6 +664,8 @@ static bool do_action(keymap_action_t action)
         case KEYMAP_NUMBER_ENTRY:
             if (channel.mode == CODEPLUG_MODE_YSF) {
                 number_entry_open_dgid(codeplug_ysf_dgid(&channel), set_dgid); // YSF has no TG: its DG-ID
+            } else if (channel.mode == CODEPLUG_MODE_DSTAR) {
+                // D-STAR: no TG; YOUR is in the D-STAR settings (the CPS)
             } else {
                 ui_push(&number_entry_screen, analog ? NUMBER_ENTRY_DTMF : NUMBER_ENTRY_TX_TARGET);
             }

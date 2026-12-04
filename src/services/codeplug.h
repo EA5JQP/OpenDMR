@@ -216,6 +216,20 @@ static inline void codeplug_set_ysf_dgid(codeplug_channel_t *channel, uint8_t dg
     channel->unused2 = CODEPLUG_YSF_DGID_TAG;
 }
 
+// D-STAR channels (and VFOs): bit 0 of the same byte, with its own tag in unused2 (0xB1: a YSF DG-ID or a colour code
+// left there is not taken for it): via the repeater or hotspot of the D-STAR settings (RPT1 its callsign + module,
+// RPT2 + G), else simplex (DIRECT)
+#define CODEPLUG_DSTAR_TAG 0xB1
+static inline bool codeplug_dstar_via_repeater(const codeplug_channel_t *channel)
+{
+    return (channel->unused2 == CODEPLUG_DSTAR_TAG) && (channel->tx_colour & 1);
+}
+static inline void codeplug_set_dstar_via_repeater(codeplug_channel_t *channel, bool on)
+{
+    channel->tx_colour = on ? 1 : 0;
+    channel->unused2 = CODEPLUG_DSTAR_TAG;
+}
+
 typedef struct {
     char name[CODEPLUG_NAME_LENGTH];
     uint16_t channels[CODEPLUG_ZONE_CHANNELS]; // channel numbers (1 ..), 0 after the last one

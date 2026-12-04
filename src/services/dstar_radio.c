@@ -39,13 +39,15 @@
  * CALL_TIMEOUT without a frame.
  *
  * Transmit (transmit(), the PTT): the recording stopped, the mic's 20 ms frames through our vocoder's D-STAR encoder:
- * the bit sync, the frame sync, the header (from the radio's callsign to CQCQCQ, simplex), voice frames with the header
- * resent in their slow data, the end pattern; the bits through the P25 physical layer's transmit FIFO (4800 symbols/s,
+ * the bit sync, the frame sync, the header (from the radio's callsign; YOUR, MY2 and the repeater or hotspot from the
+ * D-STAR settings block and the channel's flag: route()), voice frames with the header resent and the settings' message
+ * in their slow data, the end pattern; the bits through the P25 physical layer's transmit FIFO (4800 symbols/s,
  * only +3 and -3), the modem's 4FSK level scaled to D-STAR's +-1.2 kHz (dstar_tx_dev).
  *
  * The receiver's state lives in the AMBE overlay's RAM after the vocoder's (ckcpu.ld .dstar_rx, as YSF's).
  */
 
+#include <stdio.h>
 #include <string.h>
 
 #include "FreeRTOS.h"
@@ -61,6 +63,7 @@
 #include "afrx.h"
 #include "ambe.h"
 #include "codeplug.h"
+#include "custom_data.h"
 #include "dmr_compat.h"
 
 #define PCM_FRAMES    16  // 320 ms of decoded voice
@@ -278,7 +281,87 @@ volatile uint32_t dstar_tx_low_power;    // not 0: 50 mW (tests with the radios 
 // (MMDVM_HS: header received 3 of 3 each); 160 (33 ms) leave room for the RF coming up (~30 ms)
 volatile uint32_t dstar_tx_lead = 160;
 dstar_route_t dstar_tx_route = {"CQCQCQ", "DIRECT", "DIRECT", ""};
+volatile uint32_t dstar_tx_route_fixed;
 volatile uint32_t dstar_tx_stats[4];     // calls, frames, the longest AMBE encoding (us), underruns (the last call's)
+
+/* ---- the route: the settings and the channel's flag ---- */
+
+static volatile bool via_repeater;
+
+void dstar_radio_set_channel(bool on)
+{
+    via_repeater = on;
+}
+
+// n characters of a settings field into out (n + 1): NUL and 0xFF (never written) as spaces, trailing spaces cut
+static void field(const char *in, int n, char *out)
+{
+    int len = 0;
+    for (int i = 0; i < n; i++) {
+        char c = in[i];
+        out[i] = ((c >= 0x20) && (c < 0x7F)) ? c : ' ';
+        if (out[i] != ' ') {
+            len = i + 1;
+        }
+    }
+    out[len] = 0;
+}
+
+static void dstar_settings_load(dstar_settings_t *s)
+{
+    uint32_t length;
+    if (!custom_data_find(CUSTOM_DATA_TYPE_DSTAR, &length) || (length != sizeof(*s)) ||
+        !custom_data_read(CUSTOM_DATA_TYPE_DSTAR, (uint8_t *)s, sizeof(*s)) || (s->version != DSTAR_SETTINGS_VERSION)) {
+        memset(s, 0, sizeof(*s));
+    }
+}
+
+void dstar_radio_repeater(char *out, int size)
+{
+    dstar_settings_t s;
+    char call[9];
+    dstar_settings_load(&s);
+    field(s.rpt_call, 8, call);
+    if (call[0] && (s.module >= 'A') && (s.module <= 'Z')) {
+        snprintf(out, (size_t)size, "%s %c", call, s.module);
+    } else {
+        snprintf(out, (size_t)size, "-");
+    }
+}
+
+const char *dstar_radio_your(void)
+{
+    static char your[9];
+    dstar_settings_t s;
+    dstar_settings_load(&s);
+    field(s.your, 8, your);
+    return your[0] ? your : "CQCQCQ";
+}
+
+// the route of a transmission now (dstar_tx_route), the message into msg (21)
+static void route(dstar_route_t *r, char *msg)
+{
+    dstar_settings_t s;
+    dstar_settings_load(&s);
+    field(s.message, 20, msg);
+    if (dstar_tx_route_fixed) {
+        *r = dstar_tx_route;
+        return;
+    }
+    memset(r, 0, sizeof(*r));
+    snprintf(r->your, sizeof(r->your), "%s", dstar_radio_your());
+    field(s.my2, 4, r->my2);
+    char call[9];
+    field(s.rpt_call, 8, call);
+    if (via_repeater && call[0] && (s.module >= 'A') && (s.module <= 'Z')) {
+        snprintf(r->rpt1, sizeof(r->rpt1), "%-7.7s%c", call, s.module); // "VA3BPF B"
+        snprintf(r->rpt2, sizeof(r->rpt2), "%-7.7sG", call);            // "VA3BPF G"
+    } else {
+        strcpy(r->rpt1, "DIRECT");
+        strcpy(r->rpt2, "DIRECT");
+    }
+    dstar_tx_route = *r;
+}
 
 static uint8_t tx_bits_buf[DSTAR_HEADER_BITS] OVERLAY_BSS;
 
@@ -316,7 +399,9 @@ static void transmit(void)
     codeplug_get_radio_name(my1);
     my1[8] = 0;
     uint8_t h[DSTAR_HEADER_BYTES];
-    dstar_route_t r = dstar_tx_route; // a copy: the cable may change it meanwhile
+    dstar_route_t r;
+    char msg[21];
+    route(&r, msg);
     r.your[8] = r.rpt1[8] = r.rpt2[8] = r.my2[4] = 0;
     dstar_header_make(h, my1, r.my2, r.your, r.rpt1, r.rpt2);
 
@@ -351,7 +436,7 @@ static void transmit(void)
         if (!have) {
             continue; // the encoder's first frame
         }
-        dstar_tx_slow_data(h, NULL, n, &frame[9]);
+        dstar_tx_slow_data(h, msg, n, &frame[9]);
         dstar_bits_of(frame, 12, tx_bits_buf);
         tx_bits(tx_bits_buf, DSTAR_FRAME_BITS);
         n++;

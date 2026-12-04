@@ -51,13 +51,32 @@ typedef struct {
 void dstar_radio_start(void);
 void dstar_radio_stop(void);
 bool dstar_radio_call(dstar_call_t *out); // the call now (false: none)
-// Where a transmission goes (NUL terminated, space padded when sent): YOUR ("CQCQCQ", a callsign, a reflector
-// command), RPT1 and RPT2 ("DIRECT" simplex; via a repeater or a hotspot: its callsign with the module letter in the
-// 8th place, and with 'G' for the gateway), MY2 (the caller's suffix). Simplex to CQCQCQ by default.
+// The D-STAR settings: the custom data block CUSTOM_DATA_TYPE_DSTAR of the codeplug (the CPS writes it; none: all
+// empty). Text in ASCII, space or NUL padded.
+#define DSTAR_SETTINGS_VERSION 1
+typedef struct {
+    uint8_t version;     // DSTAR_SETTINGS_VERSION
+    char module;         // the repeater's or hotspot's module, 'A' - 'Z'
+    char rpt_call[8];    // its callsign (without the module): RPT1 = it + module, RPT2 = it + 'G' (its gateway)
+    char my2[4];         // the caller's suffix (MY2)
+    char your[8];        // YOUR by default (empty: CQCQCQ)
+    char message[20];    // the slow data's text message (empty: none)
+    uint8_t reserved[6];
+} dstar_settings_t;      // 48 bytes
+
+// The channel's route (tx_target_apply()): via the settings' repeater or hotspot (codeplug_dstar_via_repeater()), or
+// simplex (RPT1 = RPT2 = DIRECT)
+void dstar_radio_set_channel(bool via_repeater);
+const char *dstar_radio_your(void); // YOUR as it will be sent: the settings' (CQCQCQ when empty)
+void dstar_radio_repeater(char *out, int size); // the settings' repeater ("VA3BPF B"), "-" if none (channel details)
+
+// Where the last transmission went (NUL terminated, space padded when sent). Tests over the cable: with
+// dstar_tx_route_fixed not 0, sent as written here instead
 typedef struct {
     char your[9], rpt1[9], rpt2[9], my2[5];
 } dstar_route_t;
 extern dstar_route_t dstar_tx_route;
+extern volatile uint32_t dstar_tx_route_fixed;
 void dstar_radio_transmit(bool on);       // the PTT
 bool dstar_radio_transmitting(void);
 

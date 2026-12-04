@@ -67,8 +67,11 @@ MMDVM 命令 0x10 / 0x11 / 0x13，模式 1；帧头由调制器自己做 FEC，�
 - `dstar_radio.c` 的 `transmit()`：前导 `dstar_tx_lead` 160 比特（33 ms）、帧同步、帧头、每 20 ms 一帧（我们的 D-STAR 编码器）
   加慢速数据（每 21 帧第 0 帧同步；其余重发帧头，有短消息时双数超帧放短消息）、松 PTT 发结束码。比特 1 → +3、0 → −3 进 P25
   物理层 FIFO，`dstar_tx_dev` 683（P25 的 ±1.8 kHz 缩到 ±1.2 kHz）。芯片做的是升余弦成形，不是高斯。
-- 帧头：MY1 = 电台呼号（CPS「常规」），YOUR / RPT1 / RPT2 / MY2 来自 `dstar_tx_route`（默认 CQCQCQ / DIRECT / DIRECT），RPT1
-  不是 DIRECT 时置“经中继”标志位；配置界面和 CPS 还没做（测试时 `py/tx_check.py --route` 经写频线改）。
+- 帧头：MY1 = 电台呼号（CPS「常规」）。**配置**在写频数据的自定义数据块 `0x4454000A`（`dstar_settings_t`，48 字节：版本、模块、
+  中继呼号 8、MY2 4、YOUR 8、短消息 20），CPS「常规」页的 D-STAR 写；信道的“经中继”是色码字节的 bit 0，`unused2` 标记 0xB1
+  （和 YSF 的 0xB0 分开：YSF 留下的 DG-ID 不会被当成经中继）。经中继：RPT1 = 中继呼号 + 模块，RPT2 = 中继呼号 + G，置“经中继”
+  标志位；否则 DIRECT。电台上信道详情的 RPT 行左右键切换。实际发出的路由留在 `dstar_tx_route`；测试时 `dstar_tx_route_fixed`
+  非 0 就按它发（`py/tx_check.py --route`）。
 - 编码一帧最长约 23 ms（D-STAR 码表在 flash；AMBE+2 的在 RAM），长时间发射 FIFO 不欠载（收尾的 2 个空块是正常的）。
 
 | 测试 | 结果 |
@@ -82,7 +85,9 @@ MMDVM 命令 0x10 / 0x11 / 0x13，模式 1；帧头由调制器自己做 FEC，�
 都不是。之后 BER 稳定 1 %，不随频偏、发射频率（±400 Hz）、时长变化，过零点也没有 30 ms 的跳变；MMDVMHost 的调试输出每帧只有
 0 或 1 个错 → C1 的校验位（见 `vocoder/README.md`），改后 0.0 %。
 
+配置的端到端测试（CPS 用串口桥接在 COM22 上读、写）：只写了 1 个 4 KB 扇区；电台信道详情 RPT 显示 `VA3BPF B`；按配置发射，
+MMDVMHost：`received RF header from GD77 /DM32 to CQCQCQ` … `BER: 0.0%`，实际路由 CQCQCQ / VA3BPF B / VA3BPF G / DM32。
+
 ## 还没做
 
-配置（本机呼号、每个信道的 YOUR / RPT1 / RPT2、MY2、短消息）、CPS 的 D-STAR 信道、最近通话、GPS / D-PRS、快速数据、单音帧
-（现在当静音）。
+多个中继（现在全局一个）、最近通话、GPS / D-PRS、快速数据、单音帧（现在当静音）、和 ICOM 电台空中互通。

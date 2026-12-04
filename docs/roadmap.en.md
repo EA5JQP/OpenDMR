@@ -62,8 +62,7 @@ Suggestions are welcome in the [issues](https://github.com/va3bpf/OpenDMR/issues
 
 **D-STAR** (simplex voice receive and transmit done, works with an MMDVM hotspot, see [dstar/README.md](../dstar/README.md))
 
-- Settings: the radio's callsign, a channel's YOUR / RPT1 / RPT2 (via a repeater or a hotspot), MY2, the message; D-STAR
-  channels in the CPS
+- More than one repeater (one for all channels now)
 - D-STAR calls in Last heard; GPS / D-PRS; over the air tests with ICOM radios
 
 **DMR in software** (simplex receive and transmit moved to software in 0.7.0: fewer bit errors on weak signals)
