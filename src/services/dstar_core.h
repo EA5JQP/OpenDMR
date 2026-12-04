@@ -95,4 +95,20 @@ int dstar_header_decode(const uint8_t *packed660, uint8_t h[DSTAR_HEADER_BYTES],
 // P_FCS over the first 39 bytes into bytes 39, 40
 void dstar_header_fcs(uint8_t h[DSTAR_HEADER_BYTES]);
 
+/* transmit */
+#define DSTAR_SYNC_BITS 15 // the frame sync
+#define DSTAR_END_BITS  48 // the end pattern
+extern const uint8_t dstar_frame_sync[DSTAR_SYNC_BITS]; // one bit a byte, as sent
+extern const uint8_t dstar_end_pattern[DSTAR_END_BITS];
+// A header: the callsigns space padded (my2 4 characters, the others 8), P_FCS; flag 1 bit 6 (via a repeater) unless
+// rpt1 is DIRECT
+void dstar_header_make(uint8_t h[DSTAR_HEADER_BYTES], const char *my1, const char *my2, const char *your,
+                       const char *rpt1, const char *rpt2);
+// The slow data of voice frame n of a transmission (0: the first after the header), as sent: every 21st the data
+// sync; else the message (msg, up to 20 characters; NULL or "": none) in even superframes (frames 1 - 8), the header
+// resent (no FEC, mini headers 0x55 .. 0x51) in odd ones (frames 1 - 18), or every one without a message; 0x66 filler
+void dstar_tx_slow_data(const uint8_t h[DSTAR_HEADER_BYTES], const char *msg, uint32_t n, uint8_t out[3]);
+// bytes -> bits, each byte LSB first (as sent)
+void dstar_bits_of(const uint8_t *bytes, int n_bytes, uint8_t *bits);
+
 #endif

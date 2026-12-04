@@ -99,6 +99,77 @@ static uint8_t pn_next(uint8_t *st)
     return b;
 }
 
+const uint8_t dstar_frame_sync[DSTAR_SYNC_BITS] = {1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0};
+const uint8_t dstar_end_pattern[DSTAR_END_BITS] = {1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0,
+                                                   1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1,
+                                                   1, 1, 1, 0};
+
+static void field_put(uint8_t *to, const char *s, int n)
+{
+    int i = 0;
+    for (; s && s[i] && (i < n); i++) {
+        char c = s[i];
+        to[i] = (uint8_t)(((c >= 'a') && (c <= 'z')) ? (c - 'a' + 'A') : c);
+    }
+    for (; i < n; i++) {
+        to[i] = ' ';
+    }
+}
+
+void dstar_header_make(uint8_t h[DSTAR_HEADER_BYTES], const char *my1, const char *my2, const char *your,
+                       const char *rpt1, const char *rpt2)
+{
+    h[0] = h[1] = h[2] = 0;
+    if (rpt1 && rpt1[0] && strncmp(rpt1, "DIRECT", 6)) {
+        h[0] = 0x40; // via a repeater (a hotspot too: RPT1 its callsign + module, RPT2 its gateway)
+    }
+    field_put(&h[DSTAR_H_RPT2], rpt2, 8);
+    field_put(&h[DSTAR_H_RPT1], rpt1, 8);
+    field_put(&h[DSTAR_H_YOUR], your, 8);
+    field_put(&h[DSTAR_H_MY1], my1, 8);
+    field_put(&h[DSTAR_H_MY2], my2, 4);
+    dstar_header_fcs(h);
+}
+
+void dstar_tx_slow_data(const uint8_t h[DSTAR_HEADER_BYTES], const char *msg, uint32_t n, uint8_t out[3])
+{
+    static const uint8_t SYNC[3] = {0x55, 0x2D, 0x16}; // the data sync, as sent (not scrambled)
+    uint32_t k = n % 21;
+    if (k == 0) {
+        memcpy(out, SYNC, 3);
+        return;
+    }
+    uint8_t blk[6];
+    memset(blk, 0x66, sizeof(blk));
+    int b = (int)(k - 1) / 2; // the block: frames 1 + 2, 3 + 4, ...
+    bool message = msg && msg[0] && !((n / 21) & 1);
+    if (message) {
+        if (b < 4) {
+            blk[0] = (uint8_t)(0x40 | b);
+            int len = (int)strlen(msg);
+            for (int i = 0; i < 5; i++) {
+                int j = 5 * b + i;
+                blk[1 + i] = (uint8_t)((j < len) ? msg[j] : ' ');
+            }
+        }
+    } else if (b < 9) { // 41 bytes: 8 blocks of 5, 1 of 1
+        int len = (b < 8) ? 5 : 1;
+        blk[0] = (uint8_t)(0x50 | len);
+        memcpy(&blk[1], &h[5 * b], (size_t)len);
+    }
+    const uint8_t *half = (k & 1) ? blk : &blk[3];
+    for (int i = 0; i < 3; i++) {
+        out[i] = half[i] ^ SLOW_PN[i];
+    }
+}
+
+void dstar_bits_of(const uint8_t *bytes, int n_bytes, uint8_t *bits)
+{
+    for (int i = 0; i < 8 * n_bytes; i++) {
+        bits[i] = (uint8_t)((bytes[i >> 3] >> (i & 7)) & 1);
+    }
+}
+
 void dstar_header_encode(const uint8_t h[DSTAR_HEADER_BYTES], uint8_t bits[DSTAR_HEADER_BITS])
 {
     uint8_t coded[DSTAR_HEADER_BITS];

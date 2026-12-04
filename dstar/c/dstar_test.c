@@ -102,10 +102,73 @@ static void on_bit(void *ctx, int bit)
     }
 }
 
+/* A transmission as dstar_radio.c's transmit() makes it, from 8 kHz PCM: the bit sync, the frame sync, the header,
+   the voice frames (our encoder) with their slow data, the end pattern; out: the bits, one a line (dstar/py/synth.py
+   --bits), and the frame file (DSTARH / DSTARD lines, for the hotspot) */
+static int tx(const char *in, const char *bits_path, const char *frames_path, const char *my1, const char *msg)
+{
+    FILE *fi = fopen(in, "rb"), *fb = fopen(bits_path, "w"), *ff = fopen(frames_path, "w");
+    if (!fi || !fb || !ff) {
+        fprintf(stderr, "cannot open files\n");
+        return 1;
+    }
+    static uint8_t bits[DSTAR_HEADER_BITS];
+    uint8_t h[DSTAR_HEADER_BYTES];
+    dstar_header_make(h, my1, "", "CQCQCQ", "DIRECT", "DIRECT");
+    for (int i = 0; i < 64; i++) {
+        fprintf(fb, "%d\n", !(i & 1));
+    }
+    for (int i = 0; i < DSTAR_SYNC_BITS; i++) {
+        fprintf(fb, "%d\n", dstar_frame_sync[i]);
+    }
+    dstar_header_encode(h, bits);
+    for (int i = 0; i < DSTAR_HEADER_BITS; i++) {
+        fprintf(fb, "%d\n", bits[i]);
+    }
+    fprintf(ff, "DSTARH 41 ");
+    for (int i = 0; i < DSTAR_HEADER_BYTES; i++) {
+        fprintf(ff, "%02X", h[i]);
+    }
+    fprintf(ff, "\n");
+    static ambe_encoder enc;
+    ambe_enc_init_dstar(&enc);
+    int16_t pcm[AMBE_N];
+    uint32_t n = 0;
+    while (fread(pcm, 2, AMBE_N, fi) == AMBE_N) {
+        uint8_t frame[12];
+        if (!ambe_enc_frame(&enc, pcm, frame)) {
+            continue;
+        }
+        dstar_tx_slow_data(h, msg, n, &frame[9]);
+        dstar_bits_of(frame, 12, bits);
+        for (int i = 0; i < DSTAR_FRAME_BITS; i++) {
+            fprintf(fb, "%d\n", bits[i]);
+        }
+        fprintf(ff, "DSTARD 12 ");
+        for (int i = 0; i < 12; i++) {
+            fprintf(ff, "%02X", frame[i]);
+        }
+        fprintf(ff, "\n");
+        n++;
+    }
+    for (int i = 0; i < DSTAR_END_BITS; i++) {
+        fprintf(fb, "%d\n", dstar_end_pattern[i]);
+    }
+    printf("%u voice frames\n", n);
+    fclose(fi);
+    fclose(fb);
+    fclose(ff);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    if ((argc >= 6) && !strcmp(argv[1], "tx")) {
+        return tx(argv[2], argv[3], argv[4], argv[5], (argc > 6) ? argv[6] : NULL);
+    }
     if ((argc < 3) || strcmp(argv[1], "rx")) {
-        fprintf(stderr, "usage: dstar_test rx in.raw [out.raw] [bits.txt]\n");
+        fprintf(stderr, "usage: dstar_test rx in.raw [out.raw] [bits.txt]\n"
+                        "       dstar_test tx in.raw bits.txt frames.txt MY1 [message]\n");
         return 2;
     }
     FILE *f = fopen(argv[2], "rb");

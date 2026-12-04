@@ -32,16 +32,20 @@ def main():
     ap.add_argument("--level", type=float, default=3000.0)
     ap.add_argument("--pad", type=float, default=0.5, help="seconds of noise before and after")
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--bits", action="store_true", help="the input is the bits as sent, one a line (dstar_test tx)")
     a = ap.parse_args()
-    lines = [l.split() for l in open(a.frames) if l.strip()]
-    bits = [1, 0] * 32
-    for kind, _, hexdata in lines:
-        data = bytes.fromhex(hexdata)
-        if kind == "DSTARH":
-            bits += dstar.FRAME_SYNC + dstar.header_encode(data)
-        else:
-            bits += dstar.bytes_to_bits(data)
-    bits += dstar.END_PATTERN
+    if a.bits:
+        bits = [int(l) for l in open(a.frames) if l.strip()]
+    else:
+        lines = [l.split() for l in open(a.frames) if l.strip()]
+        bits = [1, 0] * 32
+        for kind, _, hexdata in lines:
+            data = bytes.fromhex(hexdata)
+            if kind == "DSTARH":
+                bits += dstar.FRAME_SYNC + dstar.header_encode(data)
+            else:
+                bits += dstar.bytes_to_bits(data)
+        bits += dstar.END_PATTERN
     sig = gmsk(bits, a.level)[::FS // 8000]
     rng = np.random.default_rng(a.seed)
     pad = np.zeros(int(a.pad * 8000))

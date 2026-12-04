@@ -38,6 +38,11 @@
  * callsigns then from the header resent in the slow data, if the sender resends it); ended by the end pattern or
  * CALL_TIMEOUT without a frame.
  *
+ * Transmit (transmit(), the PTT): the recording stopped, the mic's 20 ms frames through our vocoder's D-STAR encoder:
+ * the bit sync, the frame sync, the header (from the radio's callsign to CQCQCQ, simplex), voice frames with the header
+ * resent in their slow data, the end pattern; the bits through the P25 physical layer's transmit FIFO (4800 symbols/s,
+ * only +3 and -3), the modem's 4FSK level scaled to D-STAR's +-1.2 kHz (dstar_tx_dev).
+ *
  * The receiver's state lives in the AMBE overlay's RAM after the vocoder's (ckcpu.ld .dstar_rx, as YSF's).
  */
 
@@ -55,6 +60,8 @@
 #include "voice_play.h"
 #include "afrx.h"
 #include "ambe.h"
+#include "codeplug.h"
+#include "dmr_compat.h"
 
 #define PCM_FRAMES    16  // 320 ms of decoded voice
 #define FRAME_LOG     64  // the last voice frames as received (12 bytes as on air), for tools over the cable
@@ -259,6 +266,116 @@ static void end_call(void)
     }
 }
 
+/* ---- transmit ---- */
+
+#define TX_LEAD_MAX 640 // bits of bit sync at most (133 ms; tx_bits_buf holds 660)
+
+// the 4FSK level (MODEM_MOD_SCALE_ONE 1024: P25's +-1.8 kHz) for D-STAR's +-1.2 kHz (GMSK, h 0.5 at 4800 bit/s): only
+// the outer symbols are sent (a 1 +3, a 0 -3); the chip shapes them with its raised cosine, not D-STAR's Gaussian
+volatile uint32_t dstar_tx_dev = 683;
+volatile uint32_t dstar_tx_low_power;    // not 0: 50 mW (tests with the radios side by side)
+// bits of bit sync (1010...) before the frame sync: the standard's 64 (13 ms) and even 32 were enough for the hotspot
+// (MMDVM_HS: header received 3 of 3 each); 160 (33 ms) leave room for the RF coming up (~30 ms)
+volatile uint32_t dstar_tx_lead = 160;
+dstar_route_t dstar_tx_route = {"CQCQCQ", "DIRECT", "DIRECT", ""};
+volatile uint32_t dstar_tx_stats[4];     // calls, frames, the longest AMBE encoding (us), underruns (the last call's)
+
+static uint8_t tx_bits_buf[DSTAR_HEADER_BITS] OVERLAY_BSS;
+
+// n bits (one a byte) into the physical layer's FIFO as symbols (dibit 01 +3 for a 1, 11 -3 for a 0), a block of 144
+// at most at a time with a block of room to spare (p25_phy_tx_put() does not check)
+static void tx_bits(const uint8_t *bits, int n)
+{
+    uint8_t d[144];
+    while (n > 0) {
+        int k = (n > 144) ? 144 : n;
+        while (p25_phy_tx_room() < (uint32_t)(k + 144)) {
+            vTaskDelay(pdMS_TO_TICKS(2));
+        }
+        for (int i = 0; i < k; i++) {
+            d[i] = bits[i] ? 1 : 3;
+        }
+        p25_phy_tx_put(d, k);
+        bits += k;
+        n -= k;
+    }
+}
+
+/* A transmission while the PTT stays held (afrx.c: the call ended, the playback and the recording off): the bit sync,
+   the frame sync and the header (~170 ms) into the FIFO and the transmitter keyed; then a voice frame for every 20 ms
+   of the mic (the first after two: the encoder's frame of delay) with its slow data (the header resent, the data
+   sync every 21st). The PTT released: the end pattern; once sent, back to receive. */
+static void transmit(void)
+{
+    vocoderReset();
+    afrx_fifo_prepare(dstar_tx_dev);
+    dstar_tx_stats[0]++;
+    dstar_tx_stats[1] = 0;
+
+    char my1[16];
+    codeplug_get_radio_name(my1);
+    my1[8] = 0;
+    uint8_t h[DSTAR_HEADER_BYTES];
+    dstar_route_t r = dstar_tx_route; // a copy: the cable may change it meanwhile
+    r.your[8] = r.rpt1[8] = r.rpt2[8] = r.my2[4] = 0;
+    dstar_header_make(h, my1, r.my2, r.your, r.rpt1, r.rpt2);
+
+    int lead = (dstar_tx_lead > TX_LEAD_MAX) ? TX_LEAD_MAX : (int)(dstar_tx_lead & ~1u);
+    for (int i = 0; i < lead; i++) {
+        tx_bits_buf[i] = (uint8_t)!(i & 1); // 1010...
+    }
+    tx_bits(tx_bits_buf, lead);
+    tx_bits(dstar_frame_sync, DSTAR_SYNC_BITS);
+    dstar_header_encode(h, tx_bits_buf);
+    tx_bits(tx_bits_buf, DSTAR_HEADER_BITS);
+    bool started = afrx_fifo_key(dstar_tx_low_power != 0);
+    int16_t mic[160];
+    int halves = 0;
+    uint32_t n = 0;
+    while (started && afrx_ptt_held()) {
+        if (!sound_mic_take(&mic[80 * halves])) {
+            vTaskDelay(pdMS_TO_TICKS(2));
+            continue;
+        }
+        if (++halves < 2) {
+            continue;
+        }
+        halves = 0;
+        uint8_t frame[12];
+        uint32_t t0 = systime_get_us();
+        bool have = vocoderEncodeFrameDstar(mic, frame);
+        uint32_t us = systime_get_us() - t0;
+        if (us > dstar_tx_stats[2]) {
+            dstar_tx_stats[2] = us;
+        }
+        if (!have) {
+            continue; // the encoder's first frame
+        }
+        dstar_tx_slow_data(h, NULL, n, &frame[9]);
+        dstar_bits_of(frame, 12, tx_bits_buf);
+        tx_bits(tx_bits_buf, DSTAR_FRAME_BITS);
+        n++;
+        dstar_tx_stats[1] = n;
+    }
+    if (started) {
+        tx_bits(dstar_end_pattern, DSTAR_END_BITS);
+    }
+    uint32_t underruns = afrx_fifo_finish(started);
+    if (started) {
+        dstar_tx_stats[3] = underruns;
+    }
+}
+
+void dstar_radio_transmit(bool on)
+{
+    afrx_ptt(on);
+}
+
+bool dstar_radio_transmitting(void)
+{
+    return afrx_transmitting();
+}
+
 static const afrx_ops_t ops = {
     .bw = AFREC_BW_FLAT, // no band-pass, no de-emphasis
     .overlay = OVERLAY_AMBE,
@@ -267,7 +384,7 @@ static const afrx_ops_t ops = {
     .samples = samples,
     .poll = poll,
     .end_call = end_call,
-    .transmit = NULL, // receive only for now
+    .transmit = transmit,
     .stats = {
         .halves = &dstar_radio_stats.halves,
         .missed = &dstar_radio_stats.missed_halves,

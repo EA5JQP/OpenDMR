@@ -12,8 +12,8 @@ permission (see "Licences").
 - DMR uses our own AMBE+2 compatible vocoder (the `vocoder/` submodule), P25 our own IMBE vocoder and air interface
   (the `p25/` submodule): **no stock firmware code at all**.
 
-Features: DMR / FM / **P25** (Phase 1 simplex group calls) / **NXDN** (NXDN48 simplex group and individual calls) / **M17** / **YSF** (System Fusion DN simplex)
-receive and transmit, **D-STAR** receive, channels and VFO, scan, dual watch, contacts, last heard, FM broadcast
+Features: DMR / FM / **P25** (Phase 1 simplex group calls) / **NXDN** (NXDN48 simplex group and individual calls) / **M17** / **YSF** (System Fusion DN simplex) / **D-STAR**
+receive and transmit, channels and VFO, scan, dual watch, contacts, last heard, FM broadcast
 radio, GPS, APRS beacons, amateur satellite passes, DMR hotspot (MMDVM), VOX, user-defined keys, ... See the
 [user manual](docs/manual.en.md).
 

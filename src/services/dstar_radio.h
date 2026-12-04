@@ -34,8 +34,8 @@
 
 // The D-STAR receiver (dstar/README.md): the HR_C7000's recording of the discriminator (8 kHz) demodulated in
 // software (dstar_demod.c: GMSK, 4800 bit/s), the bits into dstar_core.c (the header, voice frames, slow data), the
-// AMBE 3600x2400 frames through our vocoder to the speaker through the prompt FIFO. Receive only for now. Started
-// by radio.c on a D-STAR channel, once the RF and the modem are set up as for DMR.
+// AMBE 3600x2400 frames through our vocoder to the speaker through the prompt FIFO. Transmits from the radio's
+// callsign to CQCQCQ, simplex. Started by radio.c on a D-STAR channel, once the RF and the modem are set up as for DMR.
 
 typedef struct {
     bool active;   // a call is being received
@@ -51,13 +51,22 @@ typedef struct {
 void dstar_radio_start(void);
 void dstar_radio_stop(void);
 bool dstar_radio_call(dstar_call_t *out); // the call now (false: none)
+// Where a transmission goes (NUL terminated, space padded when sent): YOUR ("CQCQCQ", a callsign, a reflector
+// command), RPT1 and RPT2 ("DIRECT" simplex; via a repeater or a hotspot: its callsign with the module letter in the
+// 8th place, and with 'G' for the gateway), MY2 (the caller's suffix). Simplex to CQCQCQ by default.
+typedef struct {
+    char your[9], rpt1[9], rpt2[9], my2[5];
+} dstar_route_t;
+extern dstar_route_t dstar_tx_route;
+void dstar_radio_transmit(bool on);       // the PTT
+bool dstar_radio_transmitting(void);
 
 // counters, read over the cable
 typedef struct {
     uint32_t halves, missed_halves, busy_us_max;
     uint32_t headers, headers_bad, frames, syncs_missed, lost, ends, resent, calls;
     uint32_t voice_frames, voice_errs, pcm_drops, underruns, dec_us_max, demod_syncs, demod_lost; // voice_errs: bits
-    // the AMBE frames' Golay codes corrected (C0 and C1, 47 bits of each frame)
+    // the AMBE frames' Golay codes corrected and C1's parity wrong (48 bits of each frame, as MMDVMHost counts)
 } dstar_radio_stats_t;
 extern volatile dstar_radio_stats_t dstar_radio_stats;
 

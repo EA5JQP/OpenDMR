@@ -1,6 +1,6 @@
 # D-STAR
 
-OpenDMR 的 D-STAR 接收（分支 `feature/dstar`，**目前只能收**）。依据 JARL 公开的 D-STAR 标准 STD 7.0 自己实现；
+OpenDMR 的 D-STAR 收发（分支 `feature/dstar`）。依据 JARL 公开的 D-STAR 标准 STD 7.0 自己实现；
 整理出的空中接口见 [facts.md](facts.md)。DSD 的 `dstar_header.c` 是 GPL（来自 ON1ARF），没有用；MMDVM、MMDVMHost 只用了
 串口协议的事实（热点测试工具），没有看代码。
 
@@ -62,7 +62,27 @@ MMDVM 命令 0x10 / 0x11 / 0x13，模式 1；帧头由调制器自己做 FEC，�
 
 热点自己丢过帧：pistar-signal-gen 按缓冲区空间送满时，帧头（调制器加前导）占的更多，2 帧被拒（NAK 5）；改成留 12 个单位。
 
+## 发射（2026-12-03）
+
+- `dstar_radio.c` 的 `transmit()`：前导 `dstar_tx_lead` 160 比特（33 ms）、帧同步、帧头、每 20 ms 一帧（我们的 D-STAR 编码器）
+  加慢速数据（每 21 帧第 0 帧同步；其余重发帧头，有短消息时双数超帧放短消息）、松 PTT 发结束码。比特 1 → +3、0 → −3 进 P25
+  物理层 FIFO，`dstar_tx_dev` 683（P25 的 ±1.8 kHz 缩到 ±1.2 kHz）。芯片做的是升余弦成形，不是高斯。
+- 帧头：MY1 = 电台呼号（CPS「常规」），YOUR / RPT1 / RPT2 / MY2 来自 `dstar_tx_route`（默认 CQCQCQ / DIRECT / DIRECT），RPT1
+  不是 DIRECT 时置“经中继”标志位；配置界面和 CPS 还没做（测试时 `py/tx_check.py --route` 经写频线改）。
+- 编码一帧最长约 23 ms（D-STAR 码表在 flash；AMBE+2 的在 RAM），长时间发射 FIFO 不欠载（收尾的 2 个空块是正常的）。
+
+| 测试 | 结果 |
+|---|---|
+| 电脑上：固件的发射函数做一段 12 秒 zh6 → 合成 → 固件接收 | 帧头、599 帧、短消息、14 次帧头重发、结束码都对 |
+| 电台对电台（433.5，50 mW，`py/tx_check.py`） | COM23 → COM22 247/247、497/497；COM22 → COM23 248 发 247 收；0 纠错 |
+| **MMDVMHost（热点）收我们发的** | `received RF header from GD77 to CQCQCQ` … `end of transmission, 5.0 seconds, BER: 0.0%`（3 次；RPT1 VA3BPF B、RPT2 VA3BPF G） |
+| 热点收：前导 32 / 64 / 96 / 160 / 240 / 320 比特 | 都收到帧头（每组第一次偶尔是“中途加入”：热点同时开 DMR，从空闲切模式） |
+
+热点的坑：第一次热点什么也没收到，是 COM23 没接天线（50 mW，挨着的 COM22 收得到，热点收不到）；一度怀疑前导太短、极性反了，
+都不是。之后 BER 稳定 1 %，不随频偏、发射频率（±400 Hz）、时长变化，过零点也没有 30 ms 的跳变；MMDVMHost 的调试输出每帧只有
+0 或 1 个错 → C1 的校验位（见 `vocoder/README.md`），改后 0.0 %。
+
 ## 还没做
 
-发射（AMBE 2400 编码、GMSK 经芯片的 4FSK FIFO 发两个电平）、弱信号和中途加入的测试、CPS 的 D-STAR 信道、最近通话、
-GPS / D-PRS、快速数据、单音帧（现在当静音）。
+配置（本机呼号、每个信道的 YOUR / RPT1 / RPT2、MY2、短消息）、CPS 的 D-STAR 信道、最近通话、GPS / D-PRS、快速数据、单音帧
+（现在当静音）。

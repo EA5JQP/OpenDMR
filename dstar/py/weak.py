@@ -73,7 +73,7 @@ def main():
         played = d['voice_frames']
         print('%5d %5s %5d %5d  %5d/%-5d  %9.4f  %d/%d' % (
             p, dbm, d['calls'], d['ends'], played, sent,
-            d['voice_errs'] / (47.0 * played) if played else float('nan'),
+            d['voice_errs'] / (48.0 * played) if played else float('nan'),
             sum(e for _, e in errs), 96 * len(errs)), flush=True)
 
 

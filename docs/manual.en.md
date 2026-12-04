@@ -252,15 +252,17 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
   with an MMDVM hotspot (it decodes our transmissions at 0.1 - 0.2 % BER) and with real Yaesu FTM-400D recordings.
 - The CPS does not support YSF channels yet: use the VFO, or set a channel's mode to YSF in its details on the radio.
 
-**D-STAR** (JARL standard, GMSK 4800 bit/s, 12.5 kHz, simplex voice, AMBE 3600x2400): **receive only for now**, the
-PTT does not transmit. The bottom bar shows `D-STAR` and `12.5K`; below the frequency `All` (every call received is
+**D-STAR** (JARL standard, GMSK 4800 bit/s, 12.5 kHz, simplex voice, AMBE 3600x2400): the bottom bar shows `D-STAR` and `12.5K`; below the frequency `All` (every call received is
 played, there is no callsign filter).
 
 - A call received shows the caller's MY1/MY2 in large letters, their YOUR below (`CQCQCQ` as a group call), RPT1 on the
   right when via a repeater; a 20-character message in the caller's slow data is shown in the channel name's place.
 - Joining a call late: played once a second data sync (one every 420 ms) confirms it; the callsigns only if the caller
   resends its header in the slow data.
-- Received by software demodulation (GMSK) and our own D-STAR vocoder; tested with D-STAR sent by an MMDVM hotspot.
+- **Transmit**: from the radio's callsign (the CPS's General settings) to CQCQCQ, simplex (RPT1 / RPT2 DIRECT); the route
+  via a repeater or a hotspot (RPT1 / RPT2) cannot be set on the radio or in the CPS yet.
+- Received by software demodulation (GMSK) and our own D-STAR vocoder, transmitted with our own D-STAR encoder; tested
+  with an MMDVM hotspot (it receives our transmissions at 0.0 % BER).
 - The CPS does not support D-STAR channels yet: use the VFO, or set a channel's mode to D-STAR in its details on the radio.
 
 ### VFO quick menu (menu key)
@@ -824,5 +826,5 @@ firmware: see the README.
   ID to callsign database yet.
 - M17: simplex voice and text messages only (no other packet data, no encryption), always to ALL; the voice is duller than DMR / NXDN (Codec 2 3200).
 - YSF: DN (V/D mode 2) simplex voice only, always to ALL; VW (full rate) is shown, not played; no Wires-X, GPS, pictures or other data.
-- D-STAR: receive only, simplex voice and the message (no transmit; no GPS / D-PRS, fast data); tone frames are not played.
+- D-STAR: simplex voice, the message received (transmit to CQCQCQ; no repeater route setting yet; no GPS / D-PRS, fast data); tone frames are not played.
 - Not fully tested on the air yet: the hotspot's CW ID, satellite passes, talkaround, distance sort.

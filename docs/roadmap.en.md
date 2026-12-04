@@ -60,10 +60,11 @@ Suggestions are welcome in the [issues](https://github.com/va3bpf/OpenDMR/issues
 - YSF channels in the CPS (mode, DG-ID); YSF calls in Last heard
 - Over the air tests with Yaesu radios; GPS (DT1/DT2), Wires-X
 
-**D-STAR** (simplex voice receive done, see [dstar/README.md](../dstar/README.md))
+**D-STAR** (simplex voice receive and transmit done, works with an MMDVM hotspot, see [dstar/README.md](../dstar/README.md))
 
-- Transmit: an AMBE 3600x2400 encoder, GMSK through the chip's 4FSK transmit (two levels), tested with an MMDVM hotspot
-- Weak signal and late entry tests; D-STAR channels in the CPS; D-STAR calls in Last heard; GPS / D-PRS
+- Settings: the radio's callsign, a channel's YOUR / RPT1 / RPT2 (via a repeater or a hotspot), MY2, the message; D-STAR
+  channels in the CPS
+- D-STAR calls in Last heard; GPS / D-PRS; over the air tests with ICOM radios
 
 **DMR in software** (simplex receive and transmit moved to software in 0.7.0: fewer bit errors on weak signals)
 
