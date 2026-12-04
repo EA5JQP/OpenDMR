@@ -102,6 +102,10 @@ typedef struct {
     volatile bool speaker_open;    // the squelch open: the carrier, and the tone if one is set
     volatile bool is_scanning;     // the UI scans (radio_set_scanning())
     volatile bool dual_watch;      // the scan is the dual watch's (radio_set_dual_watch()): P25 trunk following too
+    // The monitor (radio_monitor()): the squelch of this frequency and mode held open, its tone not checked
+    volatile bool monitor;
+    uint32_t monitor_freq;
+    uint8_t monitor_mode;
 
     // The speaker amplifier: on while one of them needs it (the FM broadcast receiver's audio goes straight to it)
     volatile bool audio_needs_amp;     // a received signal plays

@@ -747,12 +747,19 @@ static void draw_panel(int i, int tx)
         int sql = (ch->sql != 0) ? ch->sql : settings.squelch_defaults[radio_band_of(ch->rx_freq)];
         int32_t baseline = rows[ROW_DETAIL].y + font_roboto17.ascent;
 
-        snprintf(buffer, sizeof(buffer), "%d%%", (sql - SQUELCH_MIN) * SQUELCH_PERCENT_STEP);
+        // the monitored path (#313): the speaker and "Monitor" in the warning colour instead
+        bool monitor = radio_monitoring_channel(ch);
+        theme_colour_t colour = monitor ? THEME_COLOUR_WARNING : THEME_COLOUR_TEXT_LABEL;
+
+        if (monitor) {
+            snprintf(buffer, sizeof(buffer), "%s", text(TEXT_KEY_MONITOR));
+        } else {
+            snprintf(buffer, sizeof(buffer), "%d%%", (sql - SQUELCH_MIN) * SQUELCH_PERCENT_STEP);
+        }
         detail_end -= font_text_width(&font_roboto17, buffer);
-        draw_text(FB_WIDTH - WIDGET_MARGIN, rows[ROW_DETAIL].y, buffer, &font_roboto17, FONT_ALIGN_RIGHT,
-                  THEME_COLOUR_TEXT_LABEL);
-        detail_end -= 4 + ICONS_SQUELCH_WIDTH;
-        icons_draw(detail_end, baseline - 15, ICONS_SQUELCH, THEME_COLOUR_TEXT_LABEL); // its bars end on row 14
+        draw_text(FB_WIDTH - WIDGET_MARGIN, rows[ROW_DETAIL].y, buffer, &font_roboto17, FONT_ALIGN_RIGHT, colour);
+        detail_end -= 4 + (monitor ? ICONS_WIDTH : ICONS_SQUELCH_WIDTH);
+        icons_draw(detail_end, baseline - 15, (monitor ? ICONS_SOUND : ICONS_SQUELCH), colour); // bars end on row 14
         detail_end -= 8;
     }
     if (ch->mode == CODEPLUG_MODE_DMR) {

@@ -463,6 +463,9 @@ static void RAM_CODE add_sample(uint8_t signal)
 
 void radio_set_scanning(bool on)
 {
+    if (on && !rs.dual_watch) { // a scan, not the dual watch (radio_set_dual_watch() comes first)
+        radio_monitor(NULL);
+    }
     rs.is_scanning = on;
 }
 
@@ -599,14 +602,21 @@ void dmr_signal(void)
     }
 }
 
+// The monitor on this channel (radio_monitor())
+static bool RAM_CODE monitored(void)
+{
+    return rs.monitor && (rs.channel.rx_freq == rs.monitor_freq) && (rs.channel.mode == rs.monitor_mode);
+}
+
 void RAM_CODE squelch_check(void)
 {
     uint8_t signal;
     uint8_t noise;
     bool fm = is_fm();
-    int level = fm ? squelch_level() : rssi_squelch_level();
+    bool monitor = monitored(); // held open: FM over any noise reading, AM / SSB from 0
+    int level = monitor ? (fm ? SQUELCH_OPEN : 0) : (fm ? squelch_level() : rssi_squelch_level());
     // the receive tone of the channel, unless the analog filter of the quick menu is "none" (trxAnalogFilterLevel)
-    bool tone = fm && (rs.channel.rx_tone != CODEPLUG_CSS_NONE) && (settings.analog_filter_level != 0);
+    bool tone = fm && !monitor && (rs.channel.rx_tone != CODEPLUG_CSS_NONE) && (settings.analog_filter_level != 0);
     bool open;
     bool close;
 
