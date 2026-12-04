@@ -140,34 +140,28 @@ void paint_round_rect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uin
     paint_round_rect_cols(x, y, w, h, r, colour, alpha, 0, FB_WIDTH);
 }
 
-#define METER_GREEN     0x34C759
-#define METER_YELLOW    0xFFCC00
-#define METER_RED       0xFF3B30
-#define METER_YELLOW_AT 154 // 60 % of the scale
+#define METER_GREEN  0x34C759
+#define METER_YELLOW 0xFFCC00
 
 uint16_t paint_meter_colour(int32_t pos)
 {
-    static uint16_t green, yellow, red;
+    static uint16_t green, yellow;
 
     if (green == 0) {
         green = paint_rgb(METER_GREEN);
         yellow = paint_rgb(METER_YELLOW);
-        red = paint_rgb(METER_RED);
     }
-    pos = CLAMP(pos, 0, 256);
-    if (pos < METER_YELLOW_AT) {
-        return paint_mix(green, yellow, (pos * 256) / METER_YELLOW_AT);
-    }
-    return paint_mix(yellow, red, ((pos - METER_YELLOW_AT) * 256) / (256 - METER_YELLOW_AT));
+    return paint_mix(green, yellow, CLAMP(pos, 0, 256));
 }
 
-void paint_meter_bar(int32_t x, int32_t y, int32_t w, int32_t h, int32_t lit, int32_t unlit_alpha)
+void paint_meter_bar(int32_t x, int32_t y, int32_t w, int32_t h, int32_t lit, int32_t unlit_alpha, int32_t over_x,
+                     uint16_t over)
 {
     if ((y + h <= fb_strip_top()) || (y >= fb_strip_bottom()) || (w <= 0)) {
         return;
     }
     for (int32_t i = 0; i < w; i++) {
-        uint16_t c = paint_meter_colour((i * 256) / w);
+        uint16_t c = (i < over_x) ? paint_meter_colour((i * 256) / MAX(1, over_x)) : over;
 
         paint_fill(x + i, y, 1, h, c, (i < lit) ? FB_ALPHA_OPAQUE : unlit_alpha);
     }

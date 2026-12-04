@@ -37,8 +37,8 @@
 // and +10 - +40 dB. Full (channel screen): reading above the segments, scale below. Compact (VFO screen, dual watch):
 // reading and segments on one line. The area is cleared when not active (transmitting).
 #define SEGMENTS          13 // the scale's steps: S1 - S9, +10 - +40 dB
-#define UNLIT_ALPHA_DARK  3  // of FB_ALPHA_OPAQUE: the bar beyond the reading
-#define UNLIT_ALPHA_LIGHT 4
+#define UNLIT_ALPHA_DARK  2  // of FB_ALPHA_OPAQUE: the bar beyond the reading
+#define UNLIT_ALPHA_LIGHT 2
 #define COMPACT_READING 70 // width of the reading in the compact form
 #define THIN_BAR        7  // the thin form's segments: high, from the top of its line
 #define THIN_BAR_TOP    6  // (centred on the reading's capitals)
@@ -100,11 +100,11 @@ void s_meter_draw(int32_t y, const s_meter_data_t *data)
         }
     } else {
         const font_t *font = (data->compact ? &font_roboto20 : &font_roboto22);
-        const font_t *small = (data->compact ? &font_roboto14 : &font_roboto17);
+        const font_t *small = &font_roboto12; // as the scale
 
         draw_text(WIDGET_MARGIN, y, reading, font, FONT_ALIGN_LEFT, (data->open ? THEME_COLOUR_RX : THEME_COLOUR_TEXT));
         if (data->over_s9 > 0) {
-            // over S9: "+20dB" smaller and red, on the same baseline
+            // over S9: "+20dB" as small as the scale and red as its part of the bar, on the same baseline
             snprintf(reading, sizeof(reading), "+%ddB", data->over_s9);
             draw_text(WIDGET_MARGIN + font_text_width(font, "S9") + 2, y + font->ascent - small->ascent, reading,
                       small, FONT_ALIGN_LEFT, THEME_COLOUR_TX);
@@ -116,14 +116,15 @@ void s_meter_draw(int32_t y, const s_meter_data_t *data)
     int32_t lit = (data->over_s9 > 0) ? MIN(SEGMENTS, 9 + ((data->over_s9 + 9) / 10)) : data->s_units;
 
     paint_meter_bar(bar_x, bar_y, width, bar_height, (lit * width) / SEGMENTS,
-                    theme_dark() ? UNLIT_ALPHA_DARK : UNLIT_ALPHA_LIGHT);
+                    theme_dark() ? UNLIT_ALPHA_DARK : UNLIT_ALPHA_LIGHT, (9 * width) / SEGMENTS,
+                    theme_colour(THEME_COLOUR_TX));
     if (!data->thin) {
         for (int32_t i = 0; i < SEGMENTS; i++) {
             int32_t x = bar_x + ((i * width) / SEGMENTS) + (width / (2 * SEGMENTS));
 
             if (scale[i]) {
                 draw_text(MIN(x, FB_WIDTH - WIDGET_SAFE - 8), bar_y + bar_height + (data->compact ? 1 : 4), scale[i],
-                          &font_roboto12, FONT_ALIGN_CENTER, THEME_COLOUR_TEXT_DIM);
+                          &font_roboto12, FONT_ALIGN_CENTER, (i >= 9) ? THEME_COLOUR_TX : THEME_COLOUR_TEXT_DIM);
             }
         }
     }

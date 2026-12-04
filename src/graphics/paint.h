@@ -47,9 +47,11 @@ void paint_vgradient(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t top, u
 void paint_round_rect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t colour, int32_t alpha);
 void paint_round_rect_cols(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t colour, int32_t alpha,
                            int32_t clip_x0, int32_t clip_x1);
-// The signal meter's colour at pos (0 to 256 along the scale): green, yellow from 60 %, red at the end
+// The signal meter's colour at pos (0 to 256 along the S units): green to yellow
 uint16_t paint_meter_colour(int32_t pos);
-// A bar of the meter's gradient: lit to `lit` pixels from x, the rest a faint tint of the same colours
-void paint_meter_bar(int32_t x, int32_t y, int32_t w, int32_t h, int32_t lit, int32_t unlit_alpha);
+// A bar of the meter: green to yellow up to over_x (S9), then over (the dB over S9, red); lit to `lit` pixels from x,
+// the rest a faint tint of the same colours
+void paint_meter_bar(int32_t x, int32_t y, int32_t w, int32_t h, int32_t lit, int32_t unlit_alpha, int32_t over_x,
+                     uint16_t over);
 
 #endif
