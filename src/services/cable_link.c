@@ -161,6 +161,19 @@ static uint32_t expected_length(uint32_t received)
     if (request[0] == 'R') {
         return 8;
     }
+    // an 'X' header not complete yet (#323): waited for, not taken after a short pause with the bytes of an earlier
+    // request still in the buffer (a request that stops there is refused when it times out)
+    if (request[0] == 'X') {
+        if (received < 2) {
+            return 2;
+        }
+        if (request[1] == CPS_WRITE_PREPARE) {
+            return 5;
+        }
+        if (((request[1] == CPS_WRITE_DATA) || (request[1] == CPS_WRITE_EEPROM)) && (received < 8)) {
+            return 8;
+        }
+    }
     if (((request[0] == 'X') || (request[0] == 'W')) && (received >= 8) &&
         ((request[1] == CPS_WRITE_DATA) || (request[1] == CPS_WRITE_EEPROM))) {
         uint32_t length = 8 + ((request[6] << 8) | request[7]);
