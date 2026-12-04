@@ -63,6 +63,7 @@
 #include "systime.h"
 #include "radio.h"
 #include "dmr.h"
+#include "frame_values.h"
 #include "dmr_ids.h"
 #include "last_heard.h"
 #include "tones.h"
@@ -659,7 +660,7 @@ static void draw_panel(int i, int tx)
     }
 
     // A DMR call heard on this path: who is talking takes the large line, the path's name goes to the header
-    bool caller = receiving && (ch->mode == CODEPLUG_MODE_DMR) && dmr_call(&call);
+    bool caller = receiving && (ch->mode == CODEPLUG_MODE_DMR) && frame_dmr_call(&call);
     bool known = false; // its callsign: the large line, the ID top right; else the ID large
     char who[LAST_HEARD_TEXT_SIZE];
 
@@ -773,20 +774,20 @@ static void draw_panel(int i, int tx)
     }
 
     // The thin S meter: the signal while receiving; else S0 grey, the segments off (its place kept: nothing moves)
-    s_meter_data_t meter = {.thin = true, .active = true, .open = receiving && radio_is_receiving()};
+    s_meter_data_t meter = {.thin = true, .active = true, .open = receiving && frame_receiving()};
 
-    s_meter_set_signal(&meter, receiving ? radio_signal_dbm() : -200);
+    s_meter_set_signal(&meter, receiving ? frame_signal_dbm() : -200);
     s_meter_draw(rows[ROW_METER].y, &meter);
 }
 
 static void draw(void)
 {
     status_bar_data_t status = {0};
-    s_meter_data_t meter = {.active = true, .open = radio_is_receiving()};
+    s_meter_data_t meter = {.active = true, .open = frame_receiving()};
     bool typing = vfo_screen_is_home() ? vfo_screen_typing() : (channel_screen_typed() > 0);
 
     // the signal bars as the home screens: from the S meter's reading (#175)
-    s_meter_set_signal(&meter, radio_signal_dbm());
+    s_meter_set_signal(&meter, frame_signal_dbm());
     status.state = meter.open ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE;
     status.signal_bars = s_meter_bars(&meter);
     status_bar_draw(&status);

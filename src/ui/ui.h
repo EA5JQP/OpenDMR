@@ -142,6 +142,8 @@ bool ui_handle_under(const ui_event_t *ev, bool (*keep)(void)); // ui_under() wi
 // without a change. The UI task does it after each event; before a transmission it is done at once (tx_screen.c)
 void ui_tune(void);
 void ui_redraw(void);    // after the current event
+// The frame being drawn (each strip of it calls the screen's draw(): frame_values.h)
+uint32_t ui_frame(void);
 const ui_screen_t *ui_top_screen(void); // the screen on top
 void *ui_arg(void);      // the arg the screen on top was pushed with
 int32_t *ui_state(void); // a value kept for the screen on top, 0 when pushed (e.g. its selected row)

@@ -184,8 +184,7 @@ typedef struct {
 
 void list_view_draw_title(const char *title, const char *position); // position e.g. "4/9", NULL: none
 void list_view_draw_row(int32_t row, const list_view_row_t *data);  // row 0 (top) .. LIST_VIEW_ROWS - 1
-// The swatch of a row in any colour (native format): the theme colours aren't in the palette, so it is sent straight to
-// the LCD, after the frame was flushed (until those rows are flushed again)
+// The swatch of a row in any colour (native format), drawn after the row
 void list_view_fill_swatch(int32_t row, uint16_t colour);
 // Two-line row: name, sub under it, value right aligned on the middle; rows y .. y + LIST_VIEW_ROW2_HEIGHT - 1
 // (under the title: y = LIST_VIEW_TOP + (row * LIST_VIEW_ROW2_HEIGHT), row 0 .. LIST_VIEW_ROWS2 - 1)

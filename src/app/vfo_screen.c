@@ -82,6 +82,7 @@
 #include "sound.h"
 #include "util.h"
 #include "dmr.h"
+#include "frame_values.h"
 #include "qso_panel.h"
 #include "keymap.h"
 #include "quick_keys.h"
@@ -151,8 +152,8 @@ static bool red_down = false;
 // What the S meter shows: nothing until there is a receiver (plug the RSSI in here)
 static void vfo_screen_signal(s_meter_data_t *meter)
 {
-    s_meter_set_signal(meter, radio_signal_dbm());
-    meter->open = radio_is_receiving();
+    s_meter_set_signal(meter, frame_signal_dbm());
+    meter->open = frame_receiving();
 }
 
 bool vfo_screen_draw_entry(int32_t x, int32_t y, const font_t *font)
@@ -1040,32 +1041,32 @@ static void draw(void)
     ysf_call_t ysf;
     dstar_call_t dstar;
 
-    if ((v->mode == CODEPLUG_MODE_DMR) && !digit_entry_active(&entry) && dmr_call(&call)) {
+    if ((v->mode == CODEPLUG_MODE_DMR) && !digit_entry_active(&entry) && frame_dmr_call(&call)) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
         qso_panel_draw(&call, buffer, codeplug_colour_code(v), power_text(v));
         return;
     }
-    if ((v->mode == CODEPLUG_MODE_P25) && !digit_entry_active(&entry) && p25_radio_call(&p25) && (p25.src != 0)) {
+    if ((v->mode == CODEPLUG_MODE_P25) && !digit_entry_active(&entry) && frame_p25_call(&p25) && (p25.src != 0)) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
         qso_panel_draw_p25(&p25, buffer, power_text(v));
         return;
     }
-    if ((v->mode == CODEPLUG_MODE_NXDN) && !digit_entry_active(&entry) && nxdn_radio_call(&nxdn) && (nxdn.src != 0)) {
+    if ((v->mode == CODEPLUG_MODE_NXDN) && !digit_entry_active(&entry) && frame_nxdn_call(&nxdn) && (nxdn.src != 0)) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
         qso_panel_draw_nxdn(&nxdn, buffer, power_text(v));
         return;
     }
-    if ((v->mode == CODEPLUG_MODE_M17) && !digit_entry_active(&entry) && m17_radio_call(&m17) && m17.src[0]) {
+    if ((v->mode == CODEPLUG_MODE_M17) && !digit_entry_active(&entry) && frame_m17_call(&m17) && m17.src[0]) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
         qso_panel_draw_m17(&m17, buffer, power_text(v));
         return;
     }
-    if ((v->mode == CODEPLUG_MODE_YSF) && !digit_entry_active(&entry) && ysf_radio_call(&ysf)) {
+    if ((v->mode == CODEPLUG_MODE_YSF) && !digit_entry_active(&entry) && frame_ysf_call(&ysf)) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
         qso_panel_draw_ysf(&ysf, buffer, power_text(v));
         return;
     }
-    if ((v->mode == CODEPLUG_MODE_DSTAR) && !digit_entry_active(&entry) && dstar_radio_call(&dstar)) {
+    if ((v->mode == CODEPLUG_MODE_DSTAR) && !digit_entry_active(&entry) && frame_dstar_call(&dstar)) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
         qso_panel_draw_dstar(&dstar, buffer, power_text(v));
         return;

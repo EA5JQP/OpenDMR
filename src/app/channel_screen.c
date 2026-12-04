@@ -62,6 +62,7 @@
 #include "tx_screen.h"
 #include "sound.h"
 #include "dmr.h"
+#include "frame_values.h"
 #include "last_heard.h"
 #include "last_heard_format.h"
 #include "systime.h"
@@ -985,39 +986,39 @@ static void draw(void)
     ysf_call_t ysf;
     dstar_call_t dstar;
 
-    if ((channel.mode == CODEPLUG_MODE_DMR) && dmr_call(&call)) {
+    if ((channel.mode == CODEPLUG_MODE_DMR) && frame_dmr_call(&call)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw(&call, name, codeplug_colour_code(&channel), power_text());
         return;
     }
-    if ((channel.mode == CODEPLUG_MODE_P25) && p25_radio_call(&p25) && (p25.src != 0)) {
+    if ((channel.mode == CODEPLUG_MODE_P25) && frame_p25_call(&p25) && (p25.src != 0)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw_p25(&p25, name, power_text());
         return;
     }
-    if ((channel.mode == CODEPLUG_MODE_NXDN) && nxdn_radio_call(&nxdn) && (nxdn.src != 0)) {
+    if ((channel.mode == CODEPLUG_MODE_NXDN) && frame_nxdn_call(&nxdn) && (nxdn.src != 0)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw_nxdn(&nxdn, name, power_text());
         return;
     }
-    if ((channel.mode == CODEPLUG_MODE_M17) && m17_radio_call(&m17) && m17.src[0]) {
+    if ((channel.mode == CODEPLUG_MODE_M17) && frame_m17_call(&m17) && m17.src[0]) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw_m17(&m17, name, power_text());
         return;
     }
-    if ((channel.mode == CODEPLUG_MODE_YSF) && ysf_radio_call(&ysf)) {
+    if ((channel.mode == CODEPLUG_MODE_YSF) && frame_ysf_call(&ysf)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw_ysf(&ysf, name, power_text());
         return;
     }
-    if ((channel.mode == CODEPLUG_MODE_DSTAR) && dstar_radio_call(&dstar)) {
+    if ((channel.mode == CODEPLUG_MODE_DSTAR) && frame_dstar_call(&dstar)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw_dstar(&dstar, name, power_text());
         return;
     }
     meter.active = true;
-    meter.open = radio_is_receiving();
-    s_meter_set_signal(&meter, radio_signal_dbm());
+    meter.open = frame_receiving();
+    s_meter_set_signal(&meter, frame_signal_dbm());
     status.state = meter.open ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE;
     status.scanning = scan.active;
     status.signal_bars = s_meter_bars(&meter);

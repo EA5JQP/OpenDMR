@@ -515,22 +515,40 @@ static void draw_look_value(int32_t y, text_id_t label, const char *value)
     draw_text(LOOK_X + 40, y, value, &font_roboto22, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
 }
 
+// The time and the satellite's look of the frame: worked out once a frame (SGP4, a few ms), not for each strip of it
+// (ui.c), so the strips also agree
+static uint32_t pass_frame_look(satellite_look_t *out)
+{
+    static uint32_t frame = 0;
+    static bool done = false;
+    static uint32_t now;
+    static satellite_look_t look;
+
+    if (!done || (frame != ui_frame())) {
+        now = datetime_now();
+        satellite_look(sat, now, &look);
+        frame = ui_frame();
+        done = true;
+    }
+    *out = look;
+    return now;
+}
+
 static void draw_pass(void)
 {
     // As the main firmware: "Voice", "APRS", "CW Rx"
     const char *kind_name = (freq_kind == SATELLITE_FREQ_VOICE)  ? text(TEXT_VOICE_PROMPT_LEVEL_1)
                             : (freq_kind == SATELLITE_FREQ_APRS) ? text(TEXT_APRS)
                                                                  : text(TEXT_CW_RX);
-    uint32_t now = datetime_now();
+    satellite_look_t look;
+    uint32_t now = pass_frame_look(&look);
     int p = shown_pass();
     const satellite_pass_t *pass = (p >= 0) ? satellite_pass(sat, p) : NULL;
     bool in_pass = pass && (now >= pass->aos) && (now <= pass->los);
-    satellite_look_t look;
     char buffer[40];
     char d[16];
     int32_t x;
 
-    satellite_look(sat, now, &look);
     draw_status("SAT", kind_name, in_pass);
 
     // The name, in pass or the time to it

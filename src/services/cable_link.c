@@ -183,6 +183,7 @@ static uint32_t expected_length(uint32_t received)
             case 's': return (received < 7) ? 7 : (7 + request[6]); // a text message: its text's length in octet 6
             case 'f': return 3; // the DMR text messages' format
             case 'n': return 9; // a notice
+            case 'h': return 2; // the screen drawn again (a screenshot)
             default: break;
         }
     }

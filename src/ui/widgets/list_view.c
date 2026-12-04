@@ -208,7 +208,7 @@ void list_view_fill_swatch(int32_t row, uint16_t colour)
     int32_t sy = LIST_VIEW_TOP + (row * LIST_VIEW_ROW_HEIGHT) + ((LIST_VIEW_ROW_HEIGHT - SWATCH_HEIGHT) / 2);
 
     if ((row >= 0) && (row < LIST_VIEW_ROWS)) {
-        fb_fill_direct(SWATCH_X + 1, sy + 1, SWATCH_X + SWATCH_WIDTH - 1, sy + SWATCH_HEIGHT - 1, colour);
+        fb_fill(SWATCH_X + 1, sy + 1, SWATCH_X + SWATCH_WIDTH - 1, sy + SWATCH_HEIGHT - 1, colour);
     }
 }
 

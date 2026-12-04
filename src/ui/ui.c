@@ -37,6 +37,7 @@
 #include "framebuffer.h"
 #include "theme.h"
 #include "systime.h"
+#include "util.h"
 #include "sound.h"
 #include "radio.h"
 #include "ui.h"
@@ -342,19 +343,60 @@ static bool notice_event(const ui_event_t *ev)
     return false;
 }
 
+// The longest frame and the last one in microseconds (read over the cable; framebuffer.c: about 21 ms on average)
+volatile uint32_t ui_frame_us[2];
+static uint32_t frame_number;
+
+uint32_t ui_frame(void)
+{
+    return frame_number;
+}
+
+#define CAPTURE_HOLD_MS 10000 // a screenshot strip waits for the tool at most this long (30 KB at 115200: 3 s)
+
+// A screenshot (tools/debug/fshot.py): the strip asked for stays in the buffer until the tool has read it; returns
+// the microseconds it was held (not counted in the frame's time)
+static uint32_t capture_hold(int32_t strip)
+{
+    if (fb_capture_strip != (uint32_t)strip) {
+        return 0;
+    }
+    uint32_t t0 = systime_get_us();
+
+    fb_capture_held = (uint32_t)strip;
+    for (uint32_t waited = 0; (fb_capture_strip == (uint32_t)strip) && (waited < CAPTURE_HOLD_MS); waited += 10) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    fb_capture_held = FB_STRIPS;
+    return systime_get_us() - t0;
+}
+
+// The screen is drawn once per strip (framebuffer.h): each strip cleared, the screen and the notice drawn into it,
+// what changed sent. The screens' draw() functions only draw, so each call gives the same picture.
 static void draw(void)
 {
-    fb_clear(theme_colour(THEME_COLOUR_BACKGROUND));
-    if (top() && top()->draw) {
-        top()->draw();
-    }
-    if (notice.showing) {
-        ui_notice_draw(notice.line1, notice.line2, (notice.line2 == NOTICE_TEXT) ? notice_text : NULL, notice.kind);
-        if ((notice.kind <= UI_NOTICE_MAIL) && notice_actions[notice.kind]) {
-            bottom_bar_draw_soft_keys(text(notice_labels[notice.kind]), text(TEXT_UI_CLOSE));
+    uint32_t t0 = systime_get_us();
+    uint32_t held = 0;
+
+    frame_number++;
+    for (int32_t strip = 0; strip < FB_STRIPS; strip++) {
+        fb_strip_begin(strip);
+        fb_clear(theme_colour(THEME_COLOUR_BACKGROUND));
+        if (top() && top()->draw) {
+            top()->draw();
         }
+        if (notice.showing) {
+            ui_notice_draw(notice.line1, notice.line2, (notice.line2 == NOTICE_TEXT) ? notice_text : NULL, notice.kind);
+            if ((notice.kind <= UI_NOTICE_MAIL) && notice_actions[notice.kind]) {
+                bottom_bar_draw_soft_keys(text(notice_labels[notice.kind]), text(TEXT_UI_CLOSE));
+            }
+        }
+        fb_flush();
+        held += capture_hold(strip);
     }
-    fb_flush();
+
+    ui_frame_us[1] = systime_get_us() - t0 - held;
+    ui_frame_us[0] = MAX(ui_frame_us[0], ui_frame_us[1]);
 }
 
 static const ui_screen_t *start_on_top; // pushed over the home screen when the UI task starts

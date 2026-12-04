@@ -42,6 +42,7 @@
 #include "icons.h"
 #include "text.h"
 #include "radio.h"
+#include "frame_values.h"
 #include "codeplug.h"
 #include "codeplug_text.h"
 #include "last_heard.h"
@@ -166,7 +167,7 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
     const char *details[DETAILS];
     int32_t lx;
 
-    s_meter_set_signal(&meter, radio_signal_dbm());
+    s_meter_set_signal(&meter, frame_signal_dbm());
     status.signal_bars = s_meter_bars(&meter);
     status.item1 = status_item;
     status.item2 = status_item2;
@@ -313,7 +314,7 @@ static void draw_callsign_call(const char *mode, const char *src, const char *to
     bottom_bar_data_t bottom = {.mode = mode, .item1 = power, .item2 = "12.5K"};
     const char *callsign = src[0] ? src : mode;
 
-    s_meter_set_signal(&meter, radio_signal_dbm());
+    s_meter_set_signal(&meter, frame_signal_dbm());
     status.signal_bars = s_meter_bars(&meter);
     status.item1 = status_item;
     status.item1_bold = true;
