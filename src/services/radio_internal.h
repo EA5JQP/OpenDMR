@@ -90,6 +90,7 @@ typedef struct {
     bool nxdn_running;             // the NXDN receiver runs (nxdn_radio.c)
     bool m17_running;              // the M17 receiver runs (m17_radio.c)
     bool ysf_running;              // the YSF receiver runs (ysf_radio.c)
+    bool dstar_running;            // the D-STAR receiver runs (dstar_radio.c)
     bool dmrs_running;             // the DMR receiver in software runs (dmr_soft.c)
     volatile bool is_transmitting;
     // The backend of each kind of transmission: the PTT's is the channel's (apply_channel(), never while

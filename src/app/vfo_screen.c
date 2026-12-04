@@ -676,6 +676,8 @@ static bool do_action(keymap_action_t action)
         case KEYMAP_NUMBER_ENTRY:
             if (vfo()->mode == CODEPLUG_MODE_YSF) {
                 number_entry_open_dgid(codeplug_ysf_dgid(vfo()), set_dgid); // YSF has no TG: its DG-ID
+            } else if (vfo()->mode == CODEPLUG_MODE_DSTAR) {
+                // D-STAR: no TG; YOUR is in the D-STAR settings (the CPS)
             } else {
                 ui_push(&number_entry_screen, (!v_is_fm()) ? NUMBER_ENTRY_TX_TARGET : NUMBER_ENTRY_DTMF);
             }
@@ -1025,6 +1027,7 @@ static void draw(void)
     nxdn_call_t nxdn;
     m17_call_t m17;
     ysf_call_t ysf;
+    dstar_call_t dstar;
 
     if ((v->mode == CODEPLUG_MODE_DMR) && !digit_entry_active(&entry) && dmr_call(&call)) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
@@ -1049,6 +1052,11 @@ static void draw(void)
     if ((v->mode == CODEPLUG_MODE_YSF) && !digit_entry_active(&entry) && ysf_radio_call(&ysf)) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
         qso_panel_draw_ysf(&ysf, buffer, power_text(v));
+        return;
+    }
+    if ((v->mode == CODEPLUG_MODE_DSTAR) && !digit_entry_active(&entry) && dstar_radio_call(&dstar)) {
+        snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
+        qso_panel_draw_dstar(&dstar, buffer, power_text(v));
         return;
     }
     draw_status_bar(v);
@@ -1127,6 +1135,10 @@ static void draw(void)
         snprintf(buffer, sizeof(buffer), "DG-ID %u", (unsigned)codeplug_ysf_dgid(v));
         draw_text(FB_WIDTH - WIDGET_MARGIN, TONE_Y + 2, buffer, &font_roboto17, FONT_ALIGN_RIGHT,
                   THEME_COLOUR_TEXT_LABEL);
+    } else if (v->mode == CODEPLUG_MODE_DSTAR) {
+        // D-STAR: every call received (dstar_radio.h)
+        icons_draw(WIDGET_MARGIN, TONE_Y + 3, ICONS_TALKGROUP, THEME_COLOUR_TEXT_LABEL);
+        draw_text(VALUE_X, TONE_Y, text(TEXT_ALL), &font_roboto20, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
     } else {
         uint16_t tone = ((v->rx_tone != CODEPLUG_CSS_NONE) ? v->rx_tone : v->tx_tone);
 
