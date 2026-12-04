@@ -49,6 +49,7 @@
 // The case's bezel may hide up to WIDGET_SAFE px on the left and right: nothing that must be seen nearer the edges
 #define WIDGET_SAFE        10
 #define CARD_RADIUS        10
+#define CARD_RADIUS_SLIM   8 // a slim card's (a frequency on one line)
 #define CARD_EDGE          8 // the colour edge on a card's left (receive, transmit, the selected path)
 #define WIDGET_CHIP_HEIGHT 24
 
@@ -64,6 +65,7 @@ void separator_draw(int32_t x, int32_t y, int32_t w);
 // A solid tag: white icon and text on a box of fill (the transmit path, a satellite in its pass); returns the x after
 int32_t tag_draw(int32_t x, int32_t y, int32_t h, icons_id_t icon, const char *text, const font_t *font,
                  theme_colour_t fill);
+int32_t tag_width(icons_id_t icon, const char *text, const font_t *font); // its width (a place kept for it)
 // A page's first line (under the status bar): a name bold on the left, a value on the right (VFO A / the step, the
 // channel / the caller's ID, what is transmitted / its frequency)
 #define HEADER_LINE_Y 38

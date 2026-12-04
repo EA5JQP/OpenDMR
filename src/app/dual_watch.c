@@ -107,11 +107,10 @@
 #define IN_RIGHT    (FB_WIDTH - WIDGET_SAFE - 8)
 #define ROWS_TOP    4
 #define PILL_HEIGHT 18
-#define PTT_WIDTH   22
-#define METER_Y     102 // the bar, from the card's top
+#define METER_Y     105 // the bar, from the card's top
 #define METER_H     6
 enum { ROW_HEADER, ROW_NAME, ROW_FREQ, ROW_DETAIL, ROWS };
-static const int16_t row_heights[ROWS] = {20, 32, 22, 22};
+static const int16_t row_heights[ROWS] = {20, 32, 25, 22}; // the frequencies' row: room for their step marks (^)
 
 typedef enum {
     STATE_WATCHING, // switching between the two paths
@@ -707,7 +706,7 @@ static void draw_panel(int i, int tx)
         (void)mode_box_draw(right, header_y, PILL_HEIGHT, codeplug_mode_name(ch->mode), &font_roboto14);
     }
     if (ptt) { // the transmit path: the transmit icon on a tag of the transmit colour (card.c)
-        right -= PTT_WIDTH + 6;
+        right -= tag_width(ICONS_TX, NULL, &font_roboto14) + 6;
         (void)tag_draw(right, header_y - 1, PILL_HEIGHT + 2, ICONS_TX, NULL, &font_roboto14, THEME_COLOUR_TX);
     }
 
@@ -783,8 +782,9 @@ static void draw_panel(int i, int tx)
         detail_end -= 8;
     }
     if (ch->mode == CODEPLUG_MODE_DMR) {
-        snprintf(detail, sizeof(detail), "TS%d  TG %lu", ((ch->flag2 & 0x40) ? 2 : 1),
-                 (unsigned long)(p->talk_group & CODEPLUG_CONTACT_ID_MAX));
+        // the timeslot, the colour code, the TG (no squelch on DMR: the line's room is theirs)
+        snprintf(detail, sizeof(detail), "TS%d  CC%u  TG %lu", ((ch->flag2 & 0x40) ? 2 : 1),
+                 (unsigned)codeplug_colour_code(ch), (unsigned long)(p->talk_group & CODEPLUG_CONTACT_ID_MAX));
     } else {
         tone_text(ch, detail, sizeof(detail));
     }

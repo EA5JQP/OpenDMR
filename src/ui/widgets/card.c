@@ -40,7 +40,7 @@
 #include "text.h"
 
 #define CHIP_PADDING 9
-#define CHIP_RADIUS  6 // small corners, as the cards' (a pill's looked out of place under them)
+#define CHIP_RADIUS  3 // a small cut, as the cards'
 #define CHIP_GAP     6
 #define CHIP_TINT    3 // of FB_ALPHA_OPAQUE: the chip's box, a tint of its colour
 
@@ -152,7 +152,7 @@ int32_t tile_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, ic
     return x + w;
 }
 
-#define MODE_BOX_RADIUS 6 // as the chips'
+#define MODE_BOX_RADIUS 3 // a small cut: the box is only 18 - 22 px high
 #define MODE_BOX_PAD    8 // each side of the widest name
 
 int32_t mode_box_width(const font_t *font)
@@ -226,14 +226,19 @@ void separator_draw(int32_t x, int32_t y, int32_t w)
     paint_fill(x, y, w, 1, theme_colour(THEME_COLOUR_TEXT_DIM), SEPARATOR_ALPHA);
 }
 
-#define TAG_RADIUS 6 // as the chips'
+#define TAG_RADIUS 3 // a small cut: a tag is about 20 px high
 #define TAG_PAD    6
+
+int32_t tag_width(icons_id_t icon, const char *text, const font_t *font)
+{
+    return (2 * TAG_PAD) + ((icon < ICONS_COUNT) ? ICONS_WIDTH : 0) +
+           ((text && text[0]) ? (font_text_width(font, text) + ((icon < ICONS_COUNT) ? 4 : 0)) : 0);
+}
 
 int32_t tag_draw(int32_t x, int32_t y, int32_t h, icons_id_t icon, const char *text, const font_t *font,
                  theme_colour_t fill)
 {
-    int32_t w = (2 * TAG_PAD) + ((icon < ICONS_COUNT) ? ICONS_WIDTH : 0) +
-                ((text && text[0]) ? (font_text_width(font, text) + ((icon < ICONS_COUNT) ? 4 : 0)) : 0);
+    int32_t w = tag_width(icon, text, font);
     int32_t cx = x + TAG_PAD;
 
     paint_round_rect(x, y, w, h, TAG_RADIUS, theme_colour(fill), FB_ALPHA_OPAQUE);

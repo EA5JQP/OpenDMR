@@ -55,7 +55,7 @@ static void draw_frequency(int32_t y, const char *frequency, bool tx)
     theme_colour_t colour = (tx ? THEME_COLOUR_TX : THEME_COLOUR_RX);
     int32_t text_y = y + ((FREQ_CARD_H - font->line_height) / 2);
 
-    card_draw(y, y + FREQ_CARD_H, 8, true, theme_colour(colour));
+    card_draw(y, y + FREQ_CARD_H, CARD_RADIUS_SLIM, true, theme_colour(colour));
     draw_text(FREQ_IN_X, y + ((FREQ_CARD_H - font_roboto12_bold.line_height) / 2), text(tx ? TEXT_UI_TX : TEXT_UI_RX),
               &font_roboto12_bold, FONT_ALIGN_LEFT, colour);
     draw_text(FREQ_IN_X + 26, text_y, frequency, font, FONT_ALIGN_LEFT,

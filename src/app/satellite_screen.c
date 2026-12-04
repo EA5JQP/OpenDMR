@@ -547,7 +547,7 @@ static void draw_freq_card(int32_t y, bool tx, uint32_t hz, uint32_t base)
     int32_t baseline = y + (FREQ_CARD_H / 2) + ((style->large->ascent * 3) / 10);
     char buffer[16];
 
-    card_draw(y, y + FREQ_CARD_H, 8, true, theme_colour(colour));
+    card_draw(y, y + FREQ_CARD_H, CARD_RADIUS_SLIM, true, theme_colour(colour));
     draw_text(FREQ_IN_X, baseline - font_roboto12_bold.ascent, text(tx ? TEXT_UI_TX : TEXT_UI_RX), &font_roboto12_bold,
               FONT_ALIGN_LEFT, colour);
     if (hz == 0) {
