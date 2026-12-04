@@ -145,7 +145,7 @@ segments.
 ![VFO](manual/en/vfo-idle.png)
 
 - Top line: `VFO A` (17 px bold), step;
-- Receive and transmit frequency equally large (42 px bold, 5 decimals), each with an `RX` (green) / `TX` (red) chip
+- Receive and transmit frequency equally large (Saira SemiBold 40 px, 5 decimals, the last two digits small at 22 px), each with an `RX` (green) / `TX` (red) chip
   on the right and `MHz` under it;
 - The frequency being changed in the text colour, the other in the second text colour; the digit the step changes
   is underlined in the RX / TX colour, so the line shows both which frequency and what step; **SK2 + up / down**

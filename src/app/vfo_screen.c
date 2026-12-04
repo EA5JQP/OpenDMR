@@ -115,7 +115,7 @@
 #define TX_CARD_Y      122
 #define FREQ_CARD_H    56
 #define FREQ_IN_X      (WIDGET_SAFE + CARD_EDGE + 8) // the text in a card, after its colour edge
-#define FREQ_DIGITS_Y  9 // roboto42_bold's line top in a card: its digits' ink rows 18 - 48, the step marks under
+#define FREQ_BASELINE  47 // the large digits' baseline in a card (freq_text.h): their ink rows 19 - 46, the marks under
 #define STEP_MARK_ROWS 5
 #define TONE_Y         192 // the chips: DMR the TG; FM the tone and the squelch
 #define S_METER_Y   250
@@ -952,15 +952,14 @@ static const char *power_text(const codeplug_channel_t *v)
 
 // The digits a step changes, a ^ under each (rows high, its rows 1, 3, 5 ... pixels wide; green RX, red TX): from the largest place of the step to its
 // last digit that is not 0 (xxx.xxxxx in 10 Hz units: 12.5 kHz three digits, 25 kHz two, 6.25 kHz three)
-void vfo_screen_draw_step_marks(int32_t x, int32_t y, const char *frequency, const font_t *font, unsigned step, bool tx,
-                                int rows)
+void vfo_screen_draw_step_marks(int32_t x, int32_t y, const char *frequency, const freq_style_t *style, unsigned step,
+                                bool tx, int rows)
 {
     unsigned high = 1; // the largest place not over the step
     unsigned low = 1;  // the last place of the step that is not 0
     int first = 5;     // their decimals
     int last = 5;
     const char *dot = strchr(frequency, '.');
-    char part[16];
 
     if ((step == 0) || !dot) {
         return;
@@ -975,17 +974,12 @@ void vfo_screen_draw_step_marks(int32_t x, int32_t y, const char *frequency, con
     }
     size_t from = (size_t)(dot - frequency) + (size_t)first;
     size_t to = (size_t)(dot - frequency) + (size_t)last + 1;
-    int32_t room = font->line_height - font->ascent; // under the baseline
-    int32_t top = y + font->ascent + ((room > rows) ? ((room - rows) / 2) : 0);
+    const font_t *font = style->large;
+    int32_t room = font->line_height - font->ascent; // under the baseline: the marks near it
+    int32_t top = y + font->ascent + ((room > rows) ? MIN((room - rows) / 2, 3) : 0);
 
     for (size_t at = from; at < to; at++) {
-        memcpy(part, frequency, at);
-        part[at] = '\0';
-        int32_t start = x + font_text_width(font, part);
-
-        part[at] = frequency[at];
-        part[at + 1] = '\0';
-        int32_t middle = (start + x + font_text_width(font, part)) / 2;
+        int32_t middle = x + ((freq_text_width(style, frequency, at) + freq_text_width(style, frequency, at + 1)) / 2);
 
         for (int row = 0; row < rows; row++) {
             draw_fill_rect(middle - row, top + row, (2 * row) + 1, 1, (tx ? THEME_COLOUR_TX : THEME_COLOUR_RX));
@@ -998,10 +992,10 @@ void vfo_screen_draw_step_marks(int32_t x, int32_t y, const char *frequency, con
 // digits of its step marked (^).
 static void draw_frequency(int32_t card_y, bool is_tx, uint32_t frequency, unsigned step)
 {
-    const font_t *font = &font_roboto42_bold;
+    const freq_style_t *style = &FREQ_STYLE_VFO;
     bool selected = (editing_tx == is_tx);
     theme_colour_t colour = (is_tx ? THEME_COLOUR_TX : THEME_COLOUR_RX);
-    int32_t y = card_y + FREQ_DIGITS_Y;
+    int32_t y = card_y + FREQ_BASELINE - style->large->ascent; // the large digits' line top
     char buffer[16];
 
     card_draw(card_y, card_y + FREQ_CARD_H, CARD_RADIUS, true, theme_colour(colour));
@@ -1010,14 +1004,14 @@ static void draw_frequency(int32_t card_y, bool is_tx, uint32_t frequency, unsig
     draw_text(FB_WIDTH - WIDGET_SAFE - 8, card_y + 3, "MHz", &font_roboto12, FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_DIM);
     digit_entry_format_frequency(frequency, buffer, sizeof(buffer));
     if (selected && digit_entry_active(&entry)) {
-        (void)digit_entry_draw_font(&entry, FREQ_IN_X, y, font); // its own cursor
+        (void)digit_entry_draw_freq(&entry, FREQ_IN_X, y, style); // its own cursor
         return;
     }
-    draw_text(FREQ_IN_X, y, buffer, font, FONT_ALIGN_LEFT, (selected ? THEME_COLOUR_TEXT : THEME_COLOUR_TEXT_LABEL));
+    (void)freq_text_draw(FREQ_IN_X, y, buffer, style, (selected ? THEME_COLOUR_TEXT : THEME_COLOUR_TEXT_LABEL));
 
     // The one the keys and the knob change: the digits of its step marked
     if (selected) {
-        vfo_screen_draw_step_marks(FREQ_IN_X, y, buffer, font, step, is_tx, STEP_MARK_ROWS);
+        vfo_screen_draw_step_marks(FREQ_IN_X, y, buffer, style, step, is_tx, STEP_MARK_ROWS);
     }
 }
 

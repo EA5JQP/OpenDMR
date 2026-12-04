@@ -55,7 +55,7 @@
 // A card over rows [y0, y1) between the safe margins; edge: its colour edge (native colour), or none
 void card_draw(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge);
 #define CARD_FRAME    2  // a framed card's frame
-#define CARD_LIT_TINT 36 // of 256: a lit card's face toward its colour (card_draw_framed())
+#define CARD_LIT_TINT 14 // of 256: a lit card's face toward its colour (card_draw_framed()): faint, the text over it
 void card_draw_framed(int32_t y0, int32_t y1, int32_t radius, uint16_t colour, int32_t tint, bool edge);
 #define CARD_FADE 160 // of 256: a faded card toward the background
 void card_draw_faded(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge);
@@ -120,8 +120,8 @@ typedef struct {
     const char *zone; // e.g. "All Channels  12"
     const char *name;
     uint8_t removed; // CHANNEL_PANEL_x rows left out (an option hides them): their room goes to the name
-    const char *frequency;    // receive, e.g. "438.5000" ("MHz" and the RX label drawn after)
-    const char *tx_frequency; // transmit, e.g. "433.5000", or "--" (receive only); NULL: no line
+    const char *frequency;    // receive, e.g. "438.50000" ("MHz" and the RX label drawn after)
+    const char *tx_frequency; // transmit, e.g. "433.50000", or "--" (receive only); NULL: no line
     icons_id_t line_icon;  // ICONS_COUNT: none (no line either, unless line_right)
     const char *line_text;
     const char *line_detail; // after line_text, in the label colour; NULL: none
@@ -247,5 +247,23 @@ void digit_entry_draw(const digit_entry_t *entry, int32_t x, int32_t y);
 int32_t digit_entry_draw_font(const digit_entry_t *entry, int32_t x, int32_t y, const font_t *font); // its end x
 // A frequency in 10 Hz as MHz with 5 decimals ("438.50000"), without the unit
 void digit_entry_format_frequency(uint32_t frequency, char *out, size_t size);
+
+// ---- Frequency text (freq_text.c): a frequency as the radios show it, the digits large, the last ones small ----
+typedef struct {
+    const font_t *large;
+    const font_t *small; // NULL: all large
+    uint8_t small_count; // the last characters in small
+} freq_style_t;
+
+extern const freq_style_t FREQ_STYLE_VFO;     // "433.50000": "433.500" large, "00" small
+extern const freq_style_t FREQ_STYLE_CHANNEL; // "462.66250": "462.662" (30 px), "50" small (the channel screen)
+extern const freq_style_t FREQ_STYLE_DUAL_WATCH; // all 17 px: RX and TX on one line of a path's card
+// The width of text's first at characters (where the character at starts)
+int32_t freq_text_width(const freq_style_t *style, const char *text, size_t at);
+// From x, y the large font's line top (the small on its baseline); returns the x after it
+int32_t freq_text_draw(int32_t x, int32_t y, const char *text, const freq_style_t *style, theme_colour_t colour);
+// A frequency being typed in that style (digit_entry_draw_font()'s): the digits entered, unlit zeros, the next one
+// underlined under the baseline; its end x
+int32_t digit_entry_draw_freq(const digit_entry_t *entry, int32_t x, int32_t y, const freq_style_t *style);
 
 #endif /* DM32_WIDGETS_H */

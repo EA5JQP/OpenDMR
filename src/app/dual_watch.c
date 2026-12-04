@@ -740,29 +740,26 @@ static void draw_panel(int i, int tx)
                     name_colour);
     }
 
-    // "RX" and "TX" small in their colours, each before its frequency; the selected VFO: in the one the knob and the
-    // digits change, the digits its step changes marked (^) (SK2 + UP / DOWN choose it)
+    // The receive and the transmit frequencies on one line in the dual watch's style (freq_text.h: Saira 17), no "RX" /
+    // "TX" (no room): the receive one in the text colour, the transmit one in its colour; the
+    // selected VFO: in the one the knob and the digits change, the digits its step changes marked (^) (SK2 + UP / DOWN
+    // choose it)
     bool edited_vfo = (i == selected()) && p->vfo && vfo_screen_is_home();
-    const font_t *freq_font = &font_roboto17;
+    const freq_style_t *style = &FREQ_STYLE_DUAL_WATCH;
+    const int32_t freq_y = rows[ROW_FREQ].y + font_roboto17.ascent - style->large->ascent; // on the old baseline
 
     lx = x;
     for (int f = 0; (f < 2) && !rows[ROW_FREQ].removed; f++) {
         uint32_t frequency = f ? ch->tx_freq : ch->rx_freq;
-        int32_t start;
+        int32_t start = lx;
 
-        lx = font_draw_text(lx, rows[ROW_FREQ].y + (freq_font->ascent - font_roboto12_bold.ascent),
-                            text(f ? TEXT_UI_TX : TEXT_UI_RX), &font_roboto12_bold, FONT_ALIGN_LEFT,
-                            theme_colour(f ? THEME_COLOUR_TX : THEME_COLOUR_RX)) +
-             3;
         snprintf(buffer, sizeof(buffer), "%lu.%05lu", (unsigned long)(frequency / 100000),
                  (unsigned long)(frequency % 100000));
-        start = lx;
-        lx = font_draw_text(lx, rows[ROW_FREQ].y, buffer, freq_font, FONT_ALIGN_LEFT,
-                            theme_colour(f ? THEME_COLOUR_TEXT_LABEL : THEME_COLOUR_TEXT));
+        lx = freq_text_draw(lx, freq_y, buffer, style, (f ? THEME_COLOUR_TX : THEME_COLOUR_TEXT));
         if (edited_vfo && ((f == 1) == vfo_screen_editing_tx())) {
-            vfo_screen_draw_step_marks(start, rows[ROW_FREQ].y, buffer, freq_font, vfo_screen_step(), f == 1, 4);
+            vfo_screen_draw_step_marks(start, freq_y, buffer, style, vfo_screen_step(), f == 1, 4);
         }
-        lx += 10;
+        lx += 12;
     }
 
     // The detail line: the timeslot and TG or the tones, and on the right the squelch of the analog modes (#175): its

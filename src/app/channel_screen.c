@@ -1032,13 +1032,14 @@ static void draw(void)
     if (direct_channel > 0) {
         snprintf(name, sizeof(name), "-> %d", direct_channel);
     }
-    snprintf(freq, sizeof(freq), "%lu.%04lu", (unsigned long)(radio_ch.rx_freq / 100000), // "MHz": channel_panel.c
-             (unsigned long)((radio_ch.rx_freq % 100000) / 10));
+    // 5 decimals as the VFO's (the large ones: the last two small, freq_text.h); "MHz": channel_panel.c
+    snprintf(freq, sizeof(freq), "%lu.%05lu", (unsigned long)(radio_ch.rx_freq / 100000),
+             (unsigned long)(radio_ch.rx_freq % 100000));
     if (codeplug_channel_rx_only(&radio_ch)) {
         snprintf(tx_freq, sizeof(tx_freq), "--");
     } else {
-        snprintf(tx_freq, sizeof(tx_freq), "%lu.%04lu", (unsigned long)(radio_ch.tx_freq / 100000),
-                 (unsigned long)((radio_ch.tx_freq % 100000) / 10));
+        snprintf(tx_freq, sizeof(tx_freq), "%lu.%05lu", (unsigned long)(radio_ch.tx_freq / 100000),
+                 (unsigned long)(radio_ch.tx_freq % 100000));
     }
     panel.zone = zone_text;
     panel.name = name;
