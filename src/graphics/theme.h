@@ -80,6 +80,7 @@ void theme_set(uint8_t id);                   // its colours, from the next fram
 uint8_t theme_current(void);                  // its id
 bool theme_dark(void);                        // the theme in use is a dark one
 uint16_t theme_colour(theme_colour_t colour); // native colour format
+uint16_t theme_card(void);                    // the cards' colour (paint.h), worked out from the theme's
 // The WCAG contrast of two colours of the theme in use, 1 - 21 (an icon on a fill shows from about 2.5)
 float theme_contrast(theme_colour_t a, theme_colour_t b);
 

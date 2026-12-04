@@ -69,10 +69,10 @@ void status_bar_draw(const status_bar_data_t *data)
     theme_colour_t on = (transmitting ? THEME_COLOUR_WHITE : on_receive());
     theme_colour_t text = ((transmitting || receiving) ? on : THEME_COLOUR_PANEL_TEXT);
     theme_colour_t label = ((transmitting || receiving) ? on : THEME_COLOUR_PANEL_LABEL);
-    int32_t x = WIDGET_MARGIN - 4;
+    int32_t x = WIDGET_SAFE;
     char buffer[16];
 
-    draw_fill_rect(0, 0, FB_WIDTH, WIDGET_STATUS_BAR_HEIGHT, fill); // the bar only: the 2 rows under it the screen's
+    band_draw(0, WIDGET_STATUS_BAR_HEIGHT, theme_colour(fill), true); // the bar only: the 2 rows under it the screen's
     draw_fill_rect(0, WIDGET_STATUS_BAR_HEIGHT, FB_WIDTH, 2, THEME_COLOUR_BACKGROUND);
 
     // the signal bars, or transmitting the TX icon in their place: nothing else moves
@@ -85,7 +85,7 @@ void status_bar_draw(const status_bar_data_t *data)
     x += ICONS_SIGNAL_WIDTH + 14;
 
     // right side first (battery, time, GPS, scanning): the items on the left only where they fit
-    int32_t right = FB_WIDTH - WIDGET_MARGIN + 4;
+    int32_t right = FB_WIDTH - WIDGET_SAFE; // the bezel may hide the edges (widgets.h)
     int percent = battery_percent();
     bool low = battery_is_low();
     bool has_time = datetime_format_local_time(buffer, sizeof(buffer));

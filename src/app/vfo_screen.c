@@ -108,17 +108,18 @@
 #define VFO_STEP_SHIFT         4
 
 // Layout of drawVfoScreen(), LCD pixels
-#define TOP_Y       44
+#define TOP_Y          38
 #define CHIP_Y      42
 #define CHIP_HEIGHT 22
-#define RX_Y        66 // roboto42_bold
-#define FREQ_CHIP_H   19 // the RX / TX label on the right of a frequency
-#define FREQ_CHIP_PAD 4
-#define TX_Y        118
-#define LINE_Y      174
-#define TONE_Y      184 // DMR: the TG; FM: the tone, the squelch on the right
+#define RX_CARD_Y      60 // the receive and the transmit frequencies, a card each (widgets.h)
+#define TX_CARD_Y      122
+#define FREQ_CARD_H    56
+#define FREQ_IN_X      (WIDGET_SAFE + CARD_EDGE + 8) // the text in a card, after its colour edge
+#define FREQ_DIGITS_Y  9 // roboto42_bold's line top in a card: its digits' ink rows 18 - 48, the step marks under
+#define STEP_MARK_ROWS 5
+#define TONE_Y         192 // the chips: DMR the TG; FM the tone and the squelch
 #define S_METER_Y   250
-#define VALUE_X     (WIDGET_MARGIN + 70)
+#define VALUE_X        (FREQ_IN_X + 70)
 #define LABEL_GAP   10
 
 const uint16_t vfo_screen_steps[VFO_SCREEN_STEPS] = {250, 500, 625, 1000, 1250, 2500, 3000, 5000};
@@ -925,7 +926,7 @@ static bool handle(const ui_event_t *ev)
 
 static void draw_info_line(int32_t y, const char *label, const char *value)
 {
-    draw_text(WIDGET_MARGIN, y, label, &font_roboto20, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
+    draw_text(FREQ_IN_X, y, label, &font_roboto20, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
     draw_text(VALUE_X, y, value, &font_roboto20, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_SECOND);
 }
 
@@ -993,36 +994,31 @@ void vfo_screen_draw_step_marks(int32_t x, int32_t y, const char *frequency, con
     }
 }
 
-// A frequency line: the frequency large (the digits typed while entering it), then on the right its label ("RX" on
-// green, "TX" on red) at the digits' top and "MHz" at their baseline. The one the keys change: white, the digits
-// of its step marked (^).
-static void draw_frequency(int32_t y, bool is_tx, uint32_t frequency, unsigned step)
+// A frequency card (widgets.h): its colour edge (green RX, red TX), "RX" / "TX" and "MHz" in its top corners, the
+// frequency large under them (the digits typed while entering it). The one the keys change: in the text colour, the
+// digits of its step marked (^).
+static void draw_frequency(int32_t card_y, bool is_tx, uint32_t frequency, unsigned step)
 {
     const font_t *font = &font_roboto42_bold;
     bool selected = (editing_tx == is_tx);
-    const char *label = text(is_tx ? TEXT_UI_TX : TEXT_UI_RX);
+    theme_colour_t colour = (is_tx ? THEME_COLOUR_TX : THEME_COLOUR_RX);
+    int32_t y = card_y + FREQ_DIGITS_Y;
     char buffer[16];
-    int32_t x = WIDGET_MARGIN;
-    int32_t right = FB_WIDTH - WIDGET_MARGIN;
-    int32_t chip_w = font_text_width(&font_roboto17_bold, label) + (2 * FREQ_CHIP_PAD);
 
-    // the chip from a little over the digits' top (their cap height about 0.72 of the size: 30 px), clear of "MHz"
-    draw_fill_rect(right - chip_w, y + (font->ascent - 30) - 5, chip_w, FREQ_CHIP_H,
-                   (is_tx ? THEME_COLOUR_TX : THEME_COLOUR_RX));
-    draw_text(right - FREQ_CHIP_PAD, y + (font->ascent - 30) - 5 + ((FREQ_CHIP_H - font_roboto17_bold.line_height) / 2),
-              label, &font_roboto17_bold, FONT_ALIGN_RIGHT, (is_tx ? THEME_COLOUR_WHITE : THEME_COLOUR_BACKGROUND));
-    draw_text(right, y + font->ascent - font_roboto17.ascent, "MHz", &font_roboto17, FONT_ALIGN_RIGHT,
-              THEME_COLOUR_TEXT_LABEL);
+    card_draw(card_y, card_y + FREQ_CARD_H, CARD_RADIUS, true, theme_colour(colour));
+    draw_text(FREQ_IN_X, card_y + 3, text(is_tx ? TEXT_UI_TX : TEXT_UI_RX), &font_roboto12_bold, FONT_ALIGN_LEFT,
+              colour);
+    draw_text(FB_WIDTH - WIDGET_SAFE - 8, card_y + 3, "MHz", &font_roboto12, FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_DIM);
     digit_entry_format_frequency(frequency, buffer, sizeof(buffer));
     if (selected && digit_entry_active(&entry)) {
-        (void)digit_entry_draw_font(&entry, x, y, font); // its own cursor
+        (void)digit_entry_draw_font(&entry, FREQ_IN_X, y, font); // its own cursor
         return;
     }
-    draw_text(x, y, buffer, font, FONT_ALIGN_LEFT, (selected ? THEME_COLOUR_TEXT : THEME_COLOUR_TEXT_LABEL));
+    draw_text(FREQ_IN_X, y, buffer, font, FONT_ALIGN_LEFT, (selected ? THEME_COLOUR_TEXT : THEME_COLOUR_TEXT_LABEL));
 
     // The one the keys and the knob change: the digits of its step marked
     if (selected) {
-        vfo_screen_draw_step_marks(x, y, buffer, font, step, is_tx, 7);
+        vfo_screen_draw_step_marks(FREQ_IN_X, y, buffer, font, step, is_tx, STEP_MARK_ROWS);
     }
 }
 
@@ -1081,7 +1077,7 @@ static void draw(void)
 
     // The receive and the transmit frequencies, as large; the one the keys change white, its step digit underlined. While
     // scanning, the range instead of the transmit one.
-    draw_frequency(RX_Y, false, rx, step);
+    draw_frequency(RX_CARD_Y, false, rx, step);
     if (scan.active) {
         uint32_t low;
         uint32_t high;
@@ -1090,93 +1086,63 @@ static void draw(void)
         snprintf(buffer, sizeof(buffer), "%lu.%03lu - %lu.%03lu", (unsigned long)(low / 100000),
                  (unsigned long)((low % 100000) / 100), (unsigned long)(high / 100000),
                  (unsigned long)((high % 100000) / 100));
-        draw_info_line(TX_Y + 10, text(TEXT_SCAN), buffer);
+        card_draw(TX_CARD_Y, TX_CARD_Y + FREQ_CARD_H, CARD_RADIUS, true, theme_colour(THEME_COLOUR_WARNING));
+        draw_info_line(TX_CARD_Y + 4, text(TEXT_SCAN), buffer);
         if (scan_skipped_frequencies.count + scan_skip_count()) { // nuisance delete: how many are left out
             snprintf(buffer, sizeof(buffer), "%u", (unsigned)(scan_skipped_frequencies.count + scan_skip_count()));
-            draw_info_line(TX_Y + 34, text(TEXT_SCAN_SKIPPED), buffer);
+            draw_info_line(TX_CARD_Y + 28, text(TEXT_SCAN_SKIPPED), buffer);
         }
     } else {
-        draw_frequency(TX_Y, true, tx, step);
+        draw_frequency(TX_CARD_Y, true, tx, step);
     }
 
-    draw_hline(WIDGET_MARGIN, LINE_Y, FB_WIDTH - (2 * WIDGET_MARGIN), THEME_COLOUR_LINE);
+    // A row of chips: the TG or contact transmitted to and the mode's code (DMR, P25, NXDN, M17, YSF, D-STAR); the tone
+    // and the squelch (FM, AM, SSB), or the monitor (#313) in its place
+    const font_t *chip_font = &font_roboto17;
+    int32_t cx = WIDGET_SAFE;
+    bool pc = ((target.id >> 24) == TX_TARGET_PC_FLAG);
 
-    // The TG or contact (DMR); the squelch and the tone (FM), a line each as the TX frequency
-    if (v->mode == CODEPLUG_MODE_DMR) {
+    if ((v->mode == CODEPLUG_MODE_DMR) || (v->mode == CODEPLUG_MODE_NXDN) || (v->mode == CODEPLUG_MODE_P25)) {
         if (target.id != 0) {
-            bool pc = ((target.id >> 24) == TX_TARGET_PC_FLAG);
-
-            icons_draw(WIDGET_MARGIN, TONE_Y + 3, (pc ? ICONS_CONTACT : ICONS_TALKGROUP), THEME_COLOUR_TEXT_LABEL);
-            draw_text(VALUE_X, TONE_Y, target.name, &font_roboto20, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
+            cx = chip_draw_icon(cx, TONE_Y, (pc ? ICONS_CONTACT : ICONS_TALKGROUP), target.name, chip_font,
+                                THEME_COLOUR_ACCENT, true);
         }
-    } else if (v->mode == CODEPLUG_MODE_NXDN) {
-        // NXDN: as P25, the group or unit transmitted to (tx_target_apply()), the RAN on its line, right
-        bool pc = ((target.id >> 24) == TX_TARGET_PC_FLAG);
+        if (v->mode == CODEPLUG_MODE_NXDN) {
+            snprintf(buffer, sizeof(buffer), "RAN %u", (unsigned)codeplug_nxdn_ran(v));
+            (void)chip_draw(cx, TONE_Y, buffer, chip_font, THEME_COLOUR_TEXT_DIM, false);
+        } else if (v->mode == CODEPLUG_MODE_P25) {
+            char nac[12];
 
-        icons_draw(WIDGET_MARGIN, TONE_Y + 3, (pc ? ICONS_CONTACT : ICONS_TALKGROUP), THEME_COLOUR_TEXT_LABEL);
-        if (target.id != 0) {
-            draw_text(VALUE_X, TONE_Y, target.name, &font_roboto20, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
+            codeplug_text_nac(codeplug_p25_nac(v), nac, sizeof(nac));
+            // "CC": trunk following, the control channel heard (p25_radio_control_heard())
+            snprintf(buffer, sizeof(buffer), "%s%s", p25_radio_control_heard() ? "CC  " : "", nac);
+            (void)chip_draw(cx, TONE_Y, buffer, chip_font, THEME_COLOUR_TEXT_DIM, false);
         }
-        snprintf(buffer, sizeof(buffer), "RAN %u", (unsigned)codeplug_nxdn_ran(v));
-        draw_text(FB_WIDTH - WIDGET_MARGIN, TONE_Y + 2, buffer, &font_roboto17, FONT_ALIGN_RIGHT,
-                  THEME_COLOUR_TEXT_LABEL);
-    } else if (v->mode == CODEPLUG_MODE_P25) {
-        // P25: the talk group transmitted to (tx_target_apply()), the NAC on its line, right
-        icons_draw(WIDGET_MARGIN, TONE_Y + 3, ICONS_TALKGROUP, THEME_COLOUR_TEXT_LABEL);
-        if (target.id != 0) {
-            draw_text(VALUE_X, TONE_Y, target.name, &font_roboto20, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
+    } else if ((v->mode == CODEPLUG_MODE_M17) || (v->mode == CODEPLUG_MODE_YSF) || (v->mode == CODEPLUG_MODE_DSTAR)) {
+        // to ALL (m17_radio.h, ysf_radio.h, dstar_radio.h), the CAN or the DG-ID beside
+        cx = chip_draw_icon(cx, TONE_Y, ICONS_TALKGROUP, text(TEXT_ALL), chip_font, THEME_COLOUR_ACCENT, true);
+        if (v->mode == CODEPLUG_MODE_M17) {
+            snprintf(buffer, sizeof(buffer), "CAN %u", (unsigned)codeplug_m17_can(v));
+            (void)chip_draw(cx, TONE_Y, buffer, chip_font, THEME_COLOUR_TEXT_DIM, false);
+        } else if (v->mode == CODEPLUG_MODE_YSF) {
+            snprintf(buffer, sizeof(buffer), "DG-ID %u", (unsigned)codeplug_ysf_dgid(v));
+            (void)chip_draw(cx, TONE_Y, buffer, chip_font, THEME_COLOUR_TEXT_DIM, false);
         }
-        char nac[12];
-
-        codeplug_text_nac(codeplug_p25_nac(v), nac, sizeof(nac));
-        // "CC": trunk following, the control channel heard (p25_radio_control_heard())
-        snprintf(buffer, sizeof(buffer), "%s%s", p25_radio_control_heard() ? "CC  " : "", nac);
-        draw_text(FB_WIDTH - WIDGET_MARGIN, TONE_Y + 2, buffer, &font_roboto17, FONT_ALIGN_RIGHT,
-                  THEME_COLOUR_TEXT_LABEL);
-    } else if (v->mode == CODEPLUG_MODE_M17) {
-        // M17: to ALL (m17_radio.h), the CAN on its line, right
-        icons_draw(WIDGET_MARGIN, TONE_Y + 3, ICONS_TALKGROUP, THEME_COLOUR_TEXT_LABEL);
-        draw_text(VALUE_X, TONE_Y, text(TEXT_ALL), &font_roboto20, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
-        snprintf(buffer, sizeof(buffer), "CAN %u", (unsigned)codeplug_m17_can(v));
-        draw_text(FB_WIDTH - WIDGET_MARGIN, TONE_Y + 2, buffer, &font_roboto17, FONT_ALIGN_RIGHT,
-                  THEME_COLOUR_TEXT_LABEL);
-    } else if (v->mode == CODEPLUG_MODE_YSF) {
-        // YSF: to ALL (ysf_radio.h), the DG-ID on its line, right
-        icons_draw(WIDGET_MARGIN, TONE_Y + 3, ICONS_TALKGROUP, THEME_COLOUR_TEXT_LABEL);
-        draw_text(VALUE_X, TONE_Y, text(TEXT_ALL), &font_roboto20, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
-        snprintf(buffer, sizeof(buffer), "DG-ID %u", (unsigned)codeplug_ysf_dgid(v));
-        draw_text(FB_WIDTH - WIDGET_MARGIN, TONE_Y + 2, buffer, &font_roboto17, FONT_ALIGN_RIGHT,
-                  THEME_COLOUR_TEXT_LABEL);
-    } else if (v->mode == CODEPLUG_MODE_DSTAR) {
-        // D-STAR: every call received (dstar_radio.h)
-        icons_draw(WIDGET_MARGIN, TONE_Y + 3, ICONS_TALKGROUP, THEME_COLOUR_TEXT_LABEL);
-        draw_text(VALUE_X, TONE_Y, text(TEXT_ALL), &font_roboto20, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
     } else {
         uint16_t tone = ((v->rx_tone != CODEPLUG_CSS_NONE) ? v->rx_tone : v->tx_tone);
-
         int sql = (v->sql != 0) ? v->sql : settings.squelch_defaults[radio_band_of(v->rx_freq)];
 
-        // As the channel screen's line (channel_panel.c): the tone left, the squelch right
         if (tone != CODEPLUG_CSS_NONE) {
             tones_format(tone, buffer, sizeof(buffer));
-            int32_t x = WIDGET_MARGIN + icons_draw(WIDGET_MARGIN, TONE_Y + 3, ICONS_TONE, THEME_COLOUR_TEXT_LABEL) + 8;
-
-            draw_text(x, TONE_Y, buffer, &font_roboto20, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
+            cx = chip_draw_icon(cx, TONE_Y, ICONS_TONE, buffer, chip_font, THEME_COLOUR_ACCENT, true);
         }
-        // the monitor on (#313): the speaker and "Monitor" in the warning colour in its place
-        bool monitor = radio_monitoring_channel(v);
-        theme_colour_t colour = monitor ? THEME_COLOUR_WARNING : THEME_COLOUR_TEXT_LABEL;
-
-        if (monitor) {
-            snprintf(buffer, sizeof(buffer), "%s", text(TEXT_KEY_MONITOR));
+        if (radio_monitoring_channel(v)) {
+            (void)chip_draw_icon(cx, TONE_Y, ICONS_SOUND, text(TEXT_KEY_MONITOR), chip_font, THEME_COLOUR_WARNING,
+                                 true);
         } else {
             snprintf(buffer, sizeof(buffer), "%d%%", (sql - SQUELCH_MIN) * SQUELCH_PERCENT_STEP);
+            (void)chip_draw_icon(cx, TONE_Y, ICONS_SQUELCH, buffer, chip_font, THEME_COLOUR_TEXT_DIM, false);
         }
-        draw_text(FB_WIDTH - WIDGET_MARGIN, TONE_Y + 2, buffer, &font_roboto17, FONT_ALIGN_RIGHT, colour);
-        icons_draw(FB_WIDTH - WIDGET_MARGIN - font_text_width(&font_roboto17, buffer) - 4 -
-                       (monitor ? ICONS_WIDTH : ICONS_SQUELCH_WIDTH),
-                   TONE_Y + ((font_roboto20.line_height - ICONS_SIZE) / 2) + 2, (monitor ? ICONS_SOUND : ICONS_SQUELCH),
-                   colour);
     }
 
     if (digit_entry_active(&entry)) {

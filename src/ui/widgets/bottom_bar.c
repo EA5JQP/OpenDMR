@@ -27,9 +27,12 @@
  */
 
 #include "widgets.h"
+#include "paint.h"
 #include "draw.h"
 #include "fonts.h"
 #include "aprs.h"
+
+#define MODE_PILL_HEIGHT 22
 
 // "@" while the APRS beaconing is on (SK1 + 1), at the bottom right, before the right-aligned item
 static void draw_aprs_mark(int32_t right, int32_t y)
@@ -53,15 +56,20 @@ void bottom_bar_draw(const bottom_bar_data_t *data)
     const int32_t bar_height = FB_HEIGHT - bar_top;
     const font_t *font = &font_roboto17;
     const int32_t text_y = bar_top + ((bar_height - font->line_height) / 2);
-    int32_t x = WIDGET_MARGIN - 4;
+    int32_t x = WIDGET_SAFE;
 
-    draw_fill_rect(0, WIDGET_BOTTOM_BAR_TOP, FB_WIDTH, 2, THEME_COLOUR_PANEL); // the panel, no line
-    draw_fill_rect(0, bar_top, FB_WIDTH, bar_height, THEME_COLOUR_PANEL);
+    band_draw(WIDGET_BOTTOM_BAR_TOP, FB_HEIGHT - WIDGET_BOTTOM_BAR_TOP, theme_colour(THEME_COLOUR_PANEL), false);
 
     if (data->mode) {
-        x += draw_chip(x, bar_top + ((bar_height - 24) / 2), 24, data->mode, &font_roboto17_bold, THEME_COLOUR_ON_ACCENT,
-                       THEME_COLOUR_ACCENT) +
-             12;
+        // the mode on a pill of its colour (the same on every theme: card.c)
+        int32_t w = font_text_width(&font_roboto17_bold, data->mode) + 16;
+        int32_t top = bar_top + ((bar_height - MODE_PILL_HEIGHT) / 2);
+
+        paint_round_rect(x, top, w, MODE_PILL_HEIGHT, MODE_PILL_HEIGHT / 2, mode_colour_by_name(data->mode),
+                         FB_ALPHA_OPAQUE);
+        font_draw_text(x + 8, top + ((MODE_PILL_HEIGHT - font_roboto17_bold.line_height) / 2), data->mode,
+                       &font_roboto17_bold, FONT_ALIGN_LEFT, paint_rgb(0xFFFFFF));
+        x += w + 12;
     }
 
     if (data->item1) {
@@ -92,8 +100,7 @@ void bottom_bar_draw_soft_keys(const char *left, const char *right)
     const font_t *font = &font_roboto17_bold;
     const int32_t text_y = bar_top + ((bar_height - font->line_height) / 2);
 
-    draw_fill_rect(0, WIDGET_BOTTOM_BAR_TOP, FB_WIDTH, 2, THEME_COLOUR_PANEL); // the panel, no line
-    draw_fill_rect(0, bar_top, FB_WIDTH, bar_height, THEME_COLOUR_PANEL);
+    band_draw(WIDGET_BOTTOM_BAR_TOP, FB_HEIGHT - WIDGET_BOTTOM_BAR_TOP, theme_colour(THEME_COLOUR_PANEL), false);
 
     if (left) {
         draw_text(WIDGET_MARGIN, text_y, left, font, FONT_ALIGN_LEFT, THEME_COLOUR_PANEL_TEXT);

@@ -45,10 +45,14 @@
 #include "theme.h"
 #include "framebuffer.h"
 #include "panel.h"
+#include "paint.h"
 #include "flash.h"
 #include "custom_data.h"
 #include "text.h"
 #include "themes/themes.h"
+
+#define CARD_MIX_DARK  20 // of 256: the card's colour from the background towards white (dark) or the panel
+#define CARD_MIX_LIGHT 15
 
 #define USER_VERSION   1
 #define USER_HEADER    4
@@ -68,6 +72,7 @@ typedef struct {
 
 static uint16_t native[THEME_COLOUR_COUNT]; // the colours in the display's format (theme_colour())
 static uint32_t colours[THEME_COLOUR_COUNT]; // of the theme in use (RGB888)
+static uint16_t card;                        // theme_card()
 static uint8_t current = 0;
 static uint32_t user_address; // of the first entry; 0: no block
 static uint8_t user_count;
@@ -226,6 +231,16 @@ void theme_set(uint8_t id)
     for (int i = 0; i < THEME_COLOUR_COUNT; i++) {
         native[i] = panel_rgb888_to_native(colours[i]);
     }
+    // a card a little lighter than the background on a dark theme, a little bluer on a light one: from the theme's
+    // own colours, so the user's themes get theirs too
+    card = paint_mix(native[THEME_COLOUR_BACKGROUND],
+                     theme_dark() ? panel_rgb888_to_native(0xFFFFFF) : native[THEME_COLOUR_PANEL],
+                     theme_dark() ? CARD_MIX_DARK : CARD_MIX_LIGHT);
+}
+
+uint16_t theme_card(void)
+{
+    return card;
 }
 
 uint8_t theme_current(void)

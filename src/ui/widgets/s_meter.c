@@ -28,6 +28,7 @@
 
 #include <stdio.h>
 #include "util.h"
+#include "paint.h"
 #include "widgets.h"
 #include "draw.h"
 #include "fonts.h"
@@ -35,8 +36,9 @@
 // S meter of docs/manual (all the time in receive, squelch open or not): the reading, then 13 segments, S1 - S9
 // and +10 - +40 dB. Full (channel screen): reading above the segments, scale below. Compact (VFO screen, dual watch):
 // reading and segments on one line. The area is cleared when not active (transmitting).
-#define SEGMENTS        13
-#define GAP             3
+#define SEGMENTS          13 // the scale's steps: S1 - S9, +10 - +40 dB
+#define UNLIT_ALPHA_DARK  3  // of FB_ALPHA_OPAQUE: the bar beyond the reading
+#define UNLIT_ALPHA_LIGHT 4
 #define COMPACT_READING 70 // width of the reading in the compact form
 #define THIN_BAR        7  // the thin form's segments: high, from the top of its line
 #define THIN_BAR_TOP    6  // (centred on the reading's capitals)
@@ -72,11 +74,10 @@ void s_meter_draw(int32_t y, const s_meter_data_t *data)
     // thin: the reading's room as wide as the widest, "S9+40" (nothing moves when it changes)
     const int32_t bar_x = WIDGET_MARGIN + (data->thin ? (font_text_width(&font_roboto17, "S9+40") + 8)
                                                      : (data->compact ? COMPACT_READING : 0));
-    const int32_t width = FB_WIDTH - WIDGET_MARGIN - bar_x;
-    const int32_t segment = (width - ((SEGMENTS - 1) * GAP)) / SEGMENTS;
+    const int32_t width = FB_WIDTH - WIDGET_SAFE - bar_x;
     // compact: as high as the reading's capitals and digits beside it (roboto20: 14 rows from 5 below the top)
-    const int32_t bar_height = (data->thin ? THIN_BAR : (data->compact ? 14 : 12));
-    const int32_t bar_y = y + (data->thin ? THIN_BAR_TOP : (data->compact ? 5 : 30));
+    const int32_t bar_height = (data->thin ? THIN_BAR : (data->compact ? 8 : 12));
+    const int32_t bar_y = y + (data->thin ? THIN_BAR_TOP : (data->compact ? 8 : 30)); // compact: on the reading's caps
     char reading[12];
 
     draw_fill_rect(0, y, FB_WIDTH,
@@ -110,16 +111,20 @@ void s_meter_draw(int32_t y, const s_meter_data_t *data)
         }
     }
 
-    for (int32_t i = 0; i < SEGMENTS; i++) {
-        int32_t x = bar_x + (i * (segment + GAP));
-        bool lit = ((i < 9) ? (i < data->s_units) : (((i - 9) * 10) < data->over_s9));
+    // the scale's 13 steps (S1 - S9, +10 - +40 dB) as one bar in the meter's colours, lit to the reading, the rest
+    // a faint tint of the same (paint.h)
+    int32_t lit = (data->over_s9 > 0) ? MIN(SEGMENTS, 9 + ((data->over_s9 + 9) / 10)) : data->s_units;
 
-        draw_fill_rect(x, bar_y, segment, bar_height,
-                       (lit ? ((i < 9) ? THEME_COLOUR_RX : THEME_COLOUR_TX) : THEME_COLOUR_OFF));
+    paint_meter_bar(bar_x, bar_y, width, bar_height, (lit * width) / SEGMENTS,
+                    theme_dark() ? UNLIT_ALPHA_DARK : UNLIT_ALPHA_LIGHT);
+    if (!data->thin) {
+        for (int32_t i = 0; i < SEGMENTS; i++) {
+            int32_t x = bar_x + ((i * width) / SEGMENTS) + (width / (2 * SEGMENTS));
 
-        if (!data->compact && !data->thin && scale[i]) {
-            draw_text(x + (segment / 2), bar_y + bar_height + 4, scale[i], &font_roboto12, FONT_ALIGN_CENTER,
-                      THEME_COLOUR_TEXT_DIM);
+            if (scale[i]) {
+                draw_text(MIN(x, FB_WIDTH - WIDGET_SAFE - 8), bar_y + bar_height + (data->compact ? 1 : 4), scale[i],
+                          &font_roboto12, FONT_ALIGN_CENTER, THEME_COLOUR_TEXT_DIM);
+            }
         }
     }
 }

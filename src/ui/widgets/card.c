@@ -1,0 +1,100 @@
+/*
+ * Copyright (C) 2026 Junqiang Shi, VA3BPF / BG8AM
+ *
+ * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+ * following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+ *    disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+ *    following disclaimer in the documentation and/or other materials provided with the distribution.
+ *
+ * 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+ *    products derived from this software without specific prior written permission.
+ *
+ * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden without the written
+ *    permission of the copyright holder. This includes, without limitation, incorporation in a commercial product or
+ *    incorporation into a product or project which allows commercial use.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDER AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+ * INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+ * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+/*
+ * OpenDMR, widgets: cards, chips and the modes' colours of the true colour style (widgets.h).
+ */
+
+#include <string.h>
+#include "codeplug.h"
+#include "paint.h"
+#include "widgets.h"
+
+#define CHIP_PADDING 9
+#define CHIP_GAP     6
+#define CHIP_TINT    3 // of FB_ALPHA_OPAQUE: the chip's box, a tint of its colour
+
+void card_draw(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge)
+{
+    int32_t w = FB_WIDTH - (2 * WIDGET_SAFE);
+
+    paint_round_rect(WIDGET_SAFE, y0, w, y1 - y0, radius, theme_card(), FB_ALPHA_OPAQUE);
+    if (has_edge) {
+        paint_round_rect_cols(WIDGET_SAFE, y0, w, y1 - y0, radius, edge, FB_ALPHA_OPAQUE, 0, WIDGET_SAFE + CARD_EDGE);
+    }
+}
+
+int32_t chip_draw_icon(int32_t x, int32_t y, icons_id_t icon, const char *text, const font_t *font,
+                       theme_colour_t colour, bool strong)
+{
+    theme_colour_t fg = strong ? colour : THEME_COLOUR_TEXT_LABEL;
+    int32_t icon_w = (icon == ICONS_COUNT) ? 0 : (((icon == ICONS_SQUELCH) ? ICONS_SQUELCH_WIDTH : ICONS_WIDTH) + 3);
+    int32_t w = icon_w + font_text_width(font, text) + (2 * CHIP_PADDING);
+
+    paint_round_rect(x, y, w, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_HEIGHT / 2, theme_colour(colour), CHIP_TINT);
+    if (icon != ICONS_COUNT) {
+        icons_draw(x + CHIP_PADDING - 2, y + ((WIDGET_CHIP_HEIGHT - ICONS_SIZE) / 2), icon, fg);
+    }
+    font_draw_text(x + CHIP_PADDING + icon_w, y + ((WIDGET_CHIP_HEIGHT - font->line_height) / 2), text, font,
+                   FONT_ALIGN_LEFT, theme_colour(fg));
+    return x + w + CHIP_GAP;
+}
+
+int32_t chip_draw(int32_t x, int32_t y, const char *text, const font_t *font, theme_colour_t colour, bool strong)
+{
+    return chip_draw_icon(x, y, ICONS_COUNT, text, font, colour, strong);
+}
+
+void band_draw(int32_t y, int32_t h, uint16_t colour, bool lighter_top)
+{
+    uint16_t edge = paint_mix(colour, paint_rgb(lighter_top ? 0xFFFFFF : 0x000000), lighter_top ? 28 : 56);
+
+    paint_vgradient(0, y, FB_WIDTH, h, lighter_top ? edge : colour, lighter_top ? colour : edge);
+}
+
+uint16_t mode_colour_by_name(const char *name)
+{
+    for (uint8_t mode = 0; mode <= CODEPLUG_MODE_DSTAR; mode++) {
+        if (strcmp(codeplug_mode_name(mode), name) == 0) {
+            return mode_colour(mode);
+        }
+    }
+    return mode_colour(CODEPLUG_MODE_FM);
+}
+
+uint16_t mode_colour(uint8_t mode)
+{
+    static const uint32_t rgb[] = {
+        [CODEPLUG_MODE_FM] = 0x2BB3A3,    [CODEPLUG_MODE_DMR] = 0xE8772E, [CODEPLUG_MODE_AM] = 0x8E8E93,
+        [CODEPLUG_MODE_USB] = 0x8E8E93,   [CODEPLUG_MODE_LSB] = 0x8E8E93, [CODEPLUG_MODE_P25] = 0x5B7CFA,
+        [CODEPLUG_MODE_NXDN] = 0xB15BD6,  [CODEPLUG_MODE_M17] = 0xD4A017, [CODEPLUG_MODE_YSF] = 0x3FA34D,
+        [CODEPLUG_MODE_DSTAR] = 0xD9467A,
+    };
+
+    return paint_rgb((mode < (sizeof(rgb) / sizeof(rgb[0]))) ? rgb[mode] : rgb[CODEPLUG_MODE_FM]);
+}

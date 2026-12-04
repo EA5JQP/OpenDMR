@@ -45,6 +45,26 @@
 #define WIDGET_BOTTOM_BAR_TOP    282 // 2 px line, then the bar down to 319
 #define WIDGET_MARGIN            12  // left and right
 
+// ---- Cards (card.c): the true colour style (docs/ui-design.md) ----
+// The case's bezel may hide up to WIDGET_SAFE px on the left and right: nothing that must be seen nearer the edges
+#define WIDGET_SAFE        10
+#define CARD_RADIUS        10
+#define CARD_EDGE          8 // the colour edge on a card's left (receive, transmit, the selected path)
+#define WIDGET_CHIP_HEIGHT 24
+
+// A card over rows [y0, y1) between the safe margins; edge: its colour edge (native colour), or none
+void card_draw(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge);
+// A chip (a rounded label on a tint of colour) at x, y; strong: the text (and icon) in colour, else in the label
+// colour. Returns the x after it and its gap. icon: ICONS_COUNT for none
+int32_t chip_draw(int32_t x, int32_t y, const char *text, const font_t *font, theme_colour_t colour, bool strong);
+int32_t chip_draw_icon(int32_t x, int32_t y, icons_id_t icon, const char *text, const font_t *font,
+                       theme_colour_t colour, bool strong);
+// The colour of a mode's chip (the bottom bar, the dual watch): not the theme's, the same on all of them
+uint16_t mode_colour(uint8_t mode);
+uint16_t mode_colour_by_name(const char *name); // codeplug_mode_name()'s
+// A band of the screen's full width in colour: a lighter top (the status bar) or a darker bottom (the bottom bars)
+void band_draw(int32_t y, int32_t h, uint16_t colour, bool lighter_top);
+
 // ---- Status bar ----
 typedef enum {
     STATUS_BAR_IDLE = 0,
@@ -141,7 +161,7 @@ void bottom_bar_draw_soft_keys(const char *left, const char *right); // NULL: no
 
 // ---- S meter: S1 - S9, then +10 - +40 dB (the transmit panel, the lists... come with their screens) ----
 #define S_METER_HEIGHT         66
-#define S_METER_COMPACT_HEIGHT 24
+#define S_METER_COMPACT_HEIGHT 28 // the reading, a bar and its scale under it
 #define S_METER_THIN_HEIGHT    21 // a line: the reading (17 px), then thin segments (the dual watch's paths)
 
 typedef struct {
