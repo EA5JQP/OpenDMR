@@ -54,7 +54,7 @@
 // contact, or the NAC / RAN / CAN / DG-ID), then the timer and its bar
 #define CARD_Y        60
 #define CARD_H        80
-#define IN_X          (WIDGET_SAFE + CARD_EDGE + 8) // text on a card after its colour edge
+#define IN_X          (WIDGET_SAFE + 10) // text on a plain card (colour edges: the frequency cards only)
 #define IN_RIGHT      (FB_WIDTH - WIDGET_SAFE - 8)
 #define TITLE_TOP     4  // the title's room in the card, from its top
 #define TITLE_H       40
@@ -590,7 +590,7 @@ static void draw(void)
     header_line_draw(HEADER_LINE_Y, tx.label, NULL);
 
     // The transmission's card: the title large, the frequency under it
-    card_draw(CARD_Y, CARD_Y + CARD_H, CARD_RADIUS, true, theme_colour(THEME_COLOUR_TX));
+    card_draw(CARD_Y, CARD_Y + CARD_H, CARD_RADIUS, false, 0);
     draw_title(IN_X, IN_RIGHT, CARD_Y + TITLE_TOP, tx.title, THEME_COLOUR_TEXT);
     draw_frequency(IN_X, IN_RIGHT, CARD_Y + FREQ_BASELINE, THEME_COLOUR_TEXT_SECOND);
 

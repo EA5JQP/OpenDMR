@@ -663,11 +663,11 @@ static void draw_panel(int i, int tx)
     int32_t name_height = layout_column(rows, ROWS, ROW_NAME, top + ROWS_TOP);
 
     // The card: the selected path's framed in the accent colour, the other plain; the receiving path's lit (the receive
-    // colour's edge and frame, its face tinted: seen at a glance), the other then faded
+    // colour's frame, its face tinted: seen at a glance), the other then faded
     bool other_receiving = !receiving && ((state == STATE_RECEIVING) || (state == STATE_HANG));
 
     if (receiving) {
-        card_draw_framed(top, top + CARD_H, CARD_RADIUS, theme_colour(THEME_COLOUR_RX), CARD_LIT_TINT, true);
+        card_draw_framed(top, top + CARD_H, CARD_RADIUS, theme_colour(THEME_COLOUR_RX), CARD_LIT_TINT, false);
     } else if (other_receiving) {
         card_draw_faded(top, top + CARD_H, CARD_RADIUS, false, 0);
     } else if (i == selected()) {

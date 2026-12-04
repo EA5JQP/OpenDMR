@@ -916,12 +916,13 @@ static void draw_entry(int item)
 {
     const int32_t card_y = HEADER_LINE_Y + 6;
     const int32_t card_h = 68;
-    const int32_t x = WIDGET_SAFE + CARD_EDGE + 8; // after the card's colour edge
     bool id = (item == ITEM_DMR_ID);
+    // a frequency: after the card's colour edge (the frequency cards only have one), the ID on a plain card
+    const int32_t x = id ? (WIDGET_SAFE + 10) : (WIDGET_SAFE + CARD_EDGE + 8);
     theme_colour_t colour = id ? THEME_COLOUR_ACCENT : ((item == ITEM_TX) ? THEME_COLOUR_TX : THEME_COLOUR_RX);
 
     bars_draw_title(text(TEXT_CHANNEL_DETAILS), NULL);
-    card_draw(card_y, card_y + card_h, CARD_RADIUS, true, theme_colour(colour));
+    card_draw(card_y, card_y + card_h, CARD_RADIUS, !id, theme_colour(colour));
     draw_text(x, card_y + 3, (id ? text(TEXT_DMR_ID) : text((item == ITEM_TX) ? TEXT_UI_TX : TEXT_UI_RX)),
               &font_roboto12_bold, FONT_ALIGN_LEFT, colour);
     if (id) {
