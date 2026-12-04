@@ -739,6 +739,17 @@ static bool do_action(keymap_action_t action)
         case KEYMAP_LOCK:
             lock_screen_lock(true, lock_screen_is_ptt_locked());
             return true;
+        case KEYMAP_MONITOR:
+        case KEYMAP_MONITOR_HOLD: {
+            bool on = (action == KEYMAP_MONITOR) ? !radio_monitoring() : keymap_held();
+
+            if (on && codeplug_mode_is_digital(vfo()->mode)) {
+                ui_notify(TEXT_KEY_MONITOR, TEXT_MONITOR_ANALOG_ONLY, UI_NOTICE_INFO, MONITOR_NOTICE_MS);
+            } else {
+                radio_monitor(on ? vfo() : NULL);
+            }
+            return true;
+        }
         default:
             return false;
     }
@@ -1151,11 +1162,20 @@ static void draw(void)
 
             draw_text(x, TONE_Y, buffer, &font_roboto20, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
         }
-        snprintf(buffer, sizeof(buffer), "%d%%", (sql - SQUELCH_MIN) * SQUELCH_PERCENT_STEP);
-        draw_text(FB_WIDTH - WIDGET_MARGIN, TONE_Y + 2, buffer, &font_roboto17, FONT_ALIGN_RIGHT,
-                  THEME_COLOUR_TEXT_LABEL);
-        icons_draw(FB_WIDTH - WIDGET_MARGIN - font_text_width(&font_roboto17, buffer) - 4 - ICONS_SQUELCH_WIDTH,
-                   TONE_Y + ((font_roboto20.line_height - ICONS_SIZE) / 2) + 2, ICONS_SQUELCH, THEME_COLOUR_TEXT_LABEL);
+        // the monitor on (#313): the speaker and "Monitor" in the warning colour in its place
+        bool monitor = radio_monitoring_channel(v);
+        theme_colour_t colour = monitor ? THEME_COLOUR_WARNING : THEME_COLOUR_TEXT_LABEL;
+
+        if (monitor) {
+            snprintf(buffer, sizeof(buffer), "%s", text(TEXT_KEY_MONITOR));
+        } else {
+            snprintf(buffer, sizeof(buffer), "%d%%", (sql - SQUELCH_MIN) * SQUELCH_PERCENT_STEP);
+        }
+        draw_text(FB_WIDTH - WIDGET_MARGIN, TONE_Y + 2, buffer, &font_roboto17, FONT_ALIGN_RIGHT, colour);
+        icons_draw(FB_WIDTH - WIDGET_MARGIN - font_text_width(&font_roboto17, buffer) - 4 -
+                       (monitor ? ICONS_WIDTH : ICONS_SQUELCH_WIDTH),
+                   TONE_Y + ((font_roboto20.line_height - ICONS_SIZE) / 2) + 2, (monitor ? ICONS_SOUND : ICONS_SQUELCH),
+                   colour);
     }
 
     if (digit_entry_active(&entry)) {

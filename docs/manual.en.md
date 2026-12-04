@@ -67,6 +67,13 @@ All of these can be changed in Options → Key settings (see [12](#12-lock-quick
 | SK1 + 1 | APRS on / off | Same |
 | SK1 + 3 | Send an APRS beacon now | Same |
 
+**Monitor** (no keys by default: set them in Key settings). On an FM, AM or SSB channel or VFO it opens the squelch and,
+on FM, doesn't check the CTCSS / DCS tone: **Monitor** opens on a press and closes on the next (SK1 alone suits it, in
+place of the FM radio); **Monitor (hold)** keeps it open while its keys are held (not on SK1 or SK2 alone: they act only
+when released; for example SK1 + ▼ long). While it is open the squelch value shows an amber speaker and "Monitor". It
+closes by itself on another channel or frequency, at the PTT, or when a scan starts; in dual watch it keeps the watch
+on the selected path. On a digital channel a bubble says "FM, AM, SSB only".
+
 **What the keys change on a channel is for now**: squelch, power, timeslot, mode, bandwidth, and a talk group or
 contact picked go back to the channel's own after another channel, the VFO, the channel details or power off; nothing
 is written into the codeplug. To change a channel for good, use the channel details (SK2 + menu key). The timeslot is

@@ -741,6 +741,17 @@ static bool do_action(keymap_action_t action)
         case KEYMAP_LOCK:
             lock_screen_lock(true, lock_screen_is_ptt_locked());
             return true;
+        case KEYMAP_MONITOR:
+        case KEYMAP_MONITOR_HOLD: {
+            bool on = (action == KEYMAP_MONITOR) ? !radio_monitoring() : keymap_held();
+
+            if (on && !analog) {
+                ui_notify(TEXT_KEY_MONITOR, TEXT_MONITOR_ANALOG_ONLY, UI_NOTICE_INFO, MONITOR_NOTICE_MS);
+            } else {
+                radio_monitor(on ? &channel : NULL);
+            }
+            return true;
+        }
         default:
             return false;
     }
@@ -1134,7 +1145,8 @@ static void draw(void)
         int sql = (channel.sql != 0) ? channel.sql : settings.squelch_defaults[radio_band_of(channel.rx_freq)];
 
         snprintf(squelch, sizeof(squelch), "%d%%", (sql - SQUELCH_MIN) * SQUELCH_PERCENT_STEP);
-        panel.line_right = squelch;
+        panel.line_right_monitor = radio_monitoring_channel(&channel); // "Monitor" in its place (#313)
+        panel.line_right = panel.line_right_monitor ? text(TEXT_KEY_MONITOR) : squelch;
         panel.line_right_squelch = true;
     }
     if (reversed) { // on the right; DMR's timeslot and colour code there: in the middle
