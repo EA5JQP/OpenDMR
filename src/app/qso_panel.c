@@ -300,8 +300,8 @@ void qso_panel_draw_p25(const p25_call_t *call, const char *channel_name, const 
     draw(&shown, "P25", call->voice_freq ? voice : NULL, NULL, channel_name, power, nac_text);
 }
 
-// a call of a mode with callsigns (M17, YSF): src ("" not known yet: the mode's name shown dimmed), to, status_item
-// on the status bar (or NULL), to_right right of the destination (or NULL)
+// a call of a mode with callsigns (M17, YSF, D-STAR): src ("" not known yet: the mode's name shown dimmed), to,
+// status_item on the status bar (or NULL), to_right right of the destination (or NULL)
 static void draw_callsign_call(const char *mode, const char *src, const char *to, const char *status_item,
                                const char *to_right, const char *channel_name, const char *power)
 {
@@ -355,6 +355,20 @@ void qso_panel_draw_ysf(const ysf_call_t *call, const char *channel_name, const 
 
     snprintf(dgid, sizeof(dgid), "DG-ID %u", (unsigned)call->dgid);
     draw_callsign_call("YSF", call->src, to, call->muted ? "VW" : NULL, dgid, channel_name, power);
+}
+
+void qso_panel_draw_dstar(const dstar_call_t *call, const char *channel_name, const char *power)
+{
+    char src[16];
+    const char *to = (!call->ur[0] || !strcmp(call->ur, "CQCQCQ")) ? text(TEXT_ALL_CALL) : call->ur;
+    const char *rpt = (call->rpt1[0] && strcmp(call->rpt1, "DIRECT")) ? call->rpt1 : NULL;
+
+    if (call->my2[0]) {
+        snprintf(src, sizeof(src), "%s/%s", call->my1, call->my2);
+    } else {
+        snprintf(src, sizeof(src), "%s", call->my1);
+    }
+    draw_callsign_call("D-STAR", src, to, NULL, rpt, call->msg[0] ? call->msg : channel_name, power);
 }
 
 void qso_panel_draw_nxdn(const nxdn_call_t *call, const char *channel_name, const char *power)

@@ -664,6 +664,8 @@ static bool do_action(keymap_action_t action)
         case KEYMAP_NUMBER_ENTRY:
             if (channel.mode == CODEPLUG_MODE_YSF) {
                 number_entry_open_dgid(codeplug_ysf_dgid(&channel), set_dgid); // YSF has no TG: its DG-ID
+            } else if (channel.mode == CODEPLUG_MODE_DSTAR) {
+                // D-STAR: no TG; YOUR is in the D-STAR settings (the CPS)
             } else {
                 ui_push(&number_entry_screen, analog ? NUMBER_ENTRY_DTMF : NUMBER_ENTRY_TX_TARGET);
             }
@@ -739,6 +741,17 @@ static bool do_action(keymap_action_t action)
         case KEYMAP_LOCK:
             lock_screen_lock(true, lock_screen_is_ptt_locked());
             return true;
+        case KEYMAP_MONITOR:
+        case KEYMAP_MONITOR_HOLD: {
+            bool on = (action == KEYMAP_MONITOR) ? !radio_monitoring() : keymap_held();
+
+            if (on && !analog) {
+                ui_notify(TEXT_KEY_MONITOR, TEXT_MONITOR_ANALOG_ONLY, UI_NOTICE_INFO, MONITOR_NOTICE_MS);
+            } else {
+                radio_monitor(on ? &channel : NULL);
+            }
+            return true;
+        }
         default:
             return false;
     }
@@ -970,6 +983,7 @@ static void draw(void)
     nxdn_call_t nxdn;
     m17_call_t m17;
     ysf_call_t ysf;
+    dstar_call_t dstar;
 
     if ((channel.mode == CODEPLUG_MODE_DMR) && dmr_call(&call)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
@@ -994,6 +1008,11 @@ static void draw(void)
     if ((channel.mode == CODEPLUG_MODE_YSF) && ysf_radio_call(&ysf)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw_ysf(&ysf, name, power_text());
+        return;
+    }
+    if ((channel.mode == CODEPLUG_MODE_DSTAR) && dstar_radio_call(&dstar)) {
+        format_names(zone_text, sizeof(zone_text), name, sizeof(name));
+        qso_panel_draw_dstar(&dstar, name, power_text());
         return;
     }
     meter.active = true;
@@ -1103,6 +1122,12 @@ static void draw(void)
         panel.line_right = cc_text;
         bottom.mode = "YSF";
         bottom.item2 = "12.5K";
+    } else if (channel.mode == CODEPLUG_MODE_DSTAR) {
+        // D-STAR: every call received (dstar_radio.h)
+        panel.line_icon = ICONS_TALKGROUP;
+        panel.line_text = text(TEXT_ALL);
+        bottom.mode = "D-STAR";
+        bottom.item2 = "12.5K";
     } else {
         uint16_t tone = (channel.rx_tone != CODEPLUG_CSS_NONE) ? channel.rx_tone : channel.tx_tone;
 
@@ -1120,7 +1145,8 @@ static void draw(void)
         int sql = (channel.sql != 0) ? channel.sql : settings.squelch_defaults[radio_band_of(channel.rx_freq)];
 
         snprintf(squelch, sizeof(squelch), "%d%%", (sql - SQUELCH_MIN) * SQUELCH_PERCENT_STEP);
-        panel.line_right = squelch;
+        panel.line_right_monitor = radio_monitoring_channel(&channel); // "Monitor" in its place (#313)
+        panel.line_right = panel.line_right_monitor ? text(TEXT_KEY_MONITOR) : squelch;
         panel.line_right_squelch = true;
     }
     if (reversed) { // on the right; DMR's timeslot and colour code there: in the middle
