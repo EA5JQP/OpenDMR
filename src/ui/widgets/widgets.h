@@ -59,6 +59,7 @@ void card_draw(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t e
 int32_t chip_draw(int32_t x, int32_t y, const char *text, const font_t *font, theme_colour_t colour, bool strong);
 int32_t chip_draw_icon(int32_t x, int32_t y, icons_id_t icon, const char *text, const font_t *font,
                        theme_colour_t colour, bool strong);
+int32_t chip_width(icons_id_t icon, const char *text, const font_t *font); // without the gap after it
 // The colour of a mode's chip (the bottom bar, the dual watch): not the theme's, the same on all of them
 uint16_t mode_colour(uint8_t mode);
 uint16_t mode_colour_by_name(const char *name); // codeplug_mode_name()'s

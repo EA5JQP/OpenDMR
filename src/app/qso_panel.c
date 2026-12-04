@@ -49,24 +49,60 @@
 #include "dmr_ids.h"
 #include "position.h"
 #include "extra_options.h"
+#include "systime.h"
 #include "qso_panel.h"
 
-// Fixed lines, whatever is known (the position comes a second or two into a call: nothing moves when it does)
-#define TOP_Y        44  // the channel or VFO name as the VFO screen's "VFO A" (vfo_screen.c TOP_Y), the ID on the right
-#define CALLSIGN_Y   63
-#define SEPARATOR_Y  216
-#define TG_Y         221
+// Fixed lines, whatever is known (the position comes a second or two into a call: nothing moves when it does). The
+// card style (widgets.h): the caller on a card with the receive colour's edge, the chips under it (the talk group, the
+// call's time, the NAC or RAN), the caller's position on a line of its own when the call carries it
+#define TOP_Y        38 // the channel or VFO name as the VFO screen's "VFO A" (vfo_screen.c TOP_Y), the ID on the right
+#define CARD_Y       60
+#define CARD_H       118 // the callsign and the three lines (name, place, country)
+#define CARD_H_SHORT 64  // a mode with callsigns only (M17, YSF, D-STAR): the callsign
+#define IN_X         (WIDGET_SAFE + CARD_EDGE + 10)
+#define CALLSIGN_Y   (CARD_Y - 2) // roboto44_bold's line top: its capitals' ink from row 8 of the card
+#define CHIPS_GAP    8            // under the card
+#define POSITION_Y   216
 #define S_METER_Y    250 // the compact one, as on the channel and VFO screens
 #define ALL_CALL     0xFFFFFF
 
-enum { DETAIL_NAME = 0, DETAIL_PLACE, DETAIL_COUNTRY, DETAIL_POSITION, DETAILS };
+enum {
+    DETAIL_NAME = 0,
+    DETAIL_PLACE,
+    DETAIL_COUNTRY,
+    DETAILS
+};
 
-static const int32_t DETAIL_Y[DETAILS] = {115, 142, 166, 190};
+static const int32_t DETAIL_Y[DETAILS] = {CARD_Y + 48, CARD_Y + 74, CARD_Y + 94};
 
-static const font_t *const DETAIL_FONTS[DETAILS] = {&font_roboto22, &font_roboto20, &font_roboto20, &font_roboto20};
+static const font_t *const DETAIL_FONTS[DETAILS] = {&font_roboto22, &font_roboto17, &font_roboto17};
 
 static const theme_colour_t DETAIL_COLOURS[DETAILS] = {THEME_COLOUR_TEXT, THEME_COLOUR_TEXT_LABEL,
-                                                       THEME_COLOUR_TEXT_LABEL, THEME_COLOUR_TEXT_SECOND};
+                                                       THEME_COLOUR_TEXT_LABEL};
+
+// The chips under the caller's card, left to right while they fit (a long talk group name first)
+typedef struct {
+    int32_t x;
+    int32_t y;
+} chips_t;
+
+static void chip_add(chips_t *chips, icons_id_t icon, const char *chip_text, theme_colour_t colour, bool strong)
+{
+    const font_t *font = &font_roboto17;
+
+    if (chip_text && chip_text[0] && ((chips->x + chip_width(icon, chip_text, font)) <= (FB_WIDTH - WIDGET_SAFE))) {
+        chips->x = chip_draw_icon(chips->x, chips->y, icon, chip_text, font, colour, strong);
+    }
+}
+
+static void chip_add_time(chips_t *chips)
+{
+    uint32_t s = frame_call_seconds();
+    char buffer[12];
+
+    snprintf(buffer, sizeof(buffer), "%lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60));
+    chip_add(chips, ICONS_COUNT, buffer, THEME_COLOUR_TEXT_DIM, false);
+}
 
 static uint32_t info_id = 0; // the caller of info (the database is read once a caller)
 static bool info_found = false;
@@ -212,11 +248,14 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
         draw_text_fitted(x, TOP_Y, channel_name, &font_roboto17_bold, width - lx, THEME_COLOUR_TEXT);
     }
 
-    call_font = callsign_font(callsign, width);
-    draw_text(x, CALLSIGN_Y + (font_roboto44_bold.ascent - call_font->ascent), callsign, call_font, FONT_ALIGN_LEFT,
+    // The caller's card: the callsign large, the lines known under it
+    const int32_t in_width = FB_WIDTH - WIDGET_SAFE - 8 - IN_X;
+
+    card_draw(CARD_Y, CARD_Y + CARD_H, CARD_RADIUS, true, theme_colour(THEME_COLOUR_RX));
+    call_font = callsign_font(callsign, in_width);
+    draw_text(IN_X, CALLSIGN_Y + (font_roboto44_bold.ascent - call_font->ascent), callsign, call_font, FONT_ALIGN_LEFT,
               THEME_COLOUR_TEXT);
 
-    // The caller's lines known
     look_up(call->source);
     details[DETAIL_NAME] = rest;
     place[0] = '\0';
@@ -226,48 +265,32 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
     }
     details[DETAIL_PLACE] = place;
     details[DETAIL_COUNTRY] = country;
-    location[0] = '\0';
-    if (call->has_location) { // the caller's position (ETSI GPS Info LC): distance and direction, or coordinates
-        position_format(location, sizeof(location), call->latitude_e5, call->longitude_e5);
-    }
-    details[DETAIL_POSITION] = location;
-
     for (int i = 0; i < DETAILS; i++) {
-        const font_t *font = DETAIL_FONTS[i];
-        int32_t tx = x;
-
-        if (i == DETAIL_POSITION) { // its pin always, lit when the call carries the position
-            tx += icons_draw(x, DETAIL_Y[i] + ((font->line_height - ICONS_SIZE) / 2), ICONS_LOCATION,
-                             (details[i][0] ? THEME_COLOUR_RX : THEME_COLOUR_OFF)) +
-                  6;
-            if (details[i][0] && (font_text_width(font, location) > (x + width - tx))) {
-                position_format_short(location, sizeof(location), call->latitude_e5, call->longitude_e5);
-            }
-        }
         if (details[i][0]) {
-            draw_text_fitted(tx, DETAIL_Y[i], details[i], font, x + width - tx, DETAIL_COLOURS[i]);
+            draw_text_fitted(IN_X, DETAIL_Y[i], details[i], DETAIL_FONTS[i], in_width, DETAIL_COLOURS[i]);
         }
     }
 
-    draw_hline(x, SEPARATOR_Y, width, THEME_COLOUR_LINE);
-    lx = x + icons_draw(x, TG_Y + 5, (private_call ? ICONS_CONTACT : ICONS_TALKGROUP), THEME_COLOUR_TEXT_LABEL) + 8;
-    int32_t tg_end = x + width;
+    // The chips: the talk group (its name, the number after it), the call's time, the NAC / RAN (tg_right)
+    chips_t chips = {.x = WIDGET_SAFE, .y = CARD_Y + CARD_H + CHIPS_GAP};
 
-    if (tg_right) { // P25: the NAC of the call, right
-        draw_text(x + width, TG_Y + 2, tg_right, &font_roboto17, FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_LABEL);
-        tg_end -= font_text_width(&font_roboto17, tg_right) + 10;
+    chip_add(&chips, (private_call ? ICONS_CONTACT : ICONS_TALKGROUP), (tg_name[0] ? tg_name : line), THEME_COLOUR_RX,
+             true);
+    if (tg_name[0]) {
+        chip_add(&chips, ICONS_COUNT, line, THEME_COLOUR_TEXT_DIM, false);
     }
-    if (tg_name[0]) { // its contact: the name, the number after it in small (as the channel screen)
-        int32_t number_width = font_text_width(&font_roboto17, line) + 10;
-        int32_t name_width = font_text_width(&font_roboto20, tg_name);
+    chip_add_time(&chips);
+    chip_add(&chips, ICONS_COUNT, tg_right, THEME_COLOUR_TEXT_DIM, false);
 
-        if (name_width > (tg_end - lx - number_width)) {
-            name_width = tg_end - lx - number_width;
+    // The caller's position (ETSI GPS Info LC), when the call carries it: distance and direction, or coordinates
+    if (call->has_location) {
+        int32_t px = x + icons_draw(x, POSITION_Y, ICONS_LOCATION, THEME_COLOUR_RX) + 6;
+
+        position_format(location, sizeof(location), call->latitude_e5, call->longitude_e5);
+        if (font_text_width(&font_roboto17, location) > (x + width - px)) {
+            position_format_short(location, sizeof(location), call->latitude_e5, call->longitude_e5);
         }
-        draw_text_fitted(lx, TG_Y, tg_name, &font_roboto20, name_width, THEME_COLOUR_TEXT);
-        draw_text(lx + name_width + 10, TG_Y + 2, line, &font_roboto17, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
-    } else {
-        draw_text_fitted(lx, TG_Y, line, &font_roboto20, tg_end - lx, THEME_COLOUR_TEXT);
+        draw_text_fitted(px, POSITION_Y + 1, location, &font_roboto17, x + width - px, THEME_COLOUR_TEXT_SECOND);
     }
 
     s_meter_draw(S_METER_Y, &meter);
@@ -323,20 +346,16 @@ static void draw_callsign_call(const char *mode, const char *src, const char *to
     if (channel_name && channel_name[0]) {
         draw_text_fitted(x, TOP_Y, channel_name, &font_roboto17_bold, width, THEME_COLOUR_TEXT);
     }
-    call_font = callsign_font(callsign, width);
-    draw_text(x, CALLSIGN_Y + (font_roboto44_bold.ascent - call_font->ascent), callsign, call_font, FONT_ALIGN_LEFT,
+    card_draw(CARD_Y, CARD_Y + CARD_H_SHORT, CARD_RADIUS, true, theme_colour(THEME_COLOUR_RX));
+    call_font = callsign_font(callsign, FB_WIDTH - WIDGET_SAFE - 8 - IN_X);
+    draw_text(IN_X, CALLSIGN_Y + (font_roboto44_bold.ascent - call_font->ascent), callsign, call_font, FONT_ALIGN_LEFT,
               src[0] ? THEME_COLOUR_TEXT : THEME_COLOUR_TEXT_LABEL);
 
-    draw_hline(x, SEPARATOR_Y, width, THEME_COLOUR_LINE);
-    int32_t lx = x + icons_draw(x, TG_Y + 5, ICONS_TALKGROUP, THEME_COLOUR_TEXT_LABEL) + 8;
-    int32_t right = x + width;
-    if (to_right) {
-        draw_text(right, TG_Y + 2, to_right, &font_roboto17, FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_LABEL);
-        right -= 80;
-    }
-    if (to[0]) {
-        draw_text_fitted(lx, TG_Y, to, &font_roboto20, right - lx, THEME_COLOUR_TEXT);
-    }
+    // The chips: to whom, the call's time, the DG-ID or the repeater (to_right)
+    chips_t chips = {.x = WIDGET_SAFE, .y = CARD_Y + CARD_H_SHORT + CHIPS_GAP};
+    chip_add(&chips, ICONS_TALKGROUP, to, THEME_COLOUR_RX, true);
+    chip_add_time(&chips);
+    chip_add(&chips, ICONS_COUNT, to_right, THEME_COLOUR_TEXT_DIM, false);
     s_meter_draw(S_METER_Y, &meter);
     bottom_bar_draw(&bottom);
 }

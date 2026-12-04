@@ -95,6 +95,37 @@ static int32_t corner_coverage(int32_t dx_q, int32_t dy_q, int32_t r_q)
     return ((outer - d2) * 256) / (outer - inner);
 }
 
+// Columns [x0, x1) of a row in colour at alpha: a fill when opaque, else blended pixel by pixel
+static void span(int32_t x0, int32_t x1, int32_t yy, uint16_t colour, int32_t alpha)
+{
+    if (x0 >= x1) {
+        return;
+    }
+    if (alpha >= FB_ALPHA_OPAQUE) {
+        fb_fill(x0, yy, x1, yy + 1, colour);
+        return;
+    }
+    for (int32_t xx = x0; xx < x1; xx++) {
+        fb_blend_pixel(xx, yy, colour, alpha);
+    }
+}
+
+// The corner pixels [from, to) of a row: dx of each from the corner's centre (quarter pixels), its coverage
+static void corner_pixels(int32_t from, int32_t to, int32_t centre_q, int32_t dy, int32_t r, int32_t yy,
+                          uint16_t colour, int32_t alpha)
+{
+    for (int32_t xx = from; xx < to; xx++) {
+        int32_t dx = (xx * 4) + 2 - centre_q;
+        int32_t cover = corner_coverage((dx < 0) ? -dx : dx, dy, r * 4);
+
+        if (cover > 0) {
+            fb_blend_pixel(xx, yy, colour, (alpha * cover) >> 8);
+        }
+    }
+}
+
+// Each row: the corners' pixels worked out one by one, the run between them filled at once (a card is mostly the
+// run: drawing it pixel by pixel took a frame from 28 to over 100 ms)
 void paint_round_rect_cols(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t colour, int32_t alpha,
                            int32_t clip_x0, int32_t clip_x1)
 {
@@ -113,25 +144,13 @@ void paint_round_rect_cols(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r
         } else if (yy >= (y + h - r)) {
             dy = (yy - (y + h - r)) * 4 + 2;
         }
-        for (int32_t xx = cx0; xx < cx1; xx++) {
-            int32_t cover = 256;
-
-            if (dy != 0) {
-                int32_t dx = 0;
-
-                if (xx < (x + r)) {
-                    dx = ((x + r) - xx) * 4 - 2;
-                } else if (xx >= (x + w - r)) {
-                    dx = (xx - (x + w - r)) * 4 + 2;
-                }
-                if (dx != 0) {
-                    cover = corner_coverage(dx, dy, r * 4);
-                }
-            }
-            if (cover > 0) {
-                fb_blend_pixel(xx, yy, colour, (alpha * cover) >> 8);
-            }
+        if (dy == 0) {
+            span(cx0, cx1, yy, colour, alpha);
+            continue;
         }
+        corner_pixels(cx0, MIN(x + r, cx1), (x + r) * 4, dy, r, yy, colour, alpha);
+        span(MAX(x + r, cx0), MIN(x + w - r, cx1), yy, colour, alpha);
+        corner_pixels(MAX(x + w - r, cx0), cx1, (x + w - r) * 4, dy, r, yy, colour, alpha);
     }
 }
 

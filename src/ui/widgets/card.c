@@ -36,6 +36,7 @@
 #include "widgets.h"
 
 #define CHIP_PADDING 9
+#define CHIP_RADIUS  6 // small corners, as the cards' (a pill's looked out of place under them)
 #define CHIP_GAP     6
 #define CHIP_TINT    3 // of FB_ALPHA_OPAQUE: the chip's box, a tint of its colour
 
@@ -49,14 +50,24 @@ void card_draw(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t e
     }
 }
 
+static int32_t icon_width(icons_id_t icon)
+{
+    return (icon == ICONS_COUNT) ? 0 : (((icon == ICONS_SQUELCH) ? ICONS_SQUELCH_WIDTH : ICONS_WIDTH) + 3);
+}
+
+int32_t chip_width(icons_id_t icon, const char *text, const font_t *font)
+{
+    return icon_width(icon) + font_text_width(font, text) + (2 * CHIP_PADDING);
+}
+
 int32_t chip_draw_icon(int32_t x, int32_t y, icons_id_t icon, const char *text, const font_t *font,
                        theme_colour_t colour, bool strong)
 {
     theme_colour_t fg = strong ? colour : THEME_COLOUR_TEXT_LABEL;
-    int32_t icon_w = (icon == ICONS_COUNT) ? 0 : (((icon == ICONS_SQUELCH) ? ICONS_SQUELCH_WIDTH : ICONS_WIDTH) + 3);
-    int32_t w = icon_w + font_text_width(font, text) + (2 * CHIP_PADDING);
+    int32_t icon_w = icon_width(icon);
+    int32_t w = chip_width(icon, text, font);
 
-    paint_round_rect(x, y, w, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_HEIGHT / 2, theme_colour(colour), CHIP_TINT);
+    paint_round_rect(x, y, w, WIDGET_CHIP_HEIGHT, CHIP_RADIUS, theme_colour(colour), CHIP_TINT);
     if (icon != ICONS_COUNT) {
         icons_draw(x + CHIP_PADDING - 2, y + ((WIDGET_CHIP_HEIGHT - ICONS_SIZE) / 2), icon, fg);
     }

@@ -68,6 +68,28 @@ static uint16_t RAM_CODE blend(uint16_t fg, uint16_t bg, int32_t alpha)
     return __builtin_bswap16((r << 11) | (g << 5) | b);
 }
 
+// blend() of the last foreground over the last background at each alpha, worked out once: text and shapes are drawn
+// over a plain background (a card, a band), the same pair pixel after pixel (each blend pulled apart and put back the
+// three channels: the frequency digits and the status bar took half of a frame)
+static uint16_t cache_fg = 0;
+static uint16_t cache_bg = 0;
+static uint32_t cache_valid = 0; // bit per alpha
+static uint16_t cache[FB_ALPHA_OPAQUE + 1];
+
+static inline uint16_t RAM_CODE blend_cached(uint16_t fg, uint16_t bg, int32_t alpha)
+{
+    if ((fg != cache_fg) || (bg != cache_bg)) {
+        cache_fg = fg;
+        cache_bg = bg;
+        cache_valid = 0;
+    }
+    if ((cache_valid & (1UL << alpha)) == 0) {
+        cache[alpha] = blend(fg, bg, alpha);
+        cache_valid |= (1UL << alpha);
+    }
+    return cache[alpha];
+}
+
 void fb_strip_begin(int32_t strip)
 {
     strip_top = strip * FB_STRIP_HEIGHT;
@@ -125,7 +147,7 @@ void RAM_CODE fb_blend_pixel(int32_t x, int32_t y, uint16_t colour, int32_t alph
 
     uint16_t *p = pixel(x, y);
 
-    *p = (alpha >= FB_ALPHA_OPAQUE) ? colour : blend(colour, *p, alpha);
+    *p = (alpha >= FB_ALPHA_OPAQUE) ? colour : blend_cached(colour, *p, alpha);
 }
 
 void RAM_CODE fb_draw_row(int32_t x, int32_t y, const uint16_t *pixels, int32_t w)
@@ -153,7 +175,7 @@ static inline void RAM_CODE level_pixel(uint16_t *p, uint16_t colour, uint32_t l
     } else if (level >= 15) {
         *p = colour;
     } else {
-        *p = blend(colour, *p, (int32_t)((level * FB_ALPHA_OPAQUE) / 15));
+        *p = blend_cached(colour, *p, (int32_t)((level * FB_ALPHA_OPAQUE) / 15));
     }
 }
 

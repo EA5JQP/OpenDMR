@@ -31,10 +31,14 @@
  */
 
 #include "radio.h"
+#include "systime.h"
 #include "ui.h"
 #include "frame_values.h"
 
-// A value of type T read from live(&value) once per frame (ui_frame()), its result kept with it
+static uint32_t call_started_ms; // when a call was first shown (frame_call_seconds())
+
+// A value of type T read from live(&value) once per frame (ui_frame()), its result kept with it; a call found after
+// none: its time starts
 #define FRAME_CALL(name, type, live)                                                                                   \
     bool name(type *out)                                                                                               \
     {                                                                                                                  \
@@ -44,9 +48,14 @@
         static type value;                                                                                             \
                                                                                                                        \
         if (!read || (frame != ui_frame())) {                                                                          \
+            bool was = read && found;                                                                                  \
+                                                                                                                       \
             found = live(&value);                                                                                      \
             frame = ui_frame();                                                                                        \
             read = true;                                                                                               \
+            if (found && !was) {                                                                                       \
+                call_started_ms = systime_get_ms();                                                                    \
+            }                                                                                                          \
         }                                                                                                              \
         *out = value;                                                                                                  \
         return found;                                                                                                  \
@@ -71,6 +80,18 @@ int frame_signal_dbm(void)
         read = true;
     }
     return value;
+}
+
+uint32_t frame_call_seconds(void)
+{
+    static uint32_t frame = 0;
+    static uint32_t seconds;
+
+    if (frame != ui_frame()) {
+        frame = ui_frame();
+        seconds = (systime_get_ms() - call_started_ms) / 1000;
+    }
+    return seconds;
 }
 
 bool frame_receiving(void)

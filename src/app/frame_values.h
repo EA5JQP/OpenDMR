@@ -50,5 +50,7 @@ bool frame_nxdn_call(nxdn_call_t *out);
 bool frame_m17_call(m17_call_t *out);
 bool frame_ysf_call(ysf_call_t *out);
 bool frame_dstar_call(dstar_call_t *out);
+// Seconds since the call shown was found (by one of the above, after none): the call panel's time
+uint32_t frame_call_seconds(void);
 
 #endif
