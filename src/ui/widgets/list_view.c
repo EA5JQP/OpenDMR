@@ -44,9 +44,6 @@
 #define TILE_HEIGHT  24
 #define TILE_RADIUS  7
 #define TILE_GAP     10 // after the tile
-#define SWITCH_W     34
-#define SWITCH_H     18
-#define SWITCH_KNOB  14
 #define ARROW_W      5  // a chevron: 5 wide, 9 high
 #define ARROW_GAP    6  // between a chevron and the value
 #define LEVEL_W      56 // the percentage's bar
@@ -77,18 +74,6 @@ static int32_t draw_tile(int32_t x, int32_t y, int32_t h, icons_id_t icon)
     return tile_draw(x, y + ((h - TILE_HEIGHT) / 2), TILE_WIDTH, TILE_HEIGHT, TILE_RADIUS, icon) + TILE_GAP;
 }
 
-// On / Off as a switch, right aligned at right: the receive colour with the knob on the right, or the dim text colour
-// with it on the left
-static void draw_switch(int32_t right, int32_t y, bool on)
-{
-    int32_t x = right - SWITCH_W;
-    int32_t kx = on ? (x + SWITCH_W - 2 - SWITCH_KNOB) : (x + 2);
-
-    paint_round_rect(x, y, SWITCH_W, SWITCH_H, SWITCH_H / 2, theme_colour(on ? THEME_COLOUR_RX : THEME_COLOUR_TEXT_DIM),
-                     FB_ALPHA_OPAQUE);
-    paint_round_rect(kx, y + 2, SWITCH_KNOB, SWITCH_KNOB, SWITCH_KNOB / 2, paint_rgb(0xFFFFFF), FB_ALPHA_OPAQUE);
-}
-
 // A chevron, 2 px thick, pointing left or right, centred on cy from x (ARROW_W wide)
 static void draw_chevron(int32_t x, int32_t cy, bool left, theme_colour_t colour)
 {
@@ -101,13 +86,22 @@ static void draw_chevron(int32_t x, int32_t cy, bool left, theme_colour_t colour
     draw_fill_rect(left ? x : (x + ARROW_W - 2), cy, 2, 1, colour);
 }
 
-// A switch's value: 1 on, 0 off; -1 not a switch
-static int switch_value(const list_view_row_t *data)
+// A value that is a percentage ("80%"): its number, 0 - 100; -1 another value
+static int percentage(const char *value)
 {
-    if (!data->is_switch || !data->value) {
+    int n = 0;
+    const char *c = value;
+
+    if (!value || !*value) {
         return -1;
     }
-    return (strcmp(data->value, text(TEXT_ON)) == 0) ? 1 : 0;
+    for (; (*c >= '0') && (*c <= '9'); c++) {
+        n = (n * 10) + (*c - '0');
+        if (n > 100) {
+            return -1;
+        }
+    }
+    return ((c != value) && (c[0] == '%') && (c[1] == '\0')) ? n : -1;
 }
 
 // Bytes of the UTF-8 character starting with c
@@ -204,7 +198,7 @@ void list_view_draw_row(int32_t row, const list_view_row_t *data)
     theme_colour_t name_colour = (data->dimmed ? THEME_COLOUR_TEXT_DIM : THEME_COLOUR_TEXT);
     theme_colour_t value_colour = (data->changed ? THEME_COLOUR_ACCENT : THEME_COLOUR_TEXT_LABEL);
     bool arrows = data->selected && data->adjustable && (data->cursor <= 0) && !data->swatch;
-    int on = switch_value(data);
+    int on = (data->is_bool && (data->cursor <= 0)) ? switch_value(data->value) : -1; // a bool: a switch
 
     if ((row < 0) || (row >= LIST_VIEW_ROWS)) {
         return;
@@ -224,8 +218,7 @@ void list_view_draw_row(int32_t row, const list_view_row_t *data)
     const font_t *name_font = font;
 
     if (on >= 0) {
-        draw_switch(right, y + ((LIST_VIEW_ROW_HEIGHT - SWITCH_H) / 2), (on == 1));
-        name_right = right - SWITCH_W - NAME_GAP;
+        name_right = switch_draw(right, y + ((LIST_VIEW_ROW_HEIGHT - SWITCH_HEIGHT) / 2), (on == 1)) - NAME_GAP;
     } else if (data->value && arrows) {
         // the value the keys change: between arrows, in the text colour (the accent one changed)
         int32_t cy = y + (LIST_VIEW_ROW_HEIGHT / 2);
@@ -251,11 +244,13 @@ void list_view_draw_row(int32_t row, const list_view_row_t *data)
         draw_value(right, text_y + (font->ascent - value_font->ascent), data, value_font, value_colour,
                    THEME_COLOUR_ACCENT);
         name_right = right - width - NAME_GAP;
-        if (data->has_level && ((name_right - LEVEL_W - NAME_GAP) > x)) {
+        int level = (data->cursor <= 0) ? percentage(data->value) : -1;
+
+        if ((level >= 0) && ((name_right - LEVEL_W - NAME_GAP) > x)) {
             // a percentage: its bar before it, the empty part faint, the filled one as the value
             int32_t bx = name_right - LEVEL_W;
             int32_t by = y + ((LIST_VIEW_ROW_HEIGHT - LEVEL_H) / 2);
-            int32_t fill = (LEVEL_W * MIN(data->level, 100)) / 100;
+            int32_t fill = (LEVEL_W * level) / 100;
 
             paint_round_rect(bx, by, LEVEL_W, LEVEL_H, LEVEL_H / 2, theme_colour(THEME_COLOUR_TEXT_DIM), LEVEL_ALPHA);
             if (fill > 0) {

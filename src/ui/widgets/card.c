@@ -33,7 +33,9 @@
 #include <string.h>
 #include "codeplug.h"
 #include "paint.h"
+#include <string.h>
 #include "widgets.h"
+#include "text.h"
 
 #define CHIP_PADDING 9
 #define CHIP_RADIUS  6 // small corners, as the cards' (a pill's looked out of place under them)
@@ -165,4 +167,25 @@ int32_t mode_box_draw(int32_t x, int32_t y, int32_t h, const char *mode, const f
     font_draw_text(x + (w / 2), y + ((h - font->line_height) / 2), mode, font, FONT_ALIGN_CENTER,
                    theme_colour(THEME_COLOUR_ON_ACCENT));
     return x + w;
+}
+
+#define SWITCH_KNOB 14
+
+int32_t switch_draw(int32_t right, int32_t y, bool on)
+{
+    int32_t x = right - SWITCH_WIDTH;
+    int32_t kx = on ? (x + SWITCH_WIDTH - 2 - SWITCH_KNOB) : (x + 2);
+
+    paint_round_rect(x, y, SWITCH_WIDTH, SWITCH_HEIGHT, SWITCH_HEIGHT / 2,
+                     theme_colour(on ? THEME_COLOUR_RX : THEME_COLOUR_TEXT_DIM), FB_ALPHA_OPAQUE);
+    paint_round_rect(kx, y + 2, SWITCH_KNOB, SWITCH_KNOB, SWITCH_KNOB / 2, paint_rgb(0xFFFFFF), FB_ALPHA_OPAQUE);
+    return x;
+}
+
+int switch_value(const char *value)
+{
+    if (!value) {
+        return -1;
+    }
+    return (strcmp(value, text(TEXT_ON)) == 0) ? 1 : ((strcmp(value, text(TEXT_OFF)) == 0) ? 0 : -1);
 }

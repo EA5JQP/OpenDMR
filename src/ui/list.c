@@ -171,24 +171,23 @@ static bool value_changed(const ui_item_t *item, const char *value)
     return false;
 }
 
+// A bool variable (a switch, list_view.c): a bit, a choice of Off and On, a custom item saying so
+static bool item_is_bool(const ui_item_t *item)
+{
+    const ui_choice_t *choice = item->target;
+
+    if (item->type == UI_ITEM_CUSTOM) {
+        return ((const ui_custom_t *)item->target)->is_bool;
+    }
+    return (item->type == UI_ITEM_BIT) || ((item->type == UI_ITEM_CHOICE) && (choice->count == 2) &&
+                                           (choice->options[0] == TEXT_OFF) && (choice->options[1] == TEXT_ON));
+}
+
 // Changed with LEFT / RIGHT (the arrows on the selected one): a choice, a number, a custom value with change()
 static bool item_adjustable(const ui_item_t *item)
 {
     return (item->type == UI_ITEM_CHOICE) || (item->type == UI_ITEM_NUMBER) ||
            ((item->type == UI_ITEM_CUSTOM) && ((const ui_custom_t *)item->target)->change);
-}
-
-// A number in "%": its place between its minimum and maximum, 0 - 100; false: not a percentage
-static bool item_level(const ui_item_t *item, uint8_t *level)
-{
-    const ui_number_t *number = item->target;
-
-    if ((item->type != UI_ITEM_NUMBER) || !number->unit || (strcmp(number->unit, "%") != 0) ||
-        (number->max <= number->min)) {
-        return false;
-    }
-    *level = (uint8_t)(((number_get(number) - number->min) * 100) / (number->max - number->min));
-    return true;
 }
 
 // LEFT (-1) / RIGHT (+1) on an item; true: it changed something to show. Before the list's first change, a copy of
@@ -226,15 +225,6 @@ static bool change_value(const ui_item_t *item, int direction, uint8_t modifiers
     }
     settings_changed();
     return true;
-}
-
-// On / off: shown as a switch (list_view.c): a bit, or a choice of Off and On
-static bool item_is_switch(const ui_item_t *item)
-{
-    const ui_choice_t *choice = item->target;
-
-    return (item->type == UI_ITEM_BIT) || ((item->type == UI_ITEM_CHOICE) && (choice->count == 2) &&
-                                           (choice->options[0] == TEXT_OFF) && (choice->options[1] == TEXT_ON));
 }
 
 // The left key does something on it: it opens a list or a screen, or it is an action (no value)
@@ -560,11 +550,10 @@ static void draw(void)
             .name = text(l->items[index].label),
             .value = format_value(&l->items[index], value, sizeof(value)),
             .selected = (index == selected),
-            .is_switch = item_is_switch(&l->items[index]),
             .adjustable = item_adjustable(&l->items[index]),
+            .is_bool = item_is_bool(&l->items[index]),
         };
 
-        data.has_level = item_level(&l->items[index], &data.level);
         data.changed = (editing == l) && value_changed(&l->items[index], data.value);
 
         list_view_draw_row(row, &data);

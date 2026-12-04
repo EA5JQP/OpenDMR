@@ -86,6 +86,7 @@ typedef struct {
     void (*format)(char *buffer, size_t size);
     void (*change)(int direction, uint8_t modifiers); // may be NULL
     void (*select)(void);                             // may be NULL
+    bool is_bool; // its variable is a bool (format() gives On or Off; N/A ...): a switch (list_view.c)
 } ui_custom_t;
 
 typedef struct {

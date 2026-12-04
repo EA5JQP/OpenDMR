@@ -459,9 +459,16 @@ static void change(int item, int direction, bool fast, uint8_t modifiers)
     }
 }
 
-static const char *yes_no(bool yes)
+static const char *on_off(bool on)
 {
-    return text(yes ? TEXT_YES : TEXT_NO);
+    return text(on ? TEXT_ON : TEXT_OFF);
+}
+
+// A bool of the channel: a switch (list_view.c)
+static bool item_is_bool(int item)
+{
+    return (item == ITEM_RX_ONLY) || (item == ITEM_P25_TRUNK) || (item == ITEM_ZONE_SKIP) || (item == ITEM_ALL_SKIP) ||
+           (item == ITEM_VOX) || (item == ITEM_BEEP) || (item == ITEM_ECO) || (item == ITEM_FORCE_DMO);
 }
 
 static void format_frequency(uint32_t frequency, char *out, size_t size)
@@ -638,16 +645,16 @@ static void format_item(int item, char *label, size_t label_size, char *out, siz
             }
             break;
         case ITEM_RX_ONLY:
-            snprintf(out, size, "%s", yes_no(edit->flag4 & FLAG4_RX_ONLY));
+            snprintf(out, size, "%s", on_off(edit->flag4 & FLAG4_RX_ONLY));
             break;
         case ITEM_P25_TRUNK:
-            snprintf(out, size, "%s", is_p25() ? yes_no(codeplug_channel_p25_trunk(edit)) : na);
+            snprintf(out, size, "%s", is_p25() ? on_off(codeplug_channel_p25_trunk(edit)) : na);
             break;
         case ITEM_ZONE_SKIP:
-            snprintf(out, size, "%s", yes_no(edit->flag4 & FLAG4_ZONE_SKIP));
+            snprintf(out, size, "%s", on_off(edit->flag4 & FLAG4_ZONE_SKIP));
             break;
         case ITEM_ALL_SKIP:
-            snprintf(out, size, "%s", yes_no(edit->flag4 & FLAG4_ALL_SKIP));
+            snprintf(out, size, "%s", on_off(edit->flag4 & FLAG4_ALL_SKIP));
             break;
         case ITEM_VOX:
             snprintf(label, label_size, "%s", text(TEXT_VOX));
@@ -674,10 +681,10 @@ static void format_item(int item, char *label, size_t label_size, char *out, siz
             }
             break;
         case ITEM_BEEP:
-            snprintf(out, size, "%s", yes_no(!(edit->libre_dmr_flag1 & FLAG1_NO_BEEP)));
+            snprintf(out, size, "%s", on_off(!(edit->libre_dmr_flag1 & FLAG1_NO_BEEP)));
             break;
         case ITEM_ECO:
-            snprintf(out, size, "%s", yes_no(!(edit->libre_dmr_flag1 & FLAG1_NO_ECO)));
+            snprintf(out, size, "%s", on_off(!(edit->libre_dmr_flag1 & FLAG1_NO_ECO)));
             break;
         case ITEM_TA_TX_TS1:
         case ITEM_TA_TX_TS2: {
@@ -700,7 +707,7 @@ static void format_item(int item, char *label, size_t label_size, char *out, siz
             }
             break;
         case ITEM_FORCE_DMO:
-            snprintf(out, size, "%s", (fm ? na : yes_no(edit->libre_dmr_flag1 & FLAG1_FORCE_DMO)));
+            snprintf(out, size, "%s", (fm ? na : on_off(edit->libre_dmr_flag1 & FLAG1_FORCE_DMO)));
             break;
         default:
             break;
@@ -924,6 +931,20 @@ static void draw_entry(int item)
     bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_DELETE));
 }
 
+// The item's value differs from the one it had when the screen was entered (the copy kept to put back): in the accent
+// colour, as a settings list's
+static bool value_changed(int item, const char *value)
+{
+    codeplug_channel_t *now = edit;
+    char label[VALUE_SIZE];
+    char before[VALUE_SIZE * 2];
+
+    edit = &original; // format_item() shows edit's
+    format_item(item, label, sizeof(label), before, sizeof(before));
+    edit = now;
+    return strcmp(before, value) != 0;
+}
+
 static void draw(void)
 {
     int current = *selected();
@@ -958,6 +979,9 @@ static void draw(void)
             .name = label,
             .value = value,
             .selected = (item == current),
+            .adjustable = (item != ITEM_NAME) && (item != ITEM_DMR_ID) && (strcmp(value, text(TEXT_N_A)) != 0),
+            .is_bool = item_is_bool(item),
+            .changed = value_changed(item, value),
             .cursor =
                 (((item == ITEM_NAME) && (item == current) && name_editable) ? text_entry_cursor(&name_entry, 0) : 0),
         };

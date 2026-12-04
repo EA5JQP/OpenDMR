@@ -69,6 +69,13 @@ int32_t chip_width(icons_id_t icon, const char *text, const font_t *font); // wi
 // mode (what follows it doesn't move when it changes): the bottom bar, the dual watch. Returns the x after it
 int32_t mode_box_draw(int32_t x, int32_t y, int32_t h, const char *mode, const font_t *font);
 int32_t mode_box_width(const font_t *font);
+// A switch, on (the receive colour, the knob right) or off (dim, the knob left), right aligned at right from y; returns
+// its left x
+#define SWITCH_WIDTH  34
+#define SWITCH_HEIGHT 18
+int32_t switch_draw(int32_t right, int32_t y, bool on);
+// A bool's value as a switch: 1 On, 0 Off (text(TEXT_ON / TEXT_OFF)), -1 another one (N/A ...: shown as text)
+int switch_value(const char *value);
 // A band of the screen's full width in colour: a lighter top (the status bar) or a darker bottom (the bottom bars)
 void band_draw(int32_t y, int32_t h, uint16_t colour, bool lighter_top);
 // An icon white on a rounded tile of its own colour (the menus, the titles); returns the x after it
@@ -210,10 +217,9 @@ typedef struct {
                      // text when it is the length); 0: no cursor
     bool small_value; // the value a size smaller (a list of long values: key combinations)
     bool swatch;     // a colour box on the right (after the value): a frame, filled by list_view_fill_swatch()
-    bool is_switch;  // on / off: the value (text(TEXT_ON) or not) shown as a switch
-    bool adjustable; // LEFT / RIGHT change the value: selected, it gets arrows on its sides
-    bool has_level;  // a percentage: a small bar before the value, filled to level
-    uint8_t level;   // 0 - 100
+    bool adjustable; // LEFT / RIGHT change the value: selected, it gets arrows on its sides (a value "N%": a bar
+                     // before it, whatever the list)
+    bool is_bool;    // the value is a bool variable's: shown as a switch while it is On or Off (not N/A ...)
     bool changed;    // changed, not confirmed yet (OK / Cancel): in the accent colour
 } list_view_row_t;
 

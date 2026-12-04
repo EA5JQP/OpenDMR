@@ -621,16 +621,15 @@ static void draw(void)
         char value[VALUE_SIZE];
         const char *shown = format_item((item_t)m->items[index], name, sizeof(name), value, sizeof(value));
 
-        // the on / off ones as switches (the lockout's Off is one of three values: not one)
+        // the bool ones: switches (the lockout's Off is one of three values: not one)
         item_t it = (item_t)m->items[index];
-        bool on_off_item = (it == QM_CC_SCAN) || (it == QM_TS_FILTER) || (it == QM_DUAL_WATCH) ||
-                           (it == QM_TALKAROUND) || (it == QM_DISTANCE_SORT);
         list_view_row_t data = {
             .icon = ICONS_COUNT,
             .name = name,
             .value = shown,
             .selected = (index == selected),
-            .is_switch = on_off_item && ((shown == text(TEXT_ON)) || (shown == text(TEXT_OFF))),
+            .is_bool = (it == QM_CC_SCAN) || (it == QM_TS_FILTER) || (it == QM_DUAL_WATCH) || (it == QM_TALKAROUND) ||
+                       (it == QM_DISTANCE_SORT),
         };
 
         list_view_draw_row(row, &data);
