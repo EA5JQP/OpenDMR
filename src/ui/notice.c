@@ -43,9 +43,9 @@
 #include "fonts.h"
 #include "ui.h"
 
-#define WIDTH_MIN   150
+#define WIDTH_MIN   180
 #define WIDTH_MAX   (FB_WIDTH - (2 * WIDGET_SAFE))
-#define PADDING_X   14
+#define PADDING_X   20
 #define PADDING_TOP 14
 #define PADDING_BOT 12
 #define ICON_H      44 // the kind's badge: a circle of its colour, the icon white in it
