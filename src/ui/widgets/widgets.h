@@ -65,9 +65,10 @@ int32_t chip_draw(int32_t x, int32_t y, const char *text, const font_t *font, th
 int32_t chip_draw_icon(int32_t x, int32_t y, icons_id_t icon, const char *text, const font_t *font,
                        theme_colour_t colour, bool strong);
 int32_t chip_width(icons_id_t icon, const char *text, const font_t *font); // without the gap after it
-// The colour of a mode's chip (the bottom bar, the dual watch): not the theme's, the same on all of them
-uint16_t mode_colour(uint8_t mode);
-uint16_t mode_colour_by_name(const char *name); // codeplug_mode_name()'s
+// A mode's name (codeplug_mode_name()) on a box of the accent colour, small corners as the chips', as wide for every
+// mode (what follows it doesn't move when it changes): the bottom bar, the dual watch. Returns the x after it
+int32_t mode_box_draw(int32_t x, int32_t y, int32_t h, const char *mode, const font_t *font);
+int32_t mode_box_width(const font_t *font);
 // A band of the screen's full width in colour: a lighter top (the status bar) or a darker bottom (the bottom bars)
 void band_draw(int32_t y, int32_t h, uint16_t colour, bool lighter_top);
 // An icon white on a rounded tile of its own colour (the menus, the titles); returns the x after it
@@ -97,7 +98,7 @@ void bars_set_locked(bool locked);
 // ui_title_icon()), the position on the right, e.g. "4/9" (NULL: none)
 void bars_draw_title(const char *title, const char *position);
 
-// The mode's bar (the home screens' bottom): the mode on a pill of its colour, then items
+// The mode's bar (the home screens' bottom): the mode on a box of the accent colour (one width for all), then items
 typedef struct {
     const char *mode;  // "DMR", "FM"
     const char *item1; // e.g. "5W"

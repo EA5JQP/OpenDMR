@@ -117,28 +117,6 @@ void band_draw(int32_t y, int32_t h, uint16_t colour, bool lighter_top)
     paint_vgradient(0, y, FB_WIDTH, h, lighter_top ? edge : colour, lighter_top ? colour : edge);
 }
 
-uint16_t mode_colour_by_name(const char *name)
-{
-    for (uint8_t mode = 0; mode <= CODEPLUG_MODE_DSTAR; mode++) {
-        if (strcmp(codeplug_mode_name(mode), name) == 0) {
-            return mode_colour(mode);
-        }
-    }
-    return mode_colour(CODEPLUG_MODE_FM);
-}
-
-uint16_t mode_colour(uint8_t mode)
-{
-    static const uint32_t rgb[] = {
-        [CODEPLUG_MODE_FM] = 0x2BB3A3,    [CODEPLUG_MODE_DMR] = 0xE8772E, [CODEPLUG_MODE_AM] = 0x8E8E93,
-        [CODEPLUG_MODE_USB] = 0x8E8E93,   [CODEPLUG_MODE_LSB] = 0x8E8E93, [CODEPLUG_MODE_P25] = 0x5B7CFA,
-        [CODEPLUG_MODE_NXDN] = 0xB15BD6,  [CODEPLUG_MODE_M17] = 0xD4A017, [CODEPLUG_MODE_YSF] = 0x3FA34D,
-        [CODEPLUG_MODE_DSTAR] = 0xD9467A,
-    };
-
-    return paint_rgb((mode < (sizeof(rgb) / sizeof(rgb[0]))) ? rgb[mode] : rgb[CODEPLUG_MODE_FM]);
-}
-
 // The tiles' colours by icon (the same on every theme, as the modes' colours)
 static uint32_t tile_rgb(icons_id_t icon)
 {
@@ -161,5 +139,30 @@ int32_t tile_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, ic
 {
     paint_round_rect(x, y, w, h, radius, paint_rgb(tile_rgb(icon)), FB_ALPHA_OPAQUE);
     icons_draw(x + ((w - ICONS_WIDTH) / 2), y + ((h - ICONS_SIZE) / 2), icon, THEME_COLOUR_WHITE);
+    return x + w;
+}
+
+#define MODE_BOX_RADIUS 6 // as the chips'
+#define MODE_BOX_PAD    8 // each side of the widest name
+
+int32_t mode_box_width(const font_t *font)
+{
+    int32_t width = 0;
+
+    for (uint8_t mode = 0; mode < CODEPLUG_MODES; mode++) {
+        int32_t w = font_text_width(font, codeplug_mode_name(mode));
+
+        width = (w > width) ? w : width;
+    }
+    return width + (2 * MODE_BOX_PAD);
+}
+
+int32_t mode_box_draw(int32_t x, int32_t y, int32_t h, const char *mode, const font_t *font)
+{
+    int32_t w = mode_box_width(font);
+
+    paint_round_rect(x, y, w, h, MODE_BOX_RADIUS, theme_colour(THEME_COLOUR_ACCENT), FB_ALPHA_OPAQUE);
+    font_draw_text(x + (w / 2), y + ((h - font->line_height) / 2), mode, font, FONT_ALIGN_CENTER,
+                   theme_colour(THEME_COLOUR_ON_ACCENT));
     return x + w;
 }

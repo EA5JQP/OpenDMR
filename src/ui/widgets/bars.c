@@ -143,8 +143,7 @@ void bars_draw_status(const bars_status_t *data)
     }
 }
 
-#define MODE_PILL_HEIGHT 22
-
+#define MODE_BOX_HEIGHT 22
 // "@" while the APRS beaconing is on (SK1 + 1), at the bottom right, before the right-aligned item
 static void draw_aprs_mark(int32_t right, int32_t y)
 {
@@ -172,15 +171,10 @@ void bars_draw_mode(const bars_mode_t *data)
     band_draw(WIDGET_BOTTOM_BAR_TOP, FB_HEIGHT - WIDGET_BOTTOM_BAR_TOP, theme_colour(THEME_COLOUR_PANEL), false);
 
     if (data->mode) {
-        // the mode on a pill of its colour (the same on every theme: card.c)
-        int32_t w = font_text_width(&font_roboto17_bold, data->mode) + 16;
-        int32_t top = bar_top + ((bar_height - MODE_PILL_HEIGHT) / 2);
-
-        paint_round_rect(x, top, w, MODE_PILL_HEIGHT, MODE_PILL_HEIGHT / 2, mode_colour_by_name(data->mode),
-                         FB_ALPHA_OPAQUE);
-        font_draw_text(x + 8, top + ((MODE_PILL_HEIGHT - font_roboto17_bold.line_height) / 2), data->mode,
-                       &font_roboto17_bold, FONT_ALIGN_LEFT, paint_rgb(0xFFFFFF));
-        x += w + 12;
+        // the mode on its box (card.c: the accent colour, one width for all modes)
+        x = mode_box_draw(x, bar_top + ((bar_height - MODE_BOX_HEIGHT) / 2), MODE_BOX_HEIGHT, data->mode,
+                          &font_roboto17_bold) +
+            12;
     }
 
     if (data->item1) {

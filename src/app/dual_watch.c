@@ -97,7 +97,7 @@
 #define SQUELCH_PERCENT_STEP 5
 
 // A path on a card (widgets.h): its edge in the receive colour while it receives, else in the accent colour when it is
-// the selected one. Its lines, from the card's top (#220): the header (CH n; the transmit tag, the mode's pill and the
+// the selected one. Its lines, from the card's top (#220): the header (CH n; the transmit tag, the mode's box and the
 // power on the right), the name large, the frequencies, the detail (TS / TG or the tones; the squelch on the right),
 // the S meter's bar. A row left out (the frequencies hidden by the display options) gives its room to the name
 #define CARD_TOP    38
@@ -688,34 +688,23 @@ static void draw_panel(int i, int tx)
         }
     }
 
-    // The header: CH n or VFO (a call: the path's name); on the right the power and the mode's pill (a known caller:
+    // The header: CH n or VFO (a call: the path's name); on the right the power and the mode's box (a known caller:
     // the ID instead), then the transmit path's tag, white on the transmit colour, in a place of its own
     const int32_t header_y = rows[ROW_HEADER].y;
-    const font_t *small = &font_roboto14;
+    const int32_t text_y = header_y - 1; // roboto17: 21 rows on the 20 of the header
+    const font_t *small = &font_roboto17;
 
-    if (caller) {
-        snprintf(buffer, sizeof(buffer), "%s", p->name);
-    } else if (p->vfo) {
-        snprintf(buffer, sizeof(buffer), "VFO");
-    } else {
-        snprintf(buffer, sizeof(buffer), "CH %d", path_ref(i));
-    }
-    draw_text(x, header_y + 1, buffer, small, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
     if (known) {
         snprintf(buffer, sizeof(buffer), "ID %lu", (unsigned long)call.source);
         right -= font_text_width(small, buffer);
-        draw_text(right, header_y + 1, buffer, small, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
+        draw_text(right, text_y, buffer, small, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
     } else {
-        const char *mode = codeplug_mode_name(ch->mode);
-        int32_t w = font_text_width(&font_roboto14, mode) + 12;
-
         right -= font_text_width(small, bars_power_label((power < 10) ? power : 9));
-        draw_text(right, header_y + 1, bars_power_label((power < 10) ? power : 9), small, FONT_ALIGN_LEFT,
+        draw_text(right, text_y, bars_power_label((power < 10) ? power : 9), small, FONT_ALIGN_LEFT,
                   THEME_COLOUR_TEXT_LABEL);
-        right -= w + 8;
-        paint_round_rect(right, header_y, w, PILL_HEIGHT, PILL_HEIGHT / 2, mode_colour(ch->mode), FB_ALPHA_OPAQUE);
-        font_draw_text(right + 6, header_y + ((PILL_HEIGHT - font_roboto14.line_height) / 2), mode, &font_roboto14,
-                       FONT_ALIGN_LEFT, paint_rgb(0xFFFFFF));
+        // the mode on its box, as the bottom bar's (card.c)
+        right -= mode_box_width(&font_roboto14) + 8;
+        (void)mode_box_draw(right, header_y, PILL_HEIGHT, codeplug_mode_name(ch->mode), &font_roboto14);
     }
     if (ptt) {
         right -= PTT_WIDTH + 6;
@@ -723,6 +712,16 @@ static void draw_panel(int i, int tx)
                          FB_ALPHA_OPAQUE);
         icons_draw(right + 3, header_y, ICONS_TX, THEME_COLOUR_WHITE); // its art: 16 px of 20 from the left
     }
+
+    // On the left, in what the right side left: CH n or VFO in the text colour (a call: the path's name)
+    if (caller) {
+        snprintf(buffer, sizeof(buffer), "%s", p->name);
+    } else if (p->vfo) {
+        snprintf(buffer, sizeof(buffer), "VFO");
+    } else {
+        snprintf(buffer, sizeof(buffer), "CH %d", path_ref(i));
+    }
+    draw_text_fitted(x, text_y, buffer, small, right - 6 - x, THEME_COLOUR_TEXT);
 
     // The name, large; a call: the caller's callsign (its ID when not known); typed on the selected path: the channel
     // number or the frequency. The path not selected and quiet: its name in the label colour
