@@ -50,6 +50,35 @@ void card_draw(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t e
     }
 }
 
+// A faded card: its face halfway to the background, its edge too (the dual watch's other path while one receives)
+void card_draw_faded(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge)
+{
+    int32_t w = FB_WIDTH - (2 * WIDGET_SAFE);
+    uint16_t background = theme_colour(THEME_COLOUR_BACKGROUND);
+
+    paint_round_rect(WIDGET_SAFE, y0, w, y1 - y0, radius, paint_mix(theme_card(), background, CARD_FADE),
+                     FB_ALPHA_OPAQUE);
+    if (has_edge) {
+        paint_round_rect_cols(WIDGET_SAFE, y0, w, y1 - y0, radius, paint_mix(edge, background, CARD_FADE),
+                              FB_ALPHA_OPAQUE, 0, WIDGET_SAFE + CARD_EDGE);
+    }
+}
+
+// A framed card: a frame all round in the colour, its face tinted toward it by tint (of 256), the colour's edge on
+// the left when edge (the dual watch: the selected path framed in the accent colour; the receiving one lit)
+void card_draw_framed(int32_t y0, int32_t y1, int32_t radius, uint16_t colour, int32_t tint, bool edge)
+{
+    int32_t w = FB_WIDTH - (2 * WIDGET_SAFE);
+
+    paint_round_rect(WIDGET_SAFE, y0, w, y1 - y0, radius, colour, FB_ALPHA_OPAQUE);
+    paint_round_rect(WIDGET_SAFE + CARD_FRAME, y0 + CARD_FRAME, w - (2 * CARD_FRAME), y1 - y0 - (2 * CARD_FRAME),
+                     radius - CARD_FRAME, paint_mix(theme_card(), colour, tint), FB_ALPHA_OPAQUE);
+    if (edge) {
+        paint_round_rect_cols(WIDGET_SAFE, y0, w, y1 - y0, radius, colour, FB_ALPHA_OPAQUE, 0,
+                              WIDGET_SAFE + CARD_EDGE);
+    }
+}
+
 static int32_t icon_width(icons_id_t icon)
 {
     return (icon == ICONS_COUNT) ? 0 : (((icon == ICONS_SQUELCH) ? ICONS_SQUELCH_WIDTH : ICONS_WIDTH) + 3);

@@ -54,6 +54,11 @@
 
 // A card over rows [y0, y1) between the safe margins; edge: its colour edge (native colour), or none
 void card_draw(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge);
+#define CARD_FRAME    2  // a framed card's frame
+#define CARD_LIT_TINT 36 // of 256: a lit card's face toward its colour (card_draw_framed())
+void card_draw_framed(int32_t y0, int32_t y1, int32_t radius, uint16_t colour, int32_t tint, bool edge);
+#define CARD_FADE 160 // of 256: a faded card toward the background
+void card_draw_faded(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge);
 // A chip (a rounded label on a tint of colour) at x, y; strong: the text (and icon) in colour, else in the label
 // colour. Returns the x after it and its gap. icon: ICONS_COUNT for none
 int32_t chip_draw(int32_t x, int32_t y, const char *text, const font_t *font, theme_colour_t colour, bool strong);
@@ -163,11 +168,9 @@ void bottom_bar_draw_soft_keys(const char *left, const char *right); // NULL: no
 // ---- S meter: S1 - S9, then +10 - +40 dB (the transmit panel, the lists... come with their screens) ----
 #define S_METER_HEIGHT         66
 #define S_METER_COMPACT_HEIGHT 28 // the reading, a bar and its scale under it
-#define S_METER_THIN_HEIGHT    21 // a line: the reading (17 px), then thin segments (the dual watch's paths)
 
 typedef struct {
     bool compact;
-    bool thin;      // one line of small text: the reading, thin segments after it, no scale
     bool active;    // false: the area is cleared
     bool open;      // squelch open (audio): the reading in the receive colour
     int8_t s_units; // 0 to 9
@@ -179,8 +182,10 @@ typedef struct {
 void s_meter_set_signal(s_meter_data_t *data, int dbm);
 // The status bar's signal bars for the S meter: one from S1, all from S8
 int8_t s_meter_bars(const s_meter_data_t *data);
-// rows y .. y + (thin ? S_METER_THIN_HEIGHT : compact ? S_METER_COMPACT_HEIGHT : S_METER_HEIGHT) - 1
+// rows y .. y + (compact ? S_METER_COMPACT_HEIGHT : S_METER_HEIGHT) - 1
 void s_meter_draw(int32_t y, const s_meter_data_t *data);
+// The bar alone, w x h at x, y, on what is under it (a card: the dual watch's paths)
+void s_meter_draw_bar(int32_t x, int32_t y, int32_t w, int32_t h, const s_meter_data_t *data);
 
 // ---- List: title bar, rows of an icon, a name and a value (menus, settings) ----
 #define LIST_VIEW_ROWS       7 // rows on the screen, the selected one in the middle (OpenGD77 menus)
