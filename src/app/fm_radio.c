@@ -411,13 +411,13 @@ static void draw_signal(void)
 static void draw(void)
 {
     char buffer[48];
-    status_bar_data_t bar = {0};
+    bars_status_t bar = {0};
     const font_t *big = &font_roboto44_bold;
 
-    bar.state = (status.station ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE);
+    bar.state = (status.station ? BARS_RECEIVING : BARS_IDLE);
     bar.item1 = "FM";
     bar.item1_bold = true;
-    status_bar_draw(&bar);
+    bars_draw_status(&bar);
     if (status.stereo) {
         icons_draw(STEREO_X, (WIDGET_STATUS_BAR_HEIGHT - ICONS_SIZE) / 2, ICONS_STEREO, THEME_COLOUR_RX);
     }
@@ -449,7 +449,7 @@ static void draw(void)
     draw_text(FB_WIDTH / 2, HINT_Y, text(TEXT_UI_FM_HINT), &font_roboto17, FONT_ALIGN_CENTER, THEME_COLOUR_TEXT_DIM);
 
     snprintf(buffer, sizeof(buffer), "%s %s", text(TEXT_SQUELCH), text(squelch ? TEXT_ON : TEXT_OFF));
-    bottom_bar_draw_soft_keys(buffer, text(TEXT_UI_BACK));
+    bars_draw_keys(buffer, text(TEXT_UI_BACK));
 }
 
 const ui_screen_t fm_radio_screen = {

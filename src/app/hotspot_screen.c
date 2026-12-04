@@ -111,17 +111,17 @@ static void draw(void)
     char buffer[40];
     char cc[8];
     hotspot_status_t s;
-    status_bar_data_t bar = {0};
+    bars_status_t bar = {0};
     bool tx;
 
     hotspot_get_status(&s);
     tx = (s.show == HOTSPOT_SHOW_TX) || (s.show == HOTSPOT_SHOW_CW);
     snprintf(cc, sizeof(cc), "CC%u", s.colour_code);
-    bar.state = tx ? STATUS_BAR_TRANSMITTING : ((s.show == HOTSPOT_SHOW_RX) ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE);
+    bar.state = tx ? BARS_TRANSMITTING : ((s.show == HOTSPOT_SHOW_RX) ? BARS_RECEIVING : BARS_IDLE);
     bar.item1 = "DMR";
     bar.item1_bold = true;
     bar.item2 = cc;
-    status_bar_draw(&bar);
+    bars_draw_status(&bar);
 
     draw_text(FB_WIDTH / 2, TITLE_Y, text(TEXT_HOTSPOT_MODE), &font_roboto32_bold, FONT_ALIGN_CENTER,
               THEME_COLOUR_TEXT);
@@ -158,7 +158,7 @@ static void draw(void)
         format_frequency(buffer, sizeof(buffer), tx ? 'T' : 'R', tx ? s.tx_freq : s.rx_freq);
         draw_text(FB_WIDTH / 2, FREQ_Y, buffer, &font_roboto20, FONT_ALIGN_CENTER, THEME_COLOUR_TEXT);
         if (s.power_level >= 0) {
-            draw_text(FB_WIDTH / 2, POWER_Y, bottom_bar_power_label(s.power_level), &font_roboto17, FONT_ALIGN_CENTER,
+            draw_text(FB_WIDTH / 2, POWER_Y, bars_power_label(s.power_level), &font_roboto17, FONT_ALIGN_CENTER,
                       THEME_COLOUR_TEXT_LABEL);
         }
     }

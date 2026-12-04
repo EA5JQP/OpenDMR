@@ -243,7 +243,7 @@ static void draw(void)
         colour = THEME_COLOUR_WARNING;
     }
     draw_text(WIDGET_MARGIN, HINT_Y, hint, &font_roboto17, FONT_ALIGN_LEFT, colour);
-    bottom_bar_draw_soft_keys(text(TEXT_UI_OK), (pin.mode == PIN_SCREEN_BOOT) ? NULL : text(TEXT_UI_BACK));
+    bars_draw_keys(text(TEXT_UI_OK), (pin.mode == PIN_SCREEN_BOOT) ? NULL : text(TEXT_UI_BACK));
 }
 
 // The power-on PIN: the receiver off; else the channel of the screen under it (the lock: still receiving)

@@ -709,8 +709,8 @@ static void draw_panel(int i, int tx)
         const char *mode = codeplug_mode_name(ch->mode);
         int32_t w = font_text_width(&font_roboto14, mode) + 12;
 
-        right -= font_text_width(small, bottom_bar_power_label((power < 10) ? power : 9));
-        draw_text(right, header_y + 1, bottom_bar_power_label((power < 10) ? power : 9), small, FONT_ALIGN_LEFT,
+        right -= font_text_width(small, bars_power_label((power < 10) ? power : 9));
+        draw_text(right, header_y + 1, bars_power_label((power < 10) ? power : 9), small, FONT_ALIGN_LEFT,
                   THEME_COLOUR_TEXT_LABEL);
         right -= w + 8;
         paint_round_rect(right, header_y, w, PILL_HEIGHT, PILL_HEIGHT / 2, mode_colour(ch->mode), FB_ALPHA_OPAQUE);
@@ -807,20 +807,20 @@ static void draw_panel(int i, int tx)
 
 static void draw(void)
 {
-    status_bar_data_t status = {0};
+    bars_status_t status = {0};
     bool typing = vfo_screen_is_home() ? vfo_screen_typing() : (channel_screen_typed() > 0);
 
-    status.state = frame_receiving() ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE;
-    status_bar_draw(&status);
+    status.state = frame_receiving() ? BARS_RECEIVING : BARS_IDLE;
+    bars_draw_status(&status);
     draw_panel(0, tx_path(systime_get_ms()));
     draw_panel(1, tx_path(systime_get_ms()));
     if (typing) {
-        bottom_bar_draw_soft_keys(text(TEXT_UI_OK), text(TEXT_UI_DELETE)); // as on the home screens
+        bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_DELETE)); // as on the home screens
     } else {
         // The right key: where it goes (the selected path to the VFO or back to its channel); SK2 held: Close
         const char *right = sk2_held ? text(TEXT_UI_CLOSE) : (vfo_screen_is_home() ? text(TEXT_APRS_CHANNEL) : "VFO");
 
-        bottom_bar_draw_soft_keys(text(TEXT_MENU), right);
+        bars_draw_keys(text(TEXT_MENU), right);
     }
 }
 

@@ -188,9 +188,9 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
     bool private_call = ((call->tg_or_pc >> 24) == LAST_HEARD_PC_FLAG);
     uint32_t called = call->tg_or_pc & 0xFFFFFF;
     const font_t *call_font; // callsign_font()
-    status_bar_data_t status = {.state = STATUS_BAR_RECEIVING};
+    bars_status_t status = {.state = BARS_RECEIVING};
     s_meter_data_t meter = {.active = true, .open = true, .compact = true};
-    bottom_bar_data_t bottom = {.mode = mode, .item1 = power, // as the screen's (NXDN48: 6.25 kHz)
+    bars_mode_t bottom = {.mode = mode, .item1 = power, // as the screen's (NXDN48: 6.25 kHz)
                                 .item2 = (mode && (strcmp(mode, "NXDN") == 0)) ? "6.25K" : "12.5K"};
     char caller[LAST_HEARD_TEXT_SIZE];
     char callsign[LAST_HEARD_TEXT_SIZE];
@@ -207,7 +207,7 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
     status.item1 = status_item;
     status.item2 = status_item2;
     status.item1_bold = true;
-    status_bar_draw(&status);
+    bars_draw_status(&status);
 
     caller_text(call->source, caller, sizeof(caller));
     if (caller[0] == '\0') {
@@ -293,7 +293,7 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
     }
 
     s_meter_draw(S_METER_Y, &meter);
-    bottom_bar_draw(&bottom);
+    bars_draw_mode(&bottom);
 }
 
 void qso_panel_draw(const dmr_call_t *call, const char *channel_name, uint8_t colour_code, const char *power)
@@ -331,15 +331,15 @@ static void draw_callsign_call(const char *mode, const char *src, const char *to
     const int32_t x = WIDGET_MARGIN;
     const int32_t width = FB_WIDTH - (2 * WIDGET_MARGIN);
     const font_t *call_font; // callsign_font()
-    status_bar_data_t status = {.state = STATUS_BAR_RECEIVING};
+    bars_status_t status = {.state = BARS_RECEIVING};
     s_meter_data_t meter = {.active = true, .open = true, .compact = true};
-    bottom_bar_data_t bottom = {.mode = mode, .item1 = power, .item2 = "12.5K"};
+    bars_mode_t bottom = {.mode = mode, .item1 = power, .item2 = "12.5K"};
     const char *callsign = src[0] ? src : mode;
 
     s_meter_set_signal(&meter, frame_signal_dbm());
     status.item1 = status_item;
     status.item1_bold = true;
-    status_bar_draw(&status);
+    bars_draw_status(&status);
 
     if (channel_name && channel_name[0]) {
         draw_text_fitted(x, TOP_Y, channel_name, &font_roboto17_bold, width, THEME_COLOUR_TEXT);
@@ -355,7 +355,7 @@ static void draw_callsign_call(const char *mode, const char *src, const char *to
     chip_add_time(&chips);
     chip_add(&chips, ICONS_COUNT, to_right, THEME_COLOUR_TEXT_DIM, false);
     s_meter_draw(S_METER_Y, &meter);
-    bottom_bar_draw(&bottom);
+    bars_draw_mode(&bottom);
 }
 
 void qso_panel_draw_m17(const m17_call_t *call, const char *channel_name, const char *power)

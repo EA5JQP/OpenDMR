@@ -932,13 +932,13 @@ static void draw_info_line(int32_t y, const char *label, const char *value)
 
 static void draw_status_bar(const codeplug_channel_t *v)
 {
-    status_bar_data_t status = {0};
+    bars_status_t status = {0};
     s_meter_data_t meter = {0};
 
     vfo_screen_signal(&meter);
-    status.state = meter.open ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE;
+    status.state = meter.open ? BARS_RECEIVING : BARS_IDLE;
     status.scanning = scan.active || tone_scan.active;
-    status_bar_draw(&status); // DMR's timeslot and colour code: in the bottom bar (draw_bottom())
+    bars_draw_status(&status); // DMR's timeslot and colour code: in the bottom bar (draw_bottom())
 }
 
 // The power of the bottom bar; "Rx only" when the VFO can't transmit (AM, SSB, the aviation band, a P25 control channel)
@@ -946,7 +946,7 @@ static const char *power_text(const codeplug_channel_t *v)
 {
     return (codeplug_mode_can_transmit(v->mode) && codeplug_frequency_can_transmit(v->tx_freq) &&
             !codeplug_channel_rx_only(v))
-               ? bottom_bar_power_label(vfo_power(v))
+               ? bars_power_label(vfo_power(v))
                : text(TEXT_RX_ONLY);
 }
 
@@ -1145,12 +1145,12 @@ static void draw(void)
     }
 
     if (digit_entry_active(&entry)) {
-        bottom_bar_draw_soft_keys(text(TEXT_UI_OK), text(TEXT_UI_DELETE));
+        bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_DELETE));
         return;
     }
 
     s_meter_data_t meter = {.compact = true, .active = true};
-    bottom_bar_data_t bottom = {0};
+    bars_mode_t bottom = {0};
 
     vfo_screen_signal(&meter);
     s_meter_draw(S_METER_Y, &meter);
@@ -1169,7 +1169,7 @@ static void draw(void)
     if (codeplug_mode_is_ssb(v->mode)) {
         bottom.item2 = "3K";
     }
-    bottom_bar_draw(&bottom);
+    bars_draw_mode(&bottom);
 }
 
 const ui_screen_t vfo_screen = {

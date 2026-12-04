@@ -109,7 +109,7 @@ static bool handle(const ui_event_t *ev)
 
 static void draw(void)
 {
-    status_bar_data_t bar = {0};
+    bars_status_t bar = {0};
     s_meter_data_t meter = {0};
     char buffer[40];
     int32_t x;
@@ -121,8 +121,8 @@ static void draw(void)
     }
     meter.open = shown.valid && shown.open;
 
-    bar.state = (meter.open ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE);
-    status_bar_draw(&bar);
+    bar.state = (meter.open ? BARS_RECEIVING : BARS_IDLE);
+    bars_draw_status(&bar);
 
     x = WIDGET_MARGIN + icons_draw(WIDGET_MARGIN, TITLE_Y + 1, ICONS_SIGNAL, THEME_COLOUR_TEXT_LABEL) + 8;
     draw_text(x, TITLE_Y, text(TEXT_RSSI), &font_roboto17, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
@@ -151,7 +151,7 @@ static void draw(void)
         draw_text(WIDGET_MARGIN, RAW_Y, buffer, &font_roboto17, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
     }
 
-    bottom_bar_draw_soft_keys(NULL, text(TEXT_UI_BACK));
+    bars_draw_keys(NULL, text(TEXT_UI_BACK));
 }
 
 const ui_screen_t rssi_screen = {

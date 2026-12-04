@@ -284,7 +284,7 @@ static int32_t left_value_dx(void)
 static void draw(void)
 {
     char buffer[32];
-    status_bar_data_t bar = {0};
+    bars_status_t bar = {0};
     bool on = gps_is_on();
     bool position;
     int received;
@@ -293,11 +293,11 @@ static void draw(void)
     gps_read(&gps);
     received = satellites_received();
 
-    bar.state = (gps.fix ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE);
+    bar.state = (gps.fix ? BARS_RECEIVING : BARS_IDLE);
     bar.item1 = "GPS";
     bar.item1_bold = true;
     bar.item2 = (!on ? text(TEXT_OFF) : (gps.fix ? (gps.fix_3d ? "3D" : "2D") : text(TEXT_UI_NO_FIX)));
-    status_bar_draw(&bar);
+    bars_draw_status(&bar);
 
     gps_screen_draw_sky(SKY_CX, SKY_CY, SKY_R, true);
     draw_satellites(gps.gps, gps.gps_count, THEME_COLOUR_ACCENT);
@@ -340,7 +340,7 @@ static void draw(void)
     draw_info(COL2_X, INFO_Y + (2 * INFO_LINE), VALUE_DX, text(TEXT_LOCAL), buffer);
 
     snprintf(buffer, sizeof(buffer), "GPS %s", text(on ? TEXT_ON : TEXT_OFF));
-    bottom_bar_draw_soft_keys(buffer, text(TEXT_UI_BACK));
+    bars_draw_keys(buffer, text(TEXT_UI_BACK));
 }
 
 const ui_screen_t gps_screen = {

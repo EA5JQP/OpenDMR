@@ -326,7 +326,7 @@ static void draw_list(void)
 {
     char values[ITEMS][24];
 
-    list_view_draw_title(text(TEXT_RADIO_INFO), NULL);
+    bars_draw_title(text(TEXT_RADIO_INFO), NULL);
     for (int i = 0; i < ITEMS; i++) {
         list_view_row_t row = {.icon = ICONS_COUNT, .name = item_name(i)};
 
@@ -334,7 +334,7 @@ static void draw_list(void)
         row.selected = (i == selected);
         list_view_draw_row(i, &row);
     }
-    bottom_bar_draw_soft_keys(((selected == ITEM_BATTERY) || (selected == ITEM_UPTIME))
+    bars_draw_keys(((selected == ITEM_BATTERY) || (selected == ITEM_UPTIME))
                                   ? NULL
                                   : text((selected == ITEM_GRAPH) ? TEXT_UI_SELECT : TEXT_UI_EDIT),
                               text(TEXT_UI_BACK));
@@ -378,7 +378,7 @@ static void draw_entry(void)
     char line[64];
     int32_t y = ENTRY_Y;
 
-    list_view_draw_title(item_name(page), NULL);
+    bars_draw_title(item_name(page), NULL);
     if (page == ITEM_LOCATION) {
         char template[16];
 
@@ -415,7 +415,7 @@ static void draw_entry(void)
         snprintf(line, sizeof(line), "%s  %s", lat, lon);
         draw_text(WIDGET_MARGIN, y + 34, line, &font_roboto17, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
     }
-    bottom_bar_draw_soft_keys("OK", text((digit_count != 0) ? TEXT_UI_CANCEL : TEXT_UI_BACK));
+    bars_draw_keys("OK", text((digit_count != 0) ? TEXT_UI_CANCEL : TEXT_UI_BACK));
 }
 
 static int32_t graph_y(int volts_x10)
@@ -436,7 +436,7 @@ static void draw_graph(void)
     int volts_x10 = battery_voltage_x10();
     char buffer[32];
 
-    list_view_draw_title(text(TEXT_UI_BATTERY_GRAPH), NULL);
+    bars_draw_title(text(TEXT_UI_BATTERY_GRAPH), NULL);
     snprintf(buffer, sizeof(buffer), "%d.%dV  %d%%", volts_x10 / 10, volts_x10 % 10, battery_percent());
     draw_text(WIDGET_MARGIN, ENTRY_Y, buffer, &font_roboto22, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
 
@@ -463,7 +463,7 @@ static void draw_graph(void)
             draw_fill_rect(x, y, 3, 1, THEME_COLOUR_TEXT_SECOND);
         }
     }
-    bottom_bar_draw_soft_keys(NULL, text(TEXT_UI_BACK));
+    bars_draw_keys(NULL, text(TEXT_UI_BACK));
 }
 
 static void draw(void)

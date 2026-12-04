@@ -70,26 +70,48 @@ uint16_t mode_colour(uint8_t mode);
 uint16_t mode_colour_by_name(const char *name); // codeplug_mode_name()'s
 // A band of the screen's full width in colour: a lighter top (the status bar) or a darker bottom (the bottom bars)
 void band_draw(int32_t y, int32_t h, uint16_t colour, bool lighter_top);
+// An icon white on a rounded tile of its own colour (the menus, the titles); returns the x after it
+int32_t tile_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, icons_id_t icon);
 
-// ---- Status bar ----
+// ---- Bars (bars.c): at the top of a screen the status bar or a title, at the bottom the mode's bar or the soft
+// keys. The screens say what is on them, bars.c where and how ----
 typedef enum {
-    STATUS_BAR_IDLE = 0,
-    STATUS_BAR_RECEIVING,   // green line and signal
-    STATUS_BAR_TRANSMITTING // red bar
-} status_bar_state_t;
+    BARS_IDLE = 0,
+    BARS_RECEIVING,   // green line and signal
+    BARS_TRANSMITTING // red bar
+} bars_state_t;
 
 typedef struct {
-    status_bar_state_t state;
+    bars_state_t state;
     const char *item1;  // e.g. "TS1", "DMO"; NULL: none
     const char *item2;  // e.g. "CC1"
     bool item1_bold;
     bool scanning;
-} status_bar_data_t;
+} bars_status_t;
 
 // On the right, from the services: the battery, and the time (the battery percentage when there is no clock)
-void status_bar_draw(const status_bar_data_t *data);
+void bars_draw_status(const bars_status_t *data);
 // The keypad locked (lock_screen.c): a padlock on every status bar, amber (left of the GPS pin) while it is
-void status_bar_set_locked(bool locked);
+void bars_set_locked(bool locked);
+// A title bar instead of the status bar: the title (after the icon of the menu item that opened the screen,
+// ui_title_icon()), the position on the right, e.g. "4/9" (NULL: none)
+void bars_draw_title(const char *title, const char *position);
+
+// The mode's bar (the home screens' bottom): the mode on a pill of its colour, then items
+typedef struct {
+    const char *mode;  // "DMR", "FM"
+    const char *item1; // e.g. "5W"
+    const char *item2; // e.g. "12.5K"
+    const char *right; // right aligned, e.g. "DMO"; NULL: none
+    bool item2_fixed;  // item2 where the widest power label ends, whatever item1 is (it doesn't move with it)
+} bars_mode_t;
+
+void bars_draw_mode(const bars_mode_t *data);
+// The power levels of the MD-UV380 platform (settings.tx_power_level 0 - 9, 9: user power "+W-")
+const char *bars_power_label(int level);
+
+// The soft keys' bar instead: what the left (Menu / OK) and right (Home / Back) keys do here
+void bars_draw_keys(const char *left, const char *right); // NULL: nothing for that key
 
 // ---- Channel panel: zone, channel name, frequency, and a line with an icon (talk group, tone) ----
 #define CHANNEL_PANEL_RECENT 2 // the last heard callers shown under the line
@@ -112,8 +134,8 @@ typedef struct {
     uint8_t recent_count;                            // rows drawn, 0 .. CHANNEL_PANEL_RECENT
 } channel_panel_data_t;
 
-// Rows of the channel panel that can be left out (removed); a row only empty this time (no tone, no callers) keeps
-// its room
+// Rows of the channel panel that can be left out (removed); a row only empty this time (no tone) keeps its room. No
+// last heard callers: their room to the receive frequency (a large card), or to the name with the frequencies hidden
 #define CHANNEL_PANEL_ZONE        0x01
 #define CHANNEL_PANEL_FREQUENCIES 0x02 // RX and TX
 #define CHANNEL_PANEL_LINE        0x04 // the separator and the talk group / tone line
@@ -147,22 +169,6 @@ void layout_text_draw(const layout_text_t *fit, int32_t x, int32_t y, int32_t wi
                       theme_colour_t colour);
 void layout_text(const char *text, const font_t *const *fonts, int fonts_count, int32_t x, int32_t y, int32_t width,
                  int32_t height, theme_colour_t colour); // both
-
-// ---- Bottom bar: mode chip, then items ----
-typedef struct {
-    const char *mode;  // "DMR", "FM"
-    const char *item1; // e.g. "5W"
-    const char *item2; // e.g. "12.5K"
-    const char *right; // right aligned, e.g. "DMO"; NULL: none
-    bool item2_fixed;  // item2 where the widest power label ends, whatever item1 is (it doesn't move with it)
-} bottom_bar_data_t;
-
-void bottom_bar_draw(const bottom_bar_data_t *data);
-// The power levels of the MD-UV380 platform (settings.tx_power_level 0 - 9, 9: user power "+W-")
-const char *bottom_bar_power_label(int level);
-
-// ---- Soft keys: the bottom bar with what the left (Menu / OK) and right (Home / Back) keys do here ----
-void bottom_bar_draw_soft_keys(const char *left, const char *right); // NULL: nothing for that key
 
 // ---- S meter: S1 - S9, then +10 - +40 dB (the transmit panel, the lists... come with their screens) ----
 #define S_METER_HEIGHT         66
@@ -206,8 +212,6 @@ typedef struct {
     bool is_switch;  // on / off: the value (text(TEXT_ON) or not) shown as a switch
 } list_view_row_t;
 
-// position e.g. "4/9", NULL: none. Before the title the icon of the menu item that opened the screen (ui_title_icon())
-void list_view_draw_title(const char *title, const char *position);
 void list_view_draw_row(int32_t row, const list_view_row_t *data);  // row 0 (top) .. LIST_VIEW_ROWS - 1
 // The swatch of a row in any colour (native format), drawn after the row
 void list_view_fill_swatch(int32_t row, uint16_t colour);

@@ -419,7 +419,7 @@ static void draw_title(text_id_t title, int32_t selected, int count)
     char position[24];
 
     snprintf(position, sizeof(position), "%d/%d", (int)(selected + 1), count);
-    list_view_draw_title(text(title), (count > 0) ? position : NULL);
+    bars_draw_title(text(title), (count > 0) ? position : NULL);
 }
 
 static bool handle(const ui_event_t *ev)
@@ -503,10 +503,10 @@ static void draw(void)
 
     // Changed: OK / Cancel; else "Select" only where the left key does something (select_item()): not on a value
     if (editing == l) {
-        bottom_bar_draw_soft_keys(text(TEXT_UI_OK), text(TEXT_UI_CANCEL));
+        bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_CANCEL));
         return;
     }
-    bottom_bar_draw_soft_keys(((selected < l->count) && item_selectable(&l->items[selected])) ? text(TEXT_UI_SELECT)
+    bars_draw_keys(((selected < l->count) && item_selectable(&l->items[selected])) ? text(TEXT_UI_SELECT)
                                                                                              : NULL,
                               text(TEXT_UI_BACK));
 }
@@ -588,7 +588,7 @@ static void pick_draw(void)
 
         list_view_draw_row(0, &empty);
     }
-    bottom_bar_draw_soft_keys((count > 0) ? text(p->action ? p->action : TEXT_UI_SELECT) : NULL, text(TEXT_UI_BACK));
+    bars_draw_keys((count > 0) ? text(p->action ? p->action : TEXT_UI_SELECT) : NULL, text(TEXT_UI_BACK));
 }
 
 const ui_screen_t pick_list_screen = {
@@ -611,9 +611,9 @@ static bool not_yet_handle(const ui_event_t *ev)
 
 static void not_yet_draw(void)
 {
-    list_view_draw_title(text((text_id_t)(uintptr_t)ui_arg()), NULL);
+    bars_draw_title(text((text_id_t)(uintptr_t)ui_arg()), NULL);
     list_view_draw_text(text(TEXT_NOT_YET), NULL, THEME_COLOUR_TEXT_LABEL);
-    bottom_bar_draw_soft_keys(NULL, text(TEXT_UI_BACK));
+    bars_draw_keys(NULL, text(TEXT_UI_BACK));
 }
 
 const ui_screen_t not_yet_screen = {

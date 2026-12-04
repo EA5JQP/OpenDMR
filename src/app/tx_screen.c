@@ -441,13 +441,13 @@ static void leave(void)
 
 static void draw_bottom(void)
 {
-    bottom_bar_data_t bottom = {0};
+    bars_mode_t bottom = {0};
     int power = (tx.channel.libre_dmr_power != 0) ? (tx.channel.libre_dmr_power - 1) : settings.tx_power_level;
 
     bottom.mode = codeplug_mode_name(tx.channel.mode);
-    bottom.item1 = bottom_bar_power_label(power);
+    bottom.item1 = bars_power_label(power);
     bottom.item2 = (tx.channel.mode == CODEPLUG_MODE_NXDN) ? "6.25K" : ((tx.channel.flag4 & FLAG4_WIDE) ? "25K" : "12.5K");
-    bottom_bar_draw(&bottom);
+    bars_draw_mode(&bottom);
 }
 
 static void format_frequency(uint32_t frequency, char *out, size_t size)
@@ -462,7 +462,7 @@ static void draw_refused(void)
     const int32_t x = WIDGET_MARGIN;
     bool timeout = (tx.state == TX_TIMEOUT);
     theme_colour_t colour = timeout ? THEME_COLOUR_WARNING : THEME_COLOUR_TX;
-    status_bar_data_t bar = {.state = STATUS_BAR_IDLE};
+    bars_status_t bar = {.state = BARS_IDLE};
     const char *hint = NULL;
     char big[40];
     char buffer[40];
@@ -489,7 +489,7 @@ static void draw_refused(void)
         hint = text(TEXT_UI_OUT_OF_BAND_HINT);
     }
 
-    status_bar_draw(&bar);
+    bars_draw_status(&bar);
     draw_fill_rect(0, WIDGET_STATUS_BAR_HEIGHT, FB_WIDTH, 2, colour);
     icons_draw(x, 45, ICONS_INFO, colour);
     draw_text(x + 28, 44, text(timeout ? TEXT_UI_TX_TIMEOUT : TEXT_UI_TX_REFUSED), &font_roboto17, FONT_ALIGN_LEFT,
@@ -534,7 +534,7 @@ static void draw_timer(void)
 
 static void draw(void)
 {
-    status_bar_data_t bar = {.state = STATUS_BAR_TRANSMITTING}; // "TX" is the bar's own; FM has no items
+    bars_status_t bar = {.state = BARS_TRANSMITTING}; // "TX" is the bar's own; FM has no items
     char buffer[32];
     char ts[8];
     char cc[12];
@@ -551,7 +551,7 @@ static void draw(void)
         bar.item1_bold = true;
         bar.item2 = cc;
     }
-    status_bar_draw(&bar);
+    bars_draw_status(&bar);
     draw_text(WIDGET_MARGIN, LABEL_Y, tx.label, &font_roboto17, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
     draw_text(WIDGET_MARGIN, TITLE_Y, tx.title, &font_roboto32_bold, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
     format_frequency(tx.channel.tx_freq, buffer, sizeof(buffer));

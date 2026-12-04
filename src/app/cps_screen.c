@@ -221,8 +221,8 @@ static void draw(void)
     s = state;
     taskEXIT_CRITICAL();
 
-    status_bar_data_t bar = {0};
-    status_bar_draw(&bar);
+    bars_status_t bar = {0};
+    bars_draw_status(&bar);
     draw_text(FB_WIDTH / 2, TITLE_Y, text(TEXT_CPS_TITLE), &font_roboto32_bold, FONT_ALIGN_CENTER, THEME_COLOUR_TEXT);
     theme_colour_t colour = s.writing ? THEME_COLOUR_TX : THEME_COLOUR_RX;
     draw_text(FB_WIDTH / 2, DOING_Y, text(s.writing ? TEXT_CPS_WRITING : TEXT_CPS_READING), small, FONT_ALIGN_CENTER,
@@ -247,7 +247,7 @@ static void draw(void)
     }
 
     int32_t bar_top = WIDGET_BOTTOM_BAR_TOP + 2;
-    bottom_bar_draw_soft_keys(NULL, NULL);
+    bars_draw_keys(NULL, NULL);
     draw_text(FB_WIDTH / 2, bar_top + ((FB_HEIGHT - bar_top - small->line_height) / 2), text(TEXT_CPS_KEEP_CABLE),
               small, FONT_ALIGN_CENTER, THEME_COLOUR_WARNING);
 }

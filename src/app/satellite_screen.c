@@ -384,13 +384,13 @@ static bool handle(const ui_event_t *ev)
 
 static void draw_status(const char *item1, const char *item2, bool in_pass)
 {
-    status_bar_data_t bar = {0};
+    bars_status_t bar = {0};
 
-    bar.state = (in_pass ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE);
+    bar.state = (in_pass ? BARS_RECEIVING : BARS_IDLE);
     bar.item1 = item1;
     bar.item1_bold = true;
     bar.item2 = item2;
-    status_bar_draw(&bar);
+    bars_draw_status(&bar);
 }
 
 static void draw_message(const char *line1, const char *line2)
@@ -400,7 +400,7 @@ static void draw_message(const char *line1, const char *line2)
     if (line2) {
         draw_text(FB_WIDTH / 2, MESSAGE_Y + 32, line2, &font_roboto17, FONT_ALIGN_CENTER, THEME_COLOUR_TEXT_LABEL);
     }
-    bottom_bar_draw_soft_keys(NULL, text(TEXT_UI_BACK));
+    bars_draw_keys(NULL, text(TEXT_UI_BACK));
 }
 
 static void draw_predicting(void)
@@ -412,7 +412,7 @@ static void draw_predicting(void)
     draw_fill_rect(WIDGET_MARGIN, PROGRESS_Y, w, PROGRESS_H, THEME_COLOUR_LINE);
     draw_fill_rect(WIDGET_MARGIN, PROGRESS_Y, (w * predicted_shown) / MAX(satellite_count(), 1), PROGRESS_H,
                    THEME_COLOUR_ACCENT);
-    bottom_bar_draw_soft_keys(NULL, text(TEXT_UI_BACK));
+    bars_draw_keys(NULL, text(TEXT_UI_BACK));
 }
 
 static void draw_list(void)
@@ -452,7 +452,7 @@ static void draw_list(void)
         data.sub = sub;
         list_view_draw_row2(LIST_VIEW_TOP + (row * LIST_VIEW_ROW2_HEIGHT), &data);
     }
-    bottom_bar_draw_soft_keys((entry_count > 0) ? text(TEXT_UI_SELECT) : NULL, text(TEXT_UI_BACK));
+    bars_draw_keys((entry_count > 0) ? text(TEXT_UI_SELECT) : NULL, text(TEXT_UI_BACK));
 }
 
 // The track's points on the polar plot, worked out once for a pass: each draw (every second, and at each signal
@@ -635,7 +635,7 @@ static void draw_pass(void)
         snprintf(buffer, sizeof(buffer), "%s %d%%", text(TEXT_SQUELCH), (sql - SQL_MIN) * 5);
         draw_text(FB_WIDTH - WIDGET_MARGIN, FREQ_Y + 50, buffer, &font_roboto17, FONT_ALIGN_RIGHT, THEME_COLOUR_ACCENT);
     }
-    bottom_bar_draw_soft_keys(kind_name, text(TEXT_UI_BACK));
+    bars_draw_keys(kind_name, text(TEXT_UI_BACK));
 }
 
 static void draw_passes(void)
@@ -667,7 +667,7 @@ static void draw_passes(void)
     } else {
         draw_text(FB_WIDTH / 2, 140, text(TEXT_LIST_EMPTY), &font_roboto22, FONT_ALIGN_CENTER, THEME_COLOUR_TEXT_LABEL);
     }
-    bottom_bar_draw_soft_keys(NULL, text(TEXT_UI_BACK));
+    bars_draw_keys(NULL, text(TEXT_UI_BACK));
 }
 
 static void draw(void)

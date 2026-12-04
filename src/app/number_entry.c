@@ -411,7 +411,7 @@ static void draw_contacts(void)
     char position[24];
 
     snprintf(position, sizeof(position), "%d/%d", entry.contact + 1, count);
-    list_view_draw_title(text(TEXT_UI_SELECT_CONTACT), position);
+    bars_draw_title(text(TEXT_UI_SELECT_CONTACT), position);
     for (int row = 0; row < LIST_VIEW_ROWS; row++) {
         int at = list_row_index(row, entry.contact, count);
         char name[NAME_SIZE];
@@ -436,14 +436,14 @@ static void draw_contacts(void)
         }
         list_view_draw_row(row, &data);
     }
-    bottom_bar_draw_soft_keys(text(TEXT_UI_OK), text(TEXT_UI_BACK));
+    bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_BACK));
 }
 
 static void draw(void)
 {
     static const text_id_t labels[ENTRY_OWN_ID + 1] = {TEXT_TG_ENTRY, TEXT_PC_ENTRY, TEXT_ALL_CALL, TEXT_CONTACT,
                                                        TEXT_USER_DMR_ID};
-    status_bar_data_t status = {0};
+    bars_status_t status = {0};
     digit_entry_t shown = {.max = DIGITS};
     char buffer[NAME_SIZE + 16];
     int32_t x = WIDGET_MARGIN;
@@ -452,7 +452,7 @@ static void draw(void)
         draw_contacts();
         return;
     }
-    status_bar_draw(&status);
+    bars_draw_status(&status);
     if ((entry.type == ENTRY_DTMF) || (entry.type == ENTRY_DTMF_ROOM)) {
         int32_t end;
         int limit = (entry.type == ENTRY_DTMF_ROOM) ? (1 + YSF_ROOM_DIGITS) : CODEPLUG_DTMF_CODE_LENGTH;
@@ -467,7 +467,7 @@ static void draw(void)
             draw_text(x, HINT_Y, "YSF: # + 5 digits -> hotspot room", &font_roboto17, FONT_ALIGN_LEFT,
                       THEME_COLOUR_TEXT_LABEL);
         }
-        bottom_bar_draw_soft_keys(text(TEXT_UI_OK), text(TEXT_UI_BACK));
+        bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_BACK));
         return;
     }
     if (entry.type == ENTRY_DGID) {
@@ -482,7 +482,7 @@ static void draw(void)
         draw_hline(x, LINE_Y, FB_WIDTH - (2 * WIDGET_MARGIN), THEME_COLOUR_LINE);
         draw_text(x, LINE_Y + 10, text(TEXT_UI_UP_DOWN_STEP), &font_roboto17, FONT_ALIGN_LEFT,
                   THEME_COLOUR_TEXT_SECOND);
-        bottom_bar_draw_soft_keys(text(TEXT_UI_OK), text(TEXT_UI_BACK));
+        bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_BACK));
         return;
     }
     text_id_t label = entry.nxdn ? TEXT_NXDN_ID
@@ -527,7 +527,7 @@ static void draw(void)
             draw_text(lx, LINE_Y + 12, name, &font_roboto17, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
         }
     }
-    bottom_bar_draw_soft_keys(text(TEXT_UI_OK), text(TEXT_UI_BACK));
+    bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_BACK));
 }
 
 const ui_screen_t number_entry_screen = {

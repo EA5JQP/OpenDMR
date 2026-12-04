@@ -138,3 +138,28 @@ uint16_t mode_colour(uint8_t mode)
 
     return paint_rgb((mode < (sizeof(rgb) / sizeof(rgb[0]))) ? rgb[mode] : rgb[CODEPLUG_MODE_FM]);
 }
+
+// The tiles' colours by icon (the same on every theme, as the modes' colours)
+static uint32_t tile_rgb(icons_id_t icon)
+{
+    static const uint32_t rgb[ICONS_COUNT] = {
+        [ICONS_TALKGROUP] = 0x2F80ED,   [ICONS_CONTACT] = 0x2F80ED,  [ICONS_TONE] = 0xBB6BD9,
+        [ICONS_SCAN] = 0xF2994A,        [ICONS_TX] = 0xEB5757,       [ICONS_ZONE] = 0xF2994A,
+        [ICONS_CHANNEL] = 0x2BB3A3,     [ICONS_SIGNAL] = 0x27AE60,   [ICONS_INFO] = 0x828282,
+        [ICONS_SETTINGS] = 0x6C7A89,    [ICONS_HISTORY] = 0x9B51E0,  [ICONS_RADIO_INFO] = 0x27AE60,
+        [ICONS_SATELLITE] = 0x5B7CFA,   [ICONS_LOCATION] = 0xEB5757, [ICONS_KEYPAD] = 0x6C7A89,
+        [ICONS_CONTACT_ADD] = 0x2F80ED, [ICONS_SLIDERS] = 0x6C7A89,  [ICONS_DISPLAY] = 0x2D9CDB,
+        [ICONS_SOUND] = 0xE0A800,       [ICONS_LANGUAGE] = 0x2D9CDB, [ICONS_WRENCH] = 0x6C7A89,
+        [ICONS_THEME] = 0xBB6BD9,       [ICONS_FM_RADIO] = 0xEB5757, [ICONS_STEREO] = 0xEB5757,
+        [ICONS_LOCK] = 0x828282,        [ICONS_MAIL] = 0x2BA3D9,     [ICONS_SQUELCH] = 0x828282,
+    };
+
+    return rgb[icon];
+}
+
+int32_t tile_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, icons_id_t icon)
+{
+    paint_round_rect(x, y, w, h, radius, paint_rgb(tile_rgb(icon)), FB_ALPHA_OPAQUE);
+    icons_draw(x + ((w - ICONS_WIDTH) / 2), y + ((h - ICONS_SIZE) / 2), icon, THEME_COLOUR_WHITE);
+    return x + w;
+}

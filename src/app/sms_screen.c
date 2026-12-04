@@ -269,8 +269,8 @@ static void box_draw(void)
     int count = sms_count(box);
     char position[16], who[48], when[16], sub[64];
     snprintf(position, sizeof(position), "%d/%d", (int)(sel + 1), count);
-    list_view_draw_title(text((box == SMS_INBOX) ? TEXT_SMS_INBOX : TEXT_SMS_OUTBOX), (count > 0) ? position : NULL);
-    bottom_bar_draw_soft_keys(text((sk2_held && (count > 0)) ? TEXT_UI_DELETE : TEXT_SMS_READ), text(TEXT_UI_BACK));
+    bars_draw_title(text((box == SMS_INBOX) ? TEXT_SMS_INBOX : TEXT_SMS_OUTBOX), (count > 0) ? position : NULL);
+    bars_draw_keys(text((sk2_held && (count > 0)) ? TEXT_UI_DELETE : TEXT_SMS_READ), text(TEXT_UI_BACK));
     if (count == 0) {
         list_view_row_t row = {.icon = ICONS_COUNT, .name = text(TEXT_LIST_EMPTY), .dimmed = true};
         list_view_draw_row(0, &row);
@@ -412,10 +412,10 @@ static void read_draw(void)
 {
     char who[48], info[64], when[16];
     peer_of(read_box, &msg, who, sizeof(who));
-    list_view_draw_title(who, NULL);
+    bars_draw_title(who, NULL);
     text_id_t left = (read_box == SMS_OUTBOX) ? TEXT_SMS_RESEND : TEXT_SMS_REPLY;
 
-    bottom_bar_draw_soft_keys(text(sk2_held ? TEXT_UI_DELETE : left), text(TEXT_UI_BACK));
+    bars_draw_keys(text(sk2_held ? TEXT_UI_DELETE : left), text(TEXT_UI_BACK));
     if (!lines && !msg.text[0]) {
         return;
     }
@@ -582,8 +582,8 @@ static void compose_draw(void)
     char title[24], to[48];
     int units = dmr_sms_units(compose.text);
     snprintf(title, sizeof(title), "%d/%d", units, SMS_CHARS);
-    list_view_draw_title(text(TEXT_SMS_COMPOSE), title);
-    bottom_bar_draw_soft_keys(text(TEXT_SMS_SEND), text(TEXT_UI_BACK));
+    bars_draw_title(text(TEXT_SMS_COMPOSE), title);
+    bars_draw_keys(text(TEXT_SMS_SEND), text(TEXT_UI_BACK));
     // the To row
     if (compose_dmr) {
         snprintf(to, sizeof(to), "%s %s", text(compose.group ? TEXT_TG : TEXT_PRIVATE_CALL), to_text);

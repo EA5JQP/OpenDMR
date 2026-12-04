@@ -400,7 +400,7 @@ static void draw(void)
         if (notice.showing) {
             ui_notice_draw(notice.line1, notice.line2, (notice.line2 == NOTICE_TEXT) ? notice_text : NULL, notice.kind);
             if ((notice.kind <= UI_NOTICE_MAIL) && notice_actions[notice.kind]) {
-                bottom_bar_draw_soft_keys(text(notice_labels[notice.kind]), text(TEXT_UI_CLOSE));
+                bars_draw_keys(text(notice_labels[notice.kind]), text(TEXT_UI_CLOSE));
             }
         }
         fb_flush();

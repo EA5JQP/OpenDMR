@@ -33,11 +33,10 @@
 #include "util.h"
 #include "paint.h"
 #include "text.h"
-#include "ui.h"
 
-// Menu of docs/ui-design.md (5.6) in the card style (widgets.h): the title on a band as the status bar's, rows of an
-// icon on a coloured tile and a name (a value on the right, On / Off as a switch), the selected row on a faint band
-// box of the accent colour inside the safe margins, faint lines between the others.
+// Lists of docs/ui-design.md (5.6) in the card style (widgets.h): rows of an icon on a coloured tile and a name (a
+// value on the right, On / Off as a switch), the selected row on a faint band of the accent colour, faint lines between
+// the others. Their title: bars.c
 #define ROW_X        (WIDGET_SAFE + 6) // the text in a row
 #define ROW_RIGHT    (FB_WIDTH - WIDGET_SAFE - 8)
 #define LINE_ALPHA   7 // of FB_ALPHA_OPAQUE: the separators
@@ -45,12 +44,9 @@
 #define TILE_HEIGHT  24
 #define TILE_RADIUS  7
 #define TILE_GAP     10 // after the tile
-#define TITLE_TILE_WIDTH  24
-#define TITLE_TILE_HEIGHT 22
 #define SWITCH_W     34
 #define SWITCH_H     18
 #define SWITCH_KNOB  14
-
 
 // A row's box: the selected one a faint band of the accent colour across the screen (the line above it cleared; the
 // text on it in its usual colours), else the background and a faint line along its bottom from the text (the last row
@@ -70,62 +66,10 @@ static void draw_row_box(int32_t y, int32_t h, bool selected, int32_t line_x, bo
     }
 }
 
-// The icon white on a tile of its own colour (the same on every theme, as the modes' colours: card.c)
-static uint32_t tile_rgb(icons_id_t icon)
-{
-    static const uint32_t rgb[ICONS_COUNT] = {
-        [ICONS_TALKGROUP] = 0x2F80ED,  [ICONS_CONTACT] = 0x2F80ED,  [ICONS_TONE] = 0xBB6BD9,
-        [ICONS_SCAN] = 0xF2994A,       [ICONS_TX] = 0xEB5757,       [ICONS_ZONE] = 0xF2994A,
-        [ICONS_CHANNEL] = 0x2BB3A3,    [ICONS_SIGNAL] = 0x27AE60,   [ICONS_INFO] = 0x828282,
-        [ICONS_SETTINGS] = 0x6C7A89,   [ICONS_HISTORY] = 0x9B51E0,  [ICONS_RADIO_INFO] = 0x27AE60,
-        [ICONS_SATELLITE] = 0x5B7CFA,  [ICONS_LOCATION] = 0xEB5757, [ICONS_KEYPAD] = 0x6C7A89,
-        [ICONS_CONTACT_ADD] = 0x2F80ED, [ICONS_SLIDERS] = 0x6C7A89, [ICONS_DISPLAY] = 0x2D9CDB,
-        [ICONS_SOUND] = 0xE0A800,      [ICONS_LANGUAGE] = 0x2D9CDB, [ICONS_WRENCH] = 0x6C7A89,
-        [ICONS_THEME] = 0xBB6BD9,      [ICONS_FM_RADIO] = 0xEB5757, [ICONS_STEREO] = 0xEB5757,
-        [ICONS_LOCK] = 0x828282,       [ICONS_MAIL] = 0x2BA3D9,     [ICONS_SQUELCH] = 0x828282,
-    };
-
-    return rgb[icon];
-}
-
-// The tile at x, centred on a row of height h from y; returns the text's x after it
+// The icon on its tile at x, centred on a row of height h from y; returns the text's x after it
 static int32_t draw_tile(int32_t x, int32_t y, int32_t h, icons_id_t icon)
 {
-    int32_t ty = y + ((h - TILE_HEIGHT) / 2);
-
-    paint_round_rect(x, ty, TILE_WIDTH, TILE_HEIGHT, TILE_RADIUS, paint_rgb(tile_rgb(icon)), FB_ALPHA_OPAQUE);
-    icons_draw(x + ((TILE_WIDTH - ICONS_WIDTH) / 2), ty + ((TILE_HEIGHT - ICONS_SIZE) / 2), icon, THEME_COLOUR_WHITE);
-    return x + TILE_WIDTH + TILE_GAP;
-}
-
-void list_view_draw_title(const char *title, const char *position)
-{
-    const font_t *font = &font_roboto17_bold;
-    const int32_t text_y = (WIDGET_STATUS_BAR_HEIGHT - font->line_height) / 2;
-
-    band_draw(0, WIDGET_STATUS_BAR_HEIGHT, theme_colour(THEME_COLOUR_PANEL), true);    // the panel, no line
-    draw_fill_rect(0, WIDGET_STATUS_BAR_HEIGHT, FB_WIDTH, 2, THEME_COLOUR_BACKGROUND); // as the status bar: 32 rows
-
-    int32_t x = ROW_X;
-    uint8_t icon = ui_title_icon();
-
-    if (icon < ICONS_COUNT) { // the item's tile, a size smaller
-        int32_t ty = (WIDGET_STATUS_BAR_HEIGHT - TITLE_TILE_HEIGHT) / 2;
-
-        paint_round_rect(x - 2, ty, TITLE_TILE_WIDTH, TITLE_TILE_HEIGHT, TILE_RADIUS - 1, paint_rgb(tile_rgb(icon)),
-                         FB_ALPHA_OPAQUE);
-        icons_draw(x - 2 + ((TITLE_TILE_WIDTH - ICONS_WIDTH) / 2), ty + ((TITLE_TILE_HEIGHT - ICONS_SIZE) / 2),
-                   (icons_id_t)icon, THEME_COLOUR_WHITE);
-        x += TITLE_TILE_WIDTH + 6;
-    }
-    if (title) {
-        draw_text(x, text_y, title, font, FONT_ALIGN_LEFT, THEME_COLOUR_PANEL_TEXT);
-    }
-
-    if (position) {
-        draw_text(FB_WIDTH - WIDGET_SAFE - 4, text_y, position, &font_roboto17, FONT_ALIGN_RIGHT,
-                  THEME_COLOUR_PANEL_LABEL);
-    }
+    return tile_draw(x, y + ((h - TILE_HEIGHT) / 2), TILE_WIDTH, TILE_HEIGHT, TILE_RADIUS, icon) + TILE_GAP;
 }
 
 // On / Off as a switch, right aligned at right: the receive colour with the knob on the right, or the dim text colour

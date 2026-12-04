@@ -661,7 +661,7 @@ static void format_item(int item, char *label, size_t label_size, char *out, siz
             } else if (edit->libre_dmr_power == 0) {
                 snprintf(out, size, "%s", text(TEXT_FROM_MASTER));
             } else {
-                snprintf(out, size, "%s", bottom_bar_power_label((edit->libre_dmr_power - 1) % POWER_MAX));
+                snprintf(out, size, "%s", bars_power_label((edit->libre_dmr_power - 1) % POWER_MAX));
             }
             break;
         case ITEM_SQUELCH:
@@ -912,7 +912,7 @@ static void draw_entry(int item)
 {
     bool id = (item == ITEM_DMR_ID);
 
-    list_view_draw_title(text(TEXT_CHANNEL_DETAILS), NULL);
+    bars_draw_title(text(TEXT_CHANNEL_DETAILS), NULL);
     draw_text(WIDGET_MARGIN, ENTRY_LABEL_Y,
               (id ? text(TEXT_DMR_ID) : text((item == ITEM_TX) ? TEXT_UI_TX : TEXT_UI_RX)), &font_roboto17,
               FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
@@ -921,7 +921,7 @@ static void draw_entry(int item)
     if (!id) {
         draw_text(WIDGET_MARGIN, ENTRY_HINT_Y, "MHz", &font_roboto17, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
     }
-    bottom_bar_draw_soft_keys(text(TEXT_UI_OK), text(TEXT_UI_DELETE));
+    bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_DELETE));
 }
 
 static void draw(void)
@@ -930,9 +930,9 @@ static void draw(void)
     char position[16];
 
     if (ref == 0) {
-        list_view_draw_title(text(TEXT_CHANNEL_DETAILS), NULL);
+        bars_draw_title(text(TEXT_CHANNEL_DETAILS), NULL);
         list_view_draw_text(text(TEXT_NONE), NULL, THEME_COLOUR_TEXT_LABEL);
-        bottom_bar_draw_soft_keys(NULL, text(TEXT_UI_BACK));
+        bars_draw_keys(NULL, text(TEXT_UI_BACK));
         return;
     }
     if (digit_entry_active(&entry)) {
@@ -941,7 +941,7 @@ static void draw(void)
     }
 
     snprintf(position, sizeof(position), "%d/%d", current + 1, ITEM_COUNT);
-    list_view_draw_title(text(TEXT_CHANNEL_DETAILS), position);
+    bars_draw_title(text(TEXT_CHANNEL_DETAILS), position);
 
     for (int row = 0; row < LIST_VIEW_ROWS; row++) {
         int item = list_row_index(row, current, ITEM_COUNT);
@@ -967,9 +967,9 @@ static void draw(void)
 
     // changed: OK (written, home) / Cancel (put back); else Back only
     if (changed()) {
-        bottom_bar_draw_soft_keys(text(TEXT_UI_OK), text(TEXT_UI_CANCEL));
+        bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_CANCEL));
     } else {
-        bottom_bar_draw_soft_keys(NULL, text(TEXT_UI_BACK));
+        bars_draw_keys(NULL, text(TEXT_UI_BACK));
     }
 }
 

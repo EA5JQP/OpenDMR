@@ -129,7 +129,7 @@ bool ui_post(const ui_event_t *ev); // from a task
 bool ui_post_from_isr(const ui_event_t *ev);
 
 void ui_push(const ui_screen_t *screen, void *arg);
-// As ui_push(), opened from a menu item: its icon (icons.h) on the screen's title (list_view_draw_title())
+// As ui_push(), opened from a menu item: its icon (icons.h) on the screen's title (bars_draw_title())
 #define UI_NO_ICON 0xFF
 void ui_push_titled(const ui_screen_t *screen, void *arg, uint8_t icon);
 void ui_pop(void);

@@ -960,15 +960,15 @@ static const char *power_text(void)
     int power = (channel.libre_dmr_power != 0) ? (channel.libre_dmr_power - 1) : settings.tx_power_level;
 
     return (codeplug_mode_can_transmit(channel.mode) && codeplug_frequency_can_transmit(channel.tx_freq))
-               ? bottom_bar_power_label((power < 10) ? power : 9)
+               ? bars_power_label((power < 10) ? power : 9)
                : text(TEXT_RX_ONLY); // AM, USB, LSB; the aviation band
 }
 
 static void draw(void)
 {
-    status_bar_data_t status = {0};
+    bars_status_t status = {0};
     channel_panel_data_t panel = {0};
-    bottom_bar_data_t bottom = {0};
+    bars_mode_t bottom = {0};
     s_meter_data_t meter = {0};
     char zone_text[64];
     char name[48];
@@ -1019,7 +1019,7 @@ static void draw(void)
     meter.active = true;
     meter.open = frame_receiving();
     s_meter_set_signal(&meter, frame_signal_dbm());
-    status.state = meter.open ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE;
+    status.state = meter.open ? BARS_RECEIVING : BARS_IDLE;
     status.scanning = scan.active;
 
     format_names(zone_text, sizeof(zone_text), name, sizeof(name));
@@ -1192,11 +1192,11 @@ static void draw(void)
 
     bottom.item1 = power_text();
 
-    status_bar_draw(&status);
+    bars_draw_status(&status);
     channel_panel_draw(&panel);
     meter.compact = true; // as on the VFO screen and the caller panel
     s_meter_draw(S_METER_Y, &meter);
-    bottom_bar_draw(&bottom);
+    bars_draw_mode(&bottom);
 }
 
 const ui_screen_t channel_screen = {

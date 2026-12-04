@@ -35,7 +35,14 @@
 #include "settings.h"
 #include "gps.h"
 #include "sms.h"
+#include "paint.h"
+#include "aprs.h"
+#include "ui.h"
 
+
+// The bars of every screen (widgets.h): at the top the status bar or a title, at the bottom the mode's bar or the soft
+// keys. The screens give what is on them; where and how it is drawn is decided here, so a change of the bars' design
+// is made in this file only.
 
 // What is drawn on the receive colour: white where it shows on it (3:1), else the darker of the theme's background
 // and text (a dark theme's green is light)
@@ -51,7 +58,7 @@ static theme_colour_t on_receive(void)
 
 static bool locked;
 
-void status_bar_set_locked(bool on)
+void bars_set_locked(bool on)
 {
     locked = on;
 }
@@ -59,12 +66,12 @@ void status_bar_set_locked(bool on)
 // Signal bars on the left, then the items (time slot, colour code); GPS, scan icon, time and battery on the right.
 // Receiving: the whole bar green; transmitting: red with "TX" (a line under the band was lost next to a light
 // theme's dark band). On those fills one colour for everything on them.
-void status_bar_draw(const status_bar_data_t *data)
+void bars_draw_status(const bars_status_t *data)
 {
     const font_t *font = &font_roboto17_bold;
     const int32_t text_y = (WIDGET_STATUS_BAR_HEIGHT - font->line_height) / 2;
-    bool transmitting = (data->state == STATUS_BAR_TRANSMITTING);
-    bool receiving = (data->state == STATUS_BAR_RECEIVING);
+    bool transmitting = (data->state == BARS_TRANSMITTING);
+    bool receiving = (data->state == BARS_RECEIVING);
     theme_colour_t fill = (transmitting ? THEME_COLOUR_TX : (receiving ? THEME_COLOUR_RX : THEME_COLOUR_PANEL));
     theme_colour_t on = (transmitting ? THEME_COLOUR_WHITE : on_receive());
     theme_colour_t text = ((transmitting || receiving) ? on : THEME_COLOUR_PANEL_TEXT);
@@ -133,5 +140,119 @@ void status_bar_draw(const status_bar_data_t *data)
 
     if (data->item2 && ((x + font_text_width(&font_roboto17, data->item2)) <= right)) {
         font_draw_text(x, text_y, data->item2, &font_roboto17, FONT_ALIGN_LEFT, theme_colour(label));
+    }
+}
+
+#define MODE_PILL_HEIGHT 22
+
+// "@" while the APRS beaconing is on (SK1 + 1), at the bottom right, before the right-aligned item
+static void draw_aprs_mark(int32_t right, int32_t y)
+{
+    if (aprs_is_active()) {
+        draw_text(right, y, "@", &font_roboto17_bold, FONT_ALIGN_RIGHT, THEME_COLOUR_ACCENT);
+    }
+}
+
+const char *bars_power_label(int level)
+{
+    static const char *const labels[] = {"50mW", "500mW", "1W", "2W", "3W", "4W", "5W", "7W", "10W", "+W-"};
+    int count = (int)(sizeof(labels) / sizeof(labels[0]));
+
+    return labels[(level < 0) ? 0 : ((level >= count) ? (count - 1) : level)];
+}
+
+void bars_draw_mode(const bars_mode_t *data)
+{
+    const int32_t bar_top = WIDGET_BOTTOM_BAR_TOP + 2;
+    const int32_t bar_height = FB_HEIGHT - bar_top;
+    const font_t *font = &font_roboto17;
+    const int32_t text_y = bar_top + ((bar_height - font->line_height) / 2);
+    int32_t x = WIDGET_SAFE;
+
+    band_draw(WIDGET_BOTTOM_BAR_TOP, FB_HEIGHT - WIDGET_BOTTOM_BAR_TOP, theme_colour(THEME_COLOUR_PANEL), false);
+
+    if (data->mode) {
+        // the mode on a pill of its colour (the same on every theme: card.c)
+        int32_t w = font_text_width(&font_roboto17_bold, data->mode) + 16;
+        int32_t top = bar_top + ((bar_height - MODE_PILL_HEIGHT) / 2);
+
+        paint_round_rect(x, top, w, MODE_PILL_HEIGHT, MODE_PILL_HEIGHT / 2, mode_colour_by_name(data->mode),
+                         FB_ALPHA_OPAQUE);
+        font_draw_text(x + 8, top + ((MODE_PILL_HEIGHT - font_roboto17_bold.line_height) / 2), data->mode,
+                       &font_roboto17_bold, FONT_ALIGN_LEFT, paint_rgb(0xFFFFFF));
+        x += w + 12;
+    }
+
+    if (data->item1) {
+        int32_t widest = x + font_text_width(font, "500mW") + 12;
+        x = font_draw_text(x, text_y, data->item1, font, FONT_ALIGN_LEFT, theme_colour(THEME_COLOUR_PANEL_TEXT)) + 12;
+        if (data->item2_fixed && (x < widest)) {
+            x = widest;
+        }
+    }
+
+    if (data->item2) {
+        draw_text(x, text_y, data->item2, font, FONT_ALIGN_LEFT, THEME_COLOUR_PANEL_LABEL);
+    }
+
+    int32_t right = FB_WIDTH - WIDGET_MARGIN;
+
+    if (data->right) {
+        draw_text(right, text_y, data->right, font, FONT_ALIGN_RIGHT, THEME_COLOUR_PANEL_LABEL);
+        right -= font_text_width(font, data->right) + 10;
+    }
+    draw_aprs_mark(right, text_y);
+}
+
+void bars_draw_keys(const char *left, const char *right)
+{
+    const int32_t bar_top = WIDGET_BOTTOM_BAR_TOP + 2;
+    const int32_t bar_height = FB_HEIGHT - bar_top;
+    const font_t *font = &font_roboto17_bold;
+    const int32_t text_y = bar_top + ((bar_height - font->line_height) / 2);
+
+    band_draw(WIDGET_BOTTOM_BAR_TOP, FB_HEIGHT - WIDGET_BOTTOM_BAR_TOP, theme_colour(THEME_COLOUR_PANEL), false);
+
+    if (left) {
+        draw_text(WIDGET_MARGIN, text_y, left, font, FONT_ALIGN_LEFT, THEME_COLOUR_PANEL_TEXT);
+    }
+
+    int32_t edge = FB_WIDTH - WIDGET_MARGIN;
+
+    if (right) {
+        draw_text(edge, text_y, right, font, FONT_ALIGN_RIGHT, THEME_COLOUR_PANEL_TEXT);
+        edge -= font_text_width(font, right) + 12;
+    }
+    draw_aprs_mark(edge, text_y);
+}
+
+#define TITLE_X           (WIDGET_SAFE + 6) // as the list rows' text (list_view.c)
+#define TITLE_TILE_WIDTH  24
+#define TITLE_TILE_HEIGHT 22
+#define TITLE_TILE_RADIUS 6
+
+// The title bar: the title (after the icon of the menu item that opened the screen: ui_title_icon()), the position on
+// the right
+void bars_draw_title(const char *title, const char *position)
+{
+    const font_t *font = &font_roboto17_bold;
+    const int32_t text_y = (WIDGET_STATUS_BAR_HEIGHT - font->line_height) / 2;
+    int32_t x = TITLE_X;
+    uint8_t icon = ui_title_icon();
+
+    band_draw(0, WIDGET_STATUS_BAR_HEIGHT, theme_colour(THEME_COLOUR_PANEL), true);    // the panel, no line
+    draw_fill_rect(0, WIDGET_STATUS_BAR_HEIGHT, FB_WIDTH, 2, THEME_COLOUR_BACKGROUND); // as the status bar: 32 rows
+
+    if (icon < ICONS_COUNT) { // the item's tile, a size smaller than the rows'
+        x = tile_draw(x - 2, (WIDGET_STATUS_BAR_HEIGHT - TITLE_TILE_HEIGHT) / 2, TITLE_TILE_WIDTH, TITLE_TILE_HEIGHT,
+                      TITLE_TILE_RADIUS, (icons_id_t)icon) +
+            8;
+    }
+    if (title) {
+        draw_text(x, text_y, title, font, FONT_ALIGN_LEFT, THEME_COLOUR_PANEL_TEXT);
+    }
+    if (position) {
+        draw_text(FB_WIDTH - WIDGET_SAFE - 4, text_y, position, &font_roboto17, FONT_ALIGN_RIGHT,
+                  THEME_COLOUR_PANEL_LABEL);
     }
 }
