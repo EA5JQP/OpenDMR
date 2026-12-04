@@ -57,6 +57,11 @@ English: [roadmap.en.md](roadmap.en.md)
 - CPS 支持 YSF 信道（模式、DG-ID）；最近通话里记录 YSF 呼叫
 - 和八重洲电台空中互通实测；GPS（DT1/DT2）、Wires-X
 
+**D-STAR**（直通语音接收已完成，见 [dstar/README.md](../dstar/README.md)）
+
+- 发射：AMBE 3600x2400 编码器，GMSK 经芯片的 4FSK 发射（两个电平），和 MMDVM 热点互通
+- 弱信号和中途加入的测试；CPS 支持 D-STAR 信道；最近通话里记录 D-STAR 呼叫；GPS / D-PRS
+
 **DMR 软件收发**（直通模式的收发已在 0.7.0 改成软件，弱信号下误码更少）
 
 - 中继模式的软件发射，发射时的讲话人别名 / GPS，APRS 数据，热点模式

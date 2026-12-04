@@ -970,6 +970,7 @@ static void draw(void)
     nxdn_call_t nxdn;
     m17_call_t m17;
     ysf_call_t ysf;
+    dstar_call_t dstar;
 
     if ((channel.mode == CODEPLUG_MODE_DMR) && dmr_call(&call)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
@@ -994,6 +995,11 @@ static void draw(void)
     if ((channel.mode == CODEPLUG_MODE_YSF) && ysf_radio_call(&ysf)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw_ysf(&ysf, name, power_text());
+        return;
+    }
+    if ((channel.mode == CODEPLUG_MODE_DSTAR) && dstar_radio_call(&dstar)) {
+        format_names(zone_text, sizeof(zone_text), name, sizeof(name));
+        qso_panel_draw_dstar(&dstar, name, power_text());
         return;
     }
     meter.active = true;
@@ -1102,6 +1108,12 @@ static void draw(void)
         panel.line_text = text(TEXT_ALL);
         panel.line_right = cc_text;
         bottom.mode = "YSF";
+        bottom.item2 = "12.5K";
+    } else if (channel.mode == CODEPLUG_MODE_DSTAR) {
+        // D-STAR: every call received (dstar_radio.h)
+        panel.line_icon = ICONS_TALKGROUP;
+        panel.line_text = text(TEXT_ALL);
+        bottom.mode = "D-STAR";
         bottom.item2 = "12.5K";
     } else {
         uint16_t tone = (channel.rx_tone != CODEPLUG_CSS_NONE) ? channel.rx_tone : channel.tx_tone;

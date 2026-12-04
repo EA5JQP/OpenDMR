@@ -1,0 +1,297 @@
+/*
+ * Copyright (C) 2026 Junqiang Shi, VA3BPF / BG8AM
+ *
+ * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+ * following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+ *    disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+ *    following disclaimer in the documentation and/or other materials provided with the distribution.
+ *
+ * 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+ *    products derived from this software without specific prior written permission.
+ *
+ * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden without the written
+ *    permission of the copyright holder. This includes, without limitation, incorporation in a commercial product or
+ *    incorporation into a product or project which allows commercial use.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDER AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+ * INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+ * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+/*
+ * OpenDMR, service: the D-STAR receiver (dstar_radio.h, dstar/README.md).
+ *
+ * As the YSF receiver (ysf_radio.c): the modem records its AF input (the FD6818's discriminator, 8 kHz, no
+ * de-emphasis) in halves of 256 samples; the software receivers' task (afrx.c) gives each half to dstar_demod.c
+ * (GMSK), whose bits go into dstar_core.c. Each voice frame's AMBE 3600x2400 goes through our vocoder into the
+ * playback's queue of 20 ms frames (voice_play.c, the prompt FIFO).
+ *
+ * The call: from a header with a good P_FCS, or late from voice frames once a second data sync confirms them (the
+ * callsigns then from the header resent in the slow data, if the sender resends it); ended by the end pattern or
+ * CALL_TIMEOUT without a frame.
+ *
+ * The receiver's state lives in the AMBE overlay's RAM after the vocoder's (ckcpu.ld .dstar_rx, as YSF's).
+ */
+
+#include <string.h>
+
+#include "FreeRTOS.h"
+#include "task.h"
+#include "systime.h"
+#include "vocoder.h"
+#include "p25_phy.h"
+#include "dstar_core.h"
+#include "dstar_demod.h"
+#include "dstar_radio.h"
+#include "ui.h"
+#include "voice_play.h"
+#include "afrx.h"
+#include "ambe.h"
+
+#define PCM_FRAMES    16  // 320 ms of decoded voice
+#define FRAME_LOG     64  // the last voice frames as received (12 bytes as on air), for tools over the cable
+#define PLAY_START    2   // frames queued before the playback starts (a frame every 20 ms, read in halves of 32 ms),
+#define PLAY_START_MS 40  // and the time after the first
+#define CALL_TIMEOUT  300 // ms without a frame: the call ended
+
+#define OVERLAY_BSS __attribute__((section(".dstar_bss"))) // after the vocoder's RAM (ckcpu.ld), not zeroed
+
+volatile dstar_radio_stats_t dstar_radio_stats;
+
+static dstar_demod dm OVERLAY_BSS;
+static dstar_rx rx OVERLAY_BSS;
+static int16_t pcm[PCM_FRAMES][VOICE_PLAY_SAMPLES] OVERLAY_BSS; // the playback's queue
+// every voice frame (in a call or not), dstar/py/hs_rx.py compares them with the frames sent
+uint8_t dstar_frame_log[FRAME_LOG][12] OVERLAY_BSS;
+volatile uint32_t dstar_frame_log_n;
+
+static dstar_call_t call;
+static bool header_seen; // this transmission's header received (voice frames follow it), until the end / lost
+static TickType_t last_frame;
+
+/* ---- the call ---- */
+
+static void call_publish(void)
+{
+    ui_event_t ev = {.type = UI_EVENT_DATA, .what = UI_DATA_SIGNAL};
+
+    ui_post(&ev);
+}
+
+static void call_begin(void)
+{
+    if (!call.active) {
+        memset(&call, 0, sizeof(call));
+        call.active = true;
+        last_frame = xTaskGetTickCount();
+        vocoderReset();
+        voice_play_prepare(); // the speaker on while the voice comes
+        dstar_radio_stats.calls++;
+        call_publish();
+    }
+}
+
+static void call_end(void)
+{
+    call.active = false;
+    voice_play_end(); // what is queued played out, then the speaker off
+    call_publish();
+}
+
+// the callsigns from rx.header (received or resent)
+static void take_header(void)
+{
+    dstar_call_t c = call;
+    dstar_field(&rx.header[DSTAR_H_MY1], 8, c.my1);
+    dstar_field(&rx.header[DSTAR_H_MY2], 4, c.my2);
+    dstar_field(&rx.header[DSTAR_H_YOUR], 8, c.ur);
+    dstar_field(&rx.header[DSTAR_H_RPT1], 8, c.rpt1);
+    dstar_field(&rx.header[DSTAR_H_RPT2], 8, c.rpt2);
+    c.header = true;
+    if (memcmp(&c, &call, sizeof(c))) {
+        call = c;
+        call_publish();
+    }
+}
+
+/* ---- the voice ---- */
+
+static void voice(const uint8_t ambe[9])
+{
+    int16_t *out = voice_play_frame();
+    if (!out) { // the playback fell behind: the newest frame dropped
+        dstar_radio_stats.pcm_drops++;
+        return;
+    }
+    uint8_t d49[49];
+    dstar_radio_stats.voice_errs += (uint32_t)ambe_dstar_decode_frame(ambe, d49); // C0 and C1's corrections
+    uint32_t t0 = systime_get_us();
+    vocoderDecodeFrameDstar(ambe, out);
+    uint32_t took = systime_get_us() - t0;
+    if (took > dstar_radio_stats.dec_us_max) {
+        dstar_radio_stats.dec_us_max = took;
+    }
+    voice_play_put();
+    dstar_radio_stats.voice_frames++;
+}
+
+static void on_voice(void)
+{
+    int n = (rx.voice_n + 20) % 21; // the frame just in (0: the one with the data sync)
+    if (!call.active) {
+        // late entry: once the next data sync confirms the frames (the first one found them; noise matches a data
+        // sync within a bit every ~10 s), or at once when that sync was exact and the first frame's AMBE needed at
+        // most one correction (random bits: ~1 in 10^5 frames; an exact sync in noise ~once an hour)
+        uint8_t d49[49];
+        bool sure = (n == 1) && (rx.late_sync_errors == 0) && (ambe_dstar_decode_frame(rx.voice, d49) <= 1);
+        if (!header_seen && !((n == 0) && rx.sync_ok) && !sure) {
+            return;
+        }
+        call_begin();
+        if (rx.header_ok) { // resent in the slow data before the call began
+            take_header();
+        }
+    }
+    last_frame = xTaskGetTickCount();
+    voice(rx.voice);
+    if (rx.header_resent) {
+        take_header();
+    }
+    if (rx.msg_new) {
+        memcpy(call.msg, rx.msg, sizeof(call.msg));
+        call_publish();
+    }
+}
+
+static void counters(void)
+{
+    dstar_radio_stats.headers = rx.headers;
+    dstar_radio_stats.headers_bad = rx.headers_bad;
+    dstar_radio_stats.frames = rx.frames;
+    dstar_radio_stats.syncs_missed = rx.syncs_missed;
+    dstar_radio_stats.lost = rx.lost;
+    dstar_radio_stats.ends = rx.ends;
+    dstar_radio_stats.resent = rx.resent;
+}
+
+static void on_bit(void *ctx, int bit)
+{
+    (void)ctx;
+    if (bit == DSTAR_DEMOD_LOST) {
+        dstar_rx_reset(&rx);
+        header_seen = false;
+        return;
+    }
+    switch (dstar_rx_bit(&rx, bit)) {
+    case DSTAR_RX_HEADER:
+        header_seen = rx.header_ok;
+        if (rx.header_ok) {
+            call_begin();
+            take_header();
+        }
+        break;
+    case DSTAR_RX_VOICE:
+        memcpy(dstar_frame_log[dstar_frame_log_n % FRAME_LOG], rx.buf, 12);
+        dstar_frame_log_n++;
+        on_voice();
+        break;
+    case DSTAR_RX_END:
+    case DSTAR_RX_LOST:
+        header_seen = false;
+        if (call.active) {
+            call_end();
+        }
+        break;
+    default:
+        return;
+    }
+    counters();
+}
+
+/* ---- the playback (voice_play.c) ---- */
+
+static const voice_play_cfg_t play_cfg = {
+    .frames = pcm,
+    .count = PCM_FRAMES,
+    .start = PLAY_START,
+    .start_ms = PLAY_START_MS,
+    .underruns = &dstar_radio_stats.underruns,
+};
+
+/* ---- receiving (afrx.c runs it) ---- */
+
+static void rx_init(void)
+{
+    dstar_demod_init(&dm, on_bit, NULL);
+    dstar_rx_init(&rx);
+    memset(&call, 0, sizeof(call));
+    header_seen = false;
+    vocoderReset();
+}
+
+static void samples(int16_t *x, int n)
+{
+    dstar_demod_samples(&dm, x, n);
+    dstar_radio_stats.demod_syncs = dm.syncs;
+    dstar_radio_stats.demod_lost = dm.lost;
+}
+
+static void poll(void)
+{
+    if (call.active && ((xTaskGetTickCount() - last_frame) >= pdMS_TO_TICKS(CALL_TIMEOUT))) {
+        header_seen = false;
+        call_end();
+    }
+}
+
+static void end_call(void)
+{
+    if (call.active) {
+        call_end();
+    }
+}
+
+static const afrx_ops_t ops = {
+    .bw = AFREC_BW_FLAT, // no band-pass, no de-emphasis
+    .overlay = OVERLAY_AMBE,
+    .play = &play_cfg,
+    .rx_init = rx_init,
+    .samples = samples,
+    .poll = poll,
+    .end_call = end_call,
+    .transmit = NULL, // receive only for now
+    .stats = {
+        .halves = &dstar_radio_stats.halves,
+        .missed = &dstar_radio_stats.missed_halves,
+        .busy_us_max = &dstar_radio_stats.busy_us_max,
+    },
+};
+
+void dstar_radio_start(void)
+{
+    (void)afrx_start(&ops);
+}
+
+void dstar_radio_stop(void)
+{
+    if (!afrx_running(&ops)) {
+        return;
+    }
+    afrx_stop();
+    call.active = false;
+    call_publish();
+}
+
+bool dstar_radio_call(dstar_call_t *out)
+{
+    *out = call;
+    return call.active;
+}

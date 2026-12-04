@@ -55,17 +55,18 @@ typedef enum {
     CODEPLUG_MODE_NXDN = 6,
     CODEPLUG_MODE_M17 = 7,
     CODEPLUG_MODE_YSF = 8,
+    CODEPLUG_MODE_DSTAR = 9,
     CODEPLUG_MODES
 } codeplug_mode_t;
 
 static inline bool codeplug_mode_is_analog(uint8_t mode)
 {
     return (mode != CODEPLUG_MODE_DMR) && (mode != CODEPLUG_MODE_P25) && (mode != CODEPLUG_MODE_NXDN) &&
-           (mode != CODEPLUG_MODE_M17) && (mode != CODEPLUG_MODE_YSF);
+           (mode != CODEPLUG_MODE_M17) && (mode != CODEPLUG_MODE_YSF) && (mode != CODEPLUG_MODE_DSTAR);
 }
 
-// DMR, P25, NXDN, M17 and YSF: the FD6818 set up as for DMR (the HR_C7000 demodulates 4FSK; NXDN: it records the
-// discriminator)
+// DMR, P25, NXDN, M17, YSF and D-STAR: the FD6818 set up as for DMR (the HR_C7000 demodulates 4FSK; the software
+// receivers: it records the discriminator)
 static inline bool codeplug_mode_is_digital(uint8_t mode)
 {
     return !codeplug_mode_is_analog(mode);
@@ -76,15 +77,15 @@ static inline bool codeplug_mode_is_ssb(uint8_t mode)
     return (mode == CODEPLUG_MODE_USB) || (mode == CODEPLUG_MODE_LSB);
 }
 
-// AM, USB and LSB are receive only: the FD6818 modulates FM only
+// AM, USB and LSB are receive only: the FD6818 modulates FM only; D-STAR receive only for now
 static inline bool codeplug_mode_can_transmit(uint8_t mode)
 {
     return (mode == CODEPLUG_MODE_FM) || (mode == CODEPLUG_MODE_DMR) || (mode == CODEPLUG_MODE_P25) ||
            (mode == CODEPLUG_MODE_NXDN) || (mode == CODEPLUG_MODE_M17) || (mode == CODEPLUG_MODE_YSF);
 }
 
-const char *codeplug_mode_name(uint8_t mode);  // "FM", "DMR", "AM", "USB", "LSB", "P25", "NXDN", "M17", "YSF"
-// the mode key's order: FM, AM, USB, LSB, DMR, P25, NXDN, M17, YSF
+const char *codeplug_mode_name(uint8_t mode); // "FM", "DMR", "AM", "USB", "LSB", "P25", "NXDN", "M17", "YSF", "D-STAR"
+// the mode key's order: FM, AM, USB, LSB, DMR, P25, NXDN, M17, YSF, D-STAR
 uint8_t codeplug_mode_step(uint8_t mode, int direction);
 
 // A channel as stored (56 bytes), then two values worked out when it is read

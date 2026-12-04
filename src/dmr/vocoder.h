@@ -53,6 +53,8 @@ void vocoder_load(void);
 
 // One 9-byte AMBE frame -> 160 samples / 160 samples -> one frame (one frame of delay), the vocoder loaded
 void vocoderDecodeFrame(const uint8_t *in9, int16_t *pcm);
+// D-STAR's AMBE 3600x2400: a voice frame's 9 bytes as on air -> 160 samples (the same decoder's state)
+void vocoderDecodeFrameDstar(const uint8_t *in9, int16_t *pcm);
 void vocoderEncodeFrame(const int16_t *pcm, uint8_t *out9);
 // A new call: our encoder and decoder start afresh at their next frame (codecInit())
 void vocoderReset(void);

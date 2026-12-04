@@ -156,6 +156,15 @@ void vocoderDecodeFrame(const uint8_t *in9, int16_t *pcm)
     rx_capture_frame(in9, ambe_dec_frame(&decoder, in9, pcm)); // debug: the frames to the flash (rx_capture.h)
 }
 
+void vocoderDecodeFrameDstar(const uint8_t *in9, int16_t *pcm)
+{
+    if (!decoder_ready) {
+        ambe_dec_init(&decoder);
+        decoder_ready = 1;
+    }
+    (void)ambe_dec_frame_dstar(&decoder, in9, pcm);
+}
+
 // Over the cable (tests of the receive against known content: dmr_soft/py): not 0, every frame sent is the 1031 Hz
 // tone frame of the hotspot's DMR test file instead of the mic's (DMR and NXDN transmit)
 volatile uint32_t vocoder_tx_test;
