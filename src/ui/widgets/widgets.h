@@ -80,7 +80,6 @@ typedef enum {
 
 typedef struct {
     status_bar_state_t state;
-    int8_t signal_bars; // 0 to ICONS_SIGNAL_BARS (not shown when transmitting)
     const char *item1;  // e.g. "TS1", "DMO"; NULL: none
     const char *item2;  // e.g. "CC1"
     bool item1_bold;
@@ -180,8 +179,6 @@ typedef struct {
 // s_units / over_s9 from the receiver's shown signal in dBm (radio_signal_dbm()): S1 at -121 dBm, 6 dB a unit, S9 at
 // -73 dBm
 void s_meter_set_signal(s_meter_data_t *data, int dbm);
-// The status bar's signal bars for the S meter: one from S1, all from S8
-int8_t s_meter_bars(const s_meter_data_t *data);
 // rows y .. y + (compact ? S_METER_COMPACT_HEIGHT : S_METER_HEIGHT) - 1
 void s_meter_draw(int32_t y, const s_meter_data_t *data);
 // The bar alone, w x h at x, y, on what is under it (a card: the dual watch's paths)
@@ -206,9 +203,11 @@ typedef struct {
                      // text when it is the length); 0: no cursor
     bool small_value; // the value a size smaller (a list of long values: key combinations)
     bool swatch;     // a colour box on the right (after the value): a frame, filled by list_view_fill_swatch()
+    bool is_switch;  // on / off: the value (text(TEXT_ON) or not) shown as a switch
 } list_view_row_t;
 
-void list_view_draw_title(const char *title, const char *position); // position e.g. "4/9", NULL: none
+// position e.g. "4/9", NULL: none. Before the title the icon of the menu item that opened the screen (ui_title_icon())
+void list_view_draw_title(const char *title, const char *position);
 void list_view_draw_row(int32_t row, const list_view_row_t *data);  // row 0 (top) .. LIST_VIEW_ROWS - 1
 // The swatch of a row in any colour (native format), drawn after the row
 void list_view_fill_swatch(int32_t row, uint16_t colour);

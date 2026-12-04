@@ -64,9 +64,9 @@ static const ui_list_t *editing;
 void ui_list_open_item(const ui_item_t *item)
 {
     if (item->type == UI_ITEM_LIST) {
-        ui_push(&list_screen, (void *)item->target);
+        ui_push_titled(&list_screen, (void *)item->target, item->icon);
     } else if (item->target) {
-        ui_push((const ui_screen_t *)item->target, item->arg);
+        ui_push_titled((const ui_screen_t *)item->target, item->arg, item->icon);
     } else {
         ui_push(&not_yet_screen, (void *)(uintptr_t)item->label);
     }
@@ -162,6 +162,15 @@ static bool change_value(const ui_item_t *item, int direction, uint8_t modifiers
     }
     settings_changed();
     return true;
+}
+
+// On / off: shown as a switch (list_view.c): a bit, or a choice of Off and On
+static bool item_is_switch(const ui_item_t *item)
+{
+    const ui_choice_t *choice = item->target;
+
+    return (item->type == UI_ITEM_BIT) || ((item->type == UI_ITEM_CHOICE) && (choice->count == 2) &&
+                                           (choice->options[0] == TEXT_OFF) && (choice->options[1] == TEXT_ON));
 }
 
 // The left key does something on it: it opens a list or a screen, or it is an action (no value)
@@ -486,6 +495,7 @@ static void draw(void)
             .name = text(l->items[index].label),
             .value = format_value(&l->items[index], value, sizeof(value)),
             .selected = (index == selected),
+            .is_switch = item_is_switch(&l->items[index]),
         };
 
         list_view_draw_row(row, &data);

@@ -75,20 +75,18 @@ void status_bar_draw(const status_bar_data_t *data)
     band_draw(0, WIDGET_STATUS_BAR_HEIGHT, theme_colour(fill), true); // the bar only: the 2 rows under it the screen's
     draw_fill_rect(0, WIDGET_STATUS_BAR_HEIGHT, FB_WIDTH, 2, THEME_COLOUR_BACKGROUND);
 
-    // the signal bars, or transmitting the TX icon in their place: nothing else moves
-    if (transmitting) {
-        icons_draw(x, (WIDGET_STATUS_BAR_HEIGHT - ICONS_SIZE) / 2, ICONS_TX, THEME_COLOUR_WHITE);
-    } else {
-        // the lit bars white (the band's text colour), or the colour on the green
-        icons_draw_signal(x, (WIDGET_STATUS_BAR_HEIGHT - 16) / 2, data->signal_bars, text, receiving);
-    }
-    x += ICONS_SIGNAL_WIDTH + 14;
-
-    // right side first (battery, time, GPS, scanning): the items on the left only where they fit
+    // No signal bars: every screen shows its signal itself (the S meters, the dual watch's cards, the FM radio's
+    // dBm, the GPS satellites); transmitting: the bar red. The time on the far left; the battery on the right (its
+    // percentage beside it when there is no clock), then the icons: the items on the left only where they fit
     int32_t right = FB_WIDTH - WIDGET_SAFE; // the bezel may hide the edges (widgets.h)
     int percent = battery_percent();
     bool low = battery_is_low();
+
     bool has_time = datetime_format_local_time(buffer, sizeof(buffer));
+
+    if (has_time) {
+        x = font_draw_text(x, text_y, buffer, &font_roboto17, FONT_ALIGN_LEFT, theme_colour(text)) + 12;
+    }
 
     icons_draw_battery(right - 30, (WIDGET_STATUS_BAR_HEIGHT - 14) / 2, percent, (low ? THEME_COLOUR_WARNING : text),
                        text);
@@ -96,10 +94,9 @@ void status_bar_draw(const status_bar_data_t *data)
 
     if (!has_time) {
         snprintf(buffer, sizeof(buffer), "%d%%", percent);
+        draw_text(right, text_y, buffer, &font_roboto17, FONT_ALIGN_RIGHT, (low ? THEME_COLOUR_WARNING : label));
+        right -= font_text_width(&font_roboto17, buffer) + 8;
     }
-    right = font_draw_text(right, text_y, buffer, &font_roboto17, FONT_ALIGN_RIGHT,
-                           theme_colour((low && !has_time) ? THEME_COLOUR_WARNING : (has_time ? text : label)));
-    right -= font_text_width(&font_roboto17, buffer) + 8;
 
     // the GPS on: its pin, dim while it searches, lit with a fix
     if (settings_valid() && (settings.gps >= GPS_MODE_ON)) {

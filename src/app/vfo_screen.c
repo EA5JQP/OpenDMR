@@ -937,7 +937,6 @@ static void draw_status_bar(const codeplug_channel_t *v)
 
     vfo_screen_signal(&meter);
     status.state = meter.open ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE;
-    status.signal_bars = s_meter_bars(&meter);
     status.scanning = scan.active || tone_scan.active;
     status_bar_draw(&status); // DMR's timeslot and colour code: in the bottom bar (draw_bottom())
 }

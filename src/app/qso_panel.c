@@ -204,7 +204,6 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
     int32_t lx;
 
     s_meter_set_signal(&meter, frame_signal_dbm());
-    status.signal_bars = s_meter_bars(&meter);
     status.item1 = status_item;
     status.item2 = status_item2;
     status.item1_bold = true;
@@ -338,7 +337,6 @@ static void draw_callsign_call(const char *mode, const char *src, const char *to
     const char *callsign = src[0] ? src : mode;
 
     s_meter_set_signal(&meter, frame_signal_dbm());
-    status.signal_bars = s_meter_bars(&meter);
     status.item1 = status_item;
     status.item1_bold = true;
     status_bar_draw(&status);

@@ -73,8 +73,6 @@
 #define HINT_Y           260
 #define STEREO_X         84 // stereo icon in the status bar, after "FM"
 #define DIGITS_MAX       4
-#define RSSI_BAR_OFFSET  16 // dBuV: status bar bars from the receiver's RSSI
-#define RSSI_BAR_STEP    6
 #define DIAL_MAJOR_EVERY 4 // MHz between labelled ticks
 // The receiver's RSSI (dBuV, uncalibrated) as dBm into 50 ohms (0 dBm is 107 dBuV): an estimate. Segments of 5 dB from
 // -100 dBm (none lit) to -40 dBm (all lit); measured here: -87 dBm on an empty channel, -42 dBm on a strong local station
@@ -417,7 +415,6 @@ static void draw(void)
     const font_t *big = &font_roboto44_bold;
 
     bar.state = (status.station ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE);
-    bar.signal_bars = CLAMP((status.rssi - RSSI_BAR_OFFSET) / RSSI_BAR_STEP, 0, ICONS_SIGNAL_BARS);
     bar.item1 = "FM";
     bar.item1_bold = true;
     status_bar_draw(&bar);

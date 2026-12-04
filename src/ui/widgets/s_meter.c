@@ -60,11 +60,6 @@ void s_meter_set_signal(s_meter_data_t *data, int dbm)
     }
 }
 
-int8_t s_meter_bars(const s_meter_data_t *data)
-{
-    return (int8_t)(((data->s_units * ICONS_SIGNAL_BARS) + 8) / 9);
-}
-
 void s_meter_draw(int32_t y, const s_meter_data_t *data)
 {
     static const char *const scale[SEGMENTS] = {"1",  NULL, "3",  NULL,  "5",  NULL, "7",

@@ -1021,7 +1021,6 @@ static void draw(void)
     s_meter_set_signal(&meter, frame_signal_dbm());
     status.state = meter.open ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE;
     status.scanning = scan.active;
-    status.signal_bars = s_meter_bars(&meter);
 
     format_names(zone_text, sizeof(zone_text), name, sizeof(name));
     if (scan.active && scan_skipped_channels.count) { // nuisance delete: how many are left out

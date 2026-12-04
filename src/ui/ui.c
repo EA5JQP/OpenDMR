@@ -57,6 +57,7 @@ typedef struct {
     const ui_screen_t *screen;
     void *arg;     // given to ui_push(), kept for the level
     int32_t state; // the screen's own value for this level (e.g. the selected row of a list)
+    uint8_t icon;  // of the menu item that opened it, on its title (ui_push_titled()); UI_NO_ICON: none
 } level_t;
 
 static level_t stack[STACK_DEPTH];
@@ -131,6 +132,11 @@ static void enter_top(void *arg)
 
 void ui_push(const ui_screen_t *screen, void *arg)
 {
+    ui_push_titled(screen, arg, UI_NO_ICON);
+}
+
+void ui_push_titled(const ui_screen_t *screen, void *arg, uint8_t icon)
+{
     if (depth >= STACK_DEPTH) {
         return;
     }
@@ -138,6 +144,7 @@ void ui_push(const ui_screen_t *screen, void *arg)
     stack[depth].screen = screen;
     stack[depth].arg = arg;
     stack[depth].state = 0;
+    stack[depth].icon = icon;
     depth++;
     enter_top(arg);
 }
@@ -158,7 +165,7 @@ void ui_replace(const ui_screen_t *screen, void *arg)
     if (depth == 0) {
         depth = 1;
     }
-    stack[depth - 1].screen = screen;
+    stack[depth - 1].screen = screen; // the level's icon kept: the same item's screens one after the other
     stack[depth - 1].arg = arg;
     stack[depth - 1].state = 0;
     enter_top(arg);
@@ -216,6 +223,11 @@ const ui_screen_t *ui_top_screen(void)
 void *ui_arg(void)
 {
     return (depth > 0) ? stack[depth - 1].arg : NULL;
+}
+
+uint8_t ui_title_icon(void)
+{
+    return (depth > 0) ? stack[depth - 1].icon : UI_NO_ICON;
 }
 
 int32_t *ui_state(void)

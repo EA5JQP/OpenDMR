@@ -294,7 +294,6 @@ static void draw(void)
     received = satellites_received();
 
     bar.state = (gps.fix ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE);
-    bar.signal_bars = (int8_t)MIN(received, ICONS_SIGNAL_BARS);
     bar.item1 = "GPS";
     bar.item1_bold = true;
     bar.item2 = (!on ? text(TEXT_OFF) : (gps.fix ? (gps.fix_3d ? "3D" : "2D") : text(TEXT_UI_NO_FIX)));

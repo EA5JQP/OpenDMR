@@ -808,13 +808,9 @@ static void draw_panel(int i, int tx)
 static void draw(void)
 {
     status_bar_data_t status = {0};
-    s_meter_data_t meter = {.active = true, .open = frame_receiving()};
     bool typing = vfo_screen_is_home() ? vfo_screen_typing() : (channel_screen_typed() > 0);
 
-    // the signal bars as the home screens: from the S meter's reading (#175)
-    s_meter_set_signal(&meter, frame_signal_dbm());
-    status.state = meter.open ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE;
-    status.signal_bars = s_meter_bars(&meter);
+    status.state = frame_receiving() ? STATUS_BAR_RECEIVING : STATUS_BAR_IDLE;
     status_bar_draw(&status);
     draw_panel(0, tx_path(systime_get_ms()));
     draw_panel(1, tx_path(systime_get_ms()));
