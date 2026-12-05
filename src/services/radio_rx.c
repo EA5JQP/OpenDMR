@@ -34,6 +34,7 @@
  * from RAM, from when the FM audio went through the baseband (audio switch low) and bus activity was heard in it.
  */
 
+#include <stdlib.h>
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
@@ -72,6 +73,7 @@
 #define SQUELCH_HOLD_SSB_MS 500
 #define SIGNAL_SAMPLES     10
 #define SIGNAL_MOVE        2 // the shown signal follows the average when it moved this much
+#define SIGNAL_REDRAW_MS   500 // receiving: a UI_DATA_SIGNAL at least this often, the signal moved or not (#344)
 #define RX_END_BEEP_MS     150 // the carrier end beep waits this long, a new carrier in it cancels both
 #define BEEP_RX_CARRIER    0x04 // settings.beep_options
 
@@ -439,6 +441,8 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
 
 // The shown signal: the average of the last readings, moved only by SIGNAL_MOVE or more (the stock firmware averages
 // too; the raw reading jumps a step or two all the time)
+static TickType_t signal_posted; // the last UI_DATA_SIGNAL of add_sample()
+
 static void RAM_CODE add_sample(uint8_t signal)
 {
     uint32_t sum = 0;
@@ -459,11 +463,16 @@ static void RAM_CODE add_sample(uint8_t signal)
     }
 
     int32_t average = (int32_t)(sum / SIGNAL_SAMPLES);
-    int32_t moved = average - signal_shown;
+    bool moved = abs(average - (int32_t)signal_shown) >= SIGNAL_MOVE;
+    TickType_t now = xTaskGetTickCount();
 
-    if ((moved >= SIGNAL_MOVE) || (moved <= -SIGNAL_MOVE)) {
+    if (moved) {
         signal_shown = (uint8_t)average;
+    }
+    // the signal moved, or something heard on a steady one (a weak signal): the screens drawn, a call's timer moves
+    if (moved || (radio_is_receiving() && ((now - signal_posted) >= pdMS_TO_TICKS(SIGNAL_REDRAW_MS)))) {
         post_signal();
+        signal_posted = now;
     }
 }
 
