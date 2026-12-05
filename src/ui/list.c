@@ -679,7 +679,7 @@ const ui_screen_t not_yet_screen = {
     .draw = not_yet_draw,
 };
 
-// The list or pick list on top, as lines for the test interface (app/test_link.c): its title, the selected row, the
+// The list or pick list on top, as lines for the command line (app/cli.c): its title, the selected row, the
 // rows, the row's name and value. false: another screen on top
 bool ui_list_describe(char *out, size_t size)
 {

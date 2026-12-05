@@ -69,6 +69,7 @@
 #include "scan.h"
 #include "dual_watch.h"
 #include "qso_panel.h"
+#include "cli.h"
 #include "util.h"
 #include "keymap.h"
 #include "quick_keys.h"
@@ -950,6 +951,9 @@ static bool handle(const ui_event_t *ev)
             return redraw;
         }
         case UI_EVENT_DATA:
+            if ((ev->what & UI_DATA_CLI_SET) && has_channel && cli_apply_set(&channel)) {
+                return true; // a test's values (cli_ui.c): this channel's until it is loaded again, not written
+            }
             if ((ev->what & UI_DATA_AUTOLOCK) && !lock_screen_is_keypad_locked()) {
                 lock_screen_lock(true, true); // the auto lock (keypad and PTT, as the main firmware)
                 return false;

@@ -84,6 +84,7 @@
 #include "dmr.h"
 #include "frame_values.h"
 #include "qso_panel.h"
+#include "cli.h"
 #include "keymap.h"
 #include "quick_keys.h"
 #include "tx_target.h"
@@ -867,6 +868,10 @@ static bool handle_event(const ui_event_t *ev)
             }
             return false;
         case UI_EVENT_DATA:
+            if ((ev->what & UI_DATA_CLI_SET) && cli_apply_set(vfo())) {
+                changed(); // a test's values (cli_ui.c), as the keys would: saved at power off
+                return true;
+            }
             if ((ev->what & UI_DATA_AUTOLOCK) && !lock_screen_is_keypad_locked()) {
                 lock_screen_lock(true, true); // the auto lock (keypad and PTT, as the main firmware)
                 return false;
