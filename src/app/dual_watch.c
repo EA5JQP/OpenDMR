@@ -837,3 +837,22 @@ const ui_screen_t dual_watch_screen = {
     .draw = draw,
     .channel = radio_channel,
 };
+
+void dual_watch_info(dual_watch_info_t *info)
+{
+    static const char *const STATES[] = {"watching", "checking", "receiving", "hang"};
+
+    info->on = dual_watch_is_on();
+    info->path[0] = path_ref(0);
+    info->path[1] = path_ref(1);
+    info->selected = selected();
+    info->current = current;
+    info->state = STATES[state];
+}
+
+void dual_watch_paths_changed(void)
+{
+    if (dual_watch_is_on()) {
+        load_paths();
+    }
+}

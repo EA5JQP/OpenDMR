@@ -318,6 +318,11 @@ static void changed(void)
     dirty[vfo_screen_current()] = true;
 }
 
+void vfo_screen_mark_changed(int vfo)
+{
+    dirty[(vfo == 1) ? 1 : 0] = true;
+}
+
 static void set_home_mode(bool is_vfo)
 {
     uint8_t number = (is_vfo ? VFO_SCREEN_MENU_VFO : VFO_SCREEN_MENU_CHANNEL);

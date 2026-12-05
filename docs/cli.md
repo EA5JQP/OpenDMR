@@ -55,8 +55,9 @@ r.key('star', mod='sk1'); r.ptt(True); r.ptt(False)
 |---|---|---|
 | `version` | `proto=` `git=` `build=` | The protocol and the firmware build |
 | `help [GROUP]` | names | The command names (no usage text in the firmware: this page is the usage) |
-| `state [GROUP]` | key=value | All groups, or one: `ui`, `channel`, `radio`, `aprs`, `sms` |
-| `set KEY=VALUE ...` | ok | The VFO or channel shown, see below |
+| `state [GROUP]` | key=value | All groups, or one: `ui`, `channel`, `dual`, `radio`, `aprs`, `sms` |
+| `set [vfo=A\|B] KEY=VALUE ...` | ok | The VFO or channel shown, or (`vfo=`) that VFO whatever is shown; see below |
+| `dual on\|off` | ok | The dual watch on or off, as the quick menu does it (on: shown over the home screen) |
 | `key NAME[+NAME] [press\|release\|long]` | ok | A key. NAME: `green red up down left right star hash 0`-`9 sk1 sk2 ptt`; `sk1+star` is star with SK1 held; no kind: pressed and released |
 | `knob STEPS` | ok | The knob turned, + clockwise (-100 .. 100) |
 | `ptt on\|off` | ok | The PTT pressed or released |
@@ -129,7 +130,8 @@ set mode=FM rx_tone=88.5 tx_tone=D023N power=1 sql=5 bw=12.5
 - VFO screen: the VFO shown, as the keys change it: in RAM, saved at power off.
 - Channel screen: the channel shown, in RAM only: back to the codeplug's when the channel is loaded again (another
   channel, the VFO and back, power off). The codeplug is never written.
-- Any other screen on top: `error: screen`. Go home first (`key red long`).
+- `vfo=A` / `vfo=B`: that VFO, whatever screen is on top (the dual watch too: its paths are loaded again). Without
+  it, any screen other than the channel or VFO screen gives `error: screen`: go home first (`key red long`).
 - The radio is tuned to it before the reply (`ok` about 50 ms after the screen took it).
 
 ### state
@@ -137,6 +139,7 @@ set mode=FM rx_tone=88.5 tx_tone=D023N power=1 sql=5 bw=12.5
 | Group | Keys |
 |---|---|
 | `ui` | `screen` (vfo, channel, list, quick_menu, ... other), a list's `title sel count row value`, `home` (vfo / channel) |
+| `dual` | `dual` (on / off), `dual_path1` `dual_path2` (A, B: the VFOs; else the channel's number), `dual_selected` and `dual_current` (1 / 2: the selected path, the one on the radio now), `dual_state` (watching, checking, receiving, hang) |
 | `channel` | VFO: `vfo rx tx mode scan`; channel: `channel name rx tx mode zone scan` (as stored); `use` (mode ts sql power bw tg in use); `on_rx on_tx on_name on_mode`: the channel the radio is on, key and `set` changes included, with its mode's value (`DMR cc=1`, `P25 NAC 293`, `NXDN ran=1`, `M17 can=0`, `YSF dgid=0`, `FM rx_tone=none tx_tone=none`) |
 | `radio` | `receiving transmitting radio dbm signal noise lockouts rf_lock rf_chip rf_name rf_on_air` |
 | `aprs` | `aprs_via aprs_gateway aprs_flags aprs_lat aprs_lon` |
@@ -147,7 +150,7 @@ Values are read from the cable task: one may be an event old.
 ## Two radios: the usual test
 
 1. `state ui`, `state channel` on both: note what to restore.
-2. `set` both: the same `rx tx mode` and the mode's value (`nac`, `cc` ...).
+2. `set` both: the same `rx tx mode` and the mode's value (`nac`, `cc` ...); a radio in dual watch: `set vfo=A|B`.
 3. `state channel` on both: compare `on_rx on_tx on_mode`; stop if they differ, nothing transmitted.
 4. `ptt on`, read the receiver's `state radio` / what the test needs, `ptt off`. Repeat for each case.
 5. After **all** the cases: `set` both back to what step 1 read (and any flash value back).

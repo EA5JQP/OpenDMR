@@ -53,6 +53,8 @@ void vfo_screen_leave(void);   // back to the channel screen as the home screen
 // The VFOs in RAM (0: A, 1: B), read from the codeplug at the first use; settings.current_vfo_number is the one in use
 int vfo_screen_current(void);
 codeplug_channel_t *vfo_screen_vfo(int vfo);
+// A VFO changed from outside the VFO screen (the command line's "set vfo="): written at power off
+void vfo_screen_mark_changed(int vfo);
 void vfo_screen_save(int vfo); // after a change from another screen: written to the codeplug at once
 void vfo_screen_set_power(uint8_t power); // Power To All (codeplug_set_all_power()): the VFOs in RAM take it
 int vfo_screen_scanning(void);    // 0 no scan, 1 scanning, 2 standing on a signal (the test interface)

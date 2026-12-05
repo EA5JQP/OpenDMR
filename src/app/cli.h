@@ -101,5 +101,8 @@ uint32_t cli_command(volatile uint8_t *request, volatile uint8_t *reply, uint32_
 // The home screens on UI_DATA_CLI_SET: a "set" command's values into the VFO or the channel shown, in the UI task
 // (false: none waiting)
 bool cli_apply_set(codeplug_channel_t *c);
+// main.c's UI event hook, before the screen on top: a "set vfo=" and "dual on|off" done in the UI task
+#include "ui.h"
+void cli_ui_event(const ui_event_t *ev);
 
 #endif
