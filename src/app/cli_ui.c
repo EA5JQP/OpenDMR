@@ -215,6 +215,7 @@ static void state_dual(cli_out_t *out)
     put_path(out, "dual_path2", info.path[1]);
     cli_put(out, "dual_selected", "%d", info.selected + 1);
     cli_put(out, "dual_current", "%d", info.current + 1);
+    cli_put(out, "dual_tx", "%d", info.tx + 1);
     cli_put(out, "dual_state", "%s", info.state);
 }
 

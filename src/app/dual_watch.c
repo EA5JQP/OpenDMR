@@ -47,7 +47,9 @@
  * option stays on, also over a power off during the scan (#198, #204). SK2 + the right key turns it off ("Close" on
  * its soft key while SK2 is held). Off: the home screen is the selected path.
  *
- * The PTT: on the path heard last for DW_FOLLOW_MS after its signal (the answer), else on the selected path.
+ * The PTT: on the path heard last for DW_FOLLOW_MS after its signal (the answer), else on the selected path. A path
+ * chosen with UP / DOWN takes the PTT at once (also during the hang after our own transmission), until a signal is
+ * heard again.
  */
 
 #include <stdio.h>
@@ -136,6 +138,7 @@ static uint32_t heard_ms;
 static uint32_t redraw_ms;
 static bool opening = false;     // turned on: the home screen's channel or VFO becomes the selected path, on top
 static bool transmitted = false; // the transmit screen was pushed: back from it, stay on that path
+static bool chosen = false;      // UP / DOWN chose the selected path after the last signal: the PTT is there
 static bool sk2_held = false;    // the right soft key says "Close" (SK2 + the right key turns the dual watch off)
 static bool scan_paused = false; // a scan started on the home screen: off until it stops, the option kept on
 // The squelch of each channel path as it was on the home screen (changed with the keys there), kept while the dual
@@ -335,6 +338,9 @@ static int tx_path(uint32_t now)
     if (paths_same()) {
         return selected(); // one path watched: shown twice, the PTT tag on the selected panel
     }
+    if (chosen) {
+        return selected(); // chosen with UP / DOWN since the last signal
+    }
     if ((state == STATE_RECEIVING) || (state == STATE_HANG)) {
         return current;
     }
@@ -411,6 +417,7 @@ static bool watch(uint32_t now)
                 signal_ms = now;
                 heard = current;
                 heard_ms = now;
+                chosen = false; // a signal again: the answer follows it
             } else {
                 if (state == STATE_RECEIVING) {
                     state = STATE_HANG;
@@ -524,6 +531,11 @@ static void select_path(int i)
     }
     set_selected(i);
     settings_changed();
+    chosen = true; // the PTT on it now, not on the path just heard or transmitted on (DW_FOLLOW_MS)
+    heard = -1;
+    if (state == STATE_HANG) {
+        state = STATE_WATCHING; // the hang after the other path's signal or our transmission ended
+    }
     if (ui_under(go_to_selected, NULL, keep)) {
         if ((path_ref(i) > 0) && (kept[i].ref == path_ref(i)) && !vfo_screen_is_home()) {
             channel_screen_set_squelch(kept[i].sql); // the home screen on that channel again, with its squelch
@@ -847,6 +859,7 @@ void dual_watch_info(dual_watch_info_t *info)
     info->path[1] = path_ref(1);
     info->selected = selected();
     info->current = current;
+    info->tx = tx_path(systime_get_ms());
     info->state = STATES[state];
 }
 

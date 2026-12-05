@@ -139,7 +139,7 @@ set mode=FM rx_tone=88.5 tx_tone=D023N power=1 sql=5 bw=12.5
 | Group | Keys |
 |---|---|
 | `ui` | `screen` (vfo, channel, list, quick_menu, ... other), a list's `title sel count row value`, `home` (vfo / channel) |
-| `dual` | `dual` (on / off), `dual_path1` `dual_path2` (A, B: the VFOs; else the channel's number), `dual_selected` and `dual_current` (1 / 2: the selected path, the one on the radio now), `dual_state` (watching, checking, receiving, hang) |
+| `dual` | `dual` (on / off), `dual_path1` `dual_path2` (A, B: the VFOs; else the channel's number), `dual_selected`, `dual_current` and `dual_tx` (1 / 2: the selected path, the one on the radio now, the one the PTT would transmit on), `dual_state` (watching, checking, receiving, hang) |
 | `channel` | VFO: `vfo rx tx mode scan`; channel: `channel name rx tx mode zone scan` (as stored); `use` (mode ts sql power bw tg in use); `on_rx on_tx on_name on_mode`: the channel the radio is on, key and `set` changes included, with its mode's value (`DMR cc=1`, `P25 NAC 293`, `NXDN ran=1`, `M17 can=0`, `YSF dgid=0`, `FM rx_tone=none tx_tone=none`) |
 | `radio` | `receiving transmitting radio dbm signal noise lockouts rf_lock rf_chip rf_name rf_on_air` |
 | `aprs` | `aprs_via aprs_gateway aprs_flags aprs_lat aprs_lon` |
