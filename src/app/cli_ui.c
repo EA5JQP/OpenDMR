@@ -45,6 +45,7 @@
 #include "quick_menu.h"
 #include "menus.h"
 #include "key_settings.h"
+#include "dual_watch.h"
 #include "cli.h"
 
 /* ---- The state ---- */
@@ -193,9 +194,34 @@ static void state_channel(cli_out_t *out)
     }
 }
 
+// "dual": on, its paths (A / B for the VFOs, else the channel's number), the selected one and the one on the radio
+// (1 / 2), its state (watching, checking, receiving, hang)
+static void put_path(cli_out_t *out, const char *key, int16_t ref)
+{
+    if (ref < 0) {
+        cli_put(out, key, "%c", (ref == -2) ? 'B' : 'A');
+    } else {
+        cli_put(out, key, "%d", (int)ref);
+    }
+}
+
+static void state_dual(cli_out_t *out)
+{
+    dual_watch_info_t info;
+
+    dual_watch_info(&info);
+    cli_put(out, "dual", "%s", info.on ? "on" : "off");
+    put_path(out, "dual_path1", info.path[0]);
+    put_path(out, "dual_path2", info.path[1]);
+    cli_put(out, "dual_selected", "%d", info.selected + 1);
+    cli_put(out, "dual_current", "%d", info.current + 1);
+    cli_put(out, "dual_state", "%s", info.state);
+}
+
 const cli_state_t cli_ui_states[] = {
     {"ui", state_ui},
     {"channel", state_channel},
+    {"dual", state_dual},
     {NULL, NULL},
 };
 
@@ -368,9 +394,11 @@ static void run_notice(cli_args_t *args, cli_out_t *out)
 #define SET_POWER   0x0080
 #define SET_SQL     0x0100
 #define SET_BW      0x0200
+#define SET_VFO     0x0400 // vfo=A|B: that VFO, whatever is shown (the UI task's hook, cli_ui_event()), not the screen's
 
 typedef struct {
     uint16_t what; // SET_x
+    int vfo;       // with SET_VFO: 0 A, 1 B
     uint32_t rx, tx;
     uint8_t mode, ts, power, sql;
     bool wide;
@@ -381,6 +409,8 @@ typedef struct {
 static cli_set_t pending;
 static volatile bool pending_ready; // set by "set", taken by cli_apply_set() in the UI task
 static volatile bool pending_taken;
+static volatile int dual_pending = -1; // "dual on|off": 1 / 0 for the UI task's hook, -1 none
+static volatile bool dual_taken;
 
 // none, 88.5 (CTCSS, Hz), D023N / D023I (DCS, octal digits): as tone_text() writes them
 static bool parse_tone(const char *s, uint16_t *value)
@@ -458,6 +488,7 @@ static bool parse_set(const cli_args_t *args, uint8_t mode_now, cli_set_t *s, cl
         const char *eq = strchr(args->word[i], '=');
         bool known = false;
 
+        known = eq && (eq == (args->word[i] + 3)) && (strncmp(args->word[i], "vfo", 3) == 0);
         for (size_t k = 0; eq && (k < (sizeof(SET_KEYS) / sizeof(SET_KEYS[0]))); k++) {
             known |= (strlen(SET_KEYS[k]) == (size_t)(eq - args->word[i])) &&
                      (strncmp(SET_KEYS[k], args->word[i], strlen(SET_KEYS[k])) == 0);
@@ -565,13 +596,9 @@ static bool parse_set(const cli_args_t *args, uint8_t mode_now, cli_set_t *s, cl
     return true;
 }
 
-bool cli_apply_set(codeplug_channel_t *c)
+// The values of s into c
+static void apply_values(codeplug_channel_t *c, const cli_set_t *s)
 {
-    if (!pending_ready) {
-        return false;
-    }
-    const cli_set_t *s = &pending;
-
     if (s->what & SET_RX) {
         c->rx_freq = s->rx;
     }
@@ -609,23 +636,74 @@ bool cli_apply_set(codeplug_channel_t *c)
             default: break;
         }
     }
+}
+
+bool cli_apply_set(codeplug_channel_t *c)
+{
+    if (!pending_ready || (pending.what & SET_VFO)) { // a VFO named: the hook's (cli_ui_event())
+        return false;
+    }
+    apply_values(c, &pending);
     pending_ready = false;
     pending_taken = true;
     return true;
 }
 
-// set KEY=VALUE ...: checked whole, then given to the home screen shown (in the UI task), which tunes to it
+void cli_ui_event(const ui_event_t *ev)
+{
+    if ((ev->type != UI_EVENT_DATA) || !(ev->what & UI_DATA_CLI_SET)) {
+        return;
+    }
+    if (pending_ready && (pending.what & SET_VFO)) { // that VFO, as the keys change one: written at power off
+        apply_values(vfo_screen_vfo(pending.vfo), &pending);
+        vfo_screen_mark_changed(pending.vfo);
+        dual_watch_paths_changed(); // a path of the dual watch may be that VFO
+        pending_ready = false;
+        pending_taken = true;
+    }
+    if (dual_pending >= 0) { // as the quick menu: on, shown over the home screen; off, back to it
+        const ui_screen_t *top = ui_top_screen();
+        bool on = (dual_pending == 1);
+
+        if (on != dual_watch_is_on()) {
+            dual_watch_set(on);
+        }
+        if (on && ((top == &vfo_screen) || (top == &channel_screen))) {
+            (void)dual_watch_show();
+        } else if (!on && (top == &dual_watch_screen)) {
+            ui_pop();
+        }
+        dual_pending = -1;
+        dual_taken = true;
+    }
+}
+
+// set [vfo=A|B] KEY=VALUE ...: checked whole, then set in the UI task: by the home screen shown, which tunes to it, or
+// (vfo=) by the hook on that VFO whatever is shown
 static void run_set(cli_args_t *args, cli_out_t *out)
 {
     codeplug_channel_t now;
     cli_set_t s;
+    const char *vfo = cli_value(args, "vfo");
+    int n = -1;
 
-    if (!radio_get_channel(&now)) {
+    if (vfo) {
+        n = (strcmp(vfo, "A") == 0) ? 0 : ((strcmp(vfo, "B") == 0) ? 1 : -1);
+        if (n < 0) {
+            cli_error(out, "vfo=%s", vfo);
+            return;
+        }
+        now = *vfo_screen_vfo(n); // its mode, for the mode's value
+    } else if (!radio_get_channel(&now)) {
         cli_error(out, "channel");
         return;
     }
     if (!parse_set(args, now.mode, &s, out)) {
         return;
+    }
+    if (n >= 0) {
+        s.what |= SET_VFO;
+        s.vfo = n;
     }
     ui_event_t ev = {.type = UI_EVENT_DATA, .what = UI_DATA_CLI_SET};
 
@@ -649,6 +727,34 @@ static void run_set(cli_args_t *args, cli_out_t *out)
     cli_ok(out);
 }
 
+// dual on|off
+static void run_dual(cli_args_t *args, cli_out_t *out)
+{
+    ui_event_t ev = {.type = UI_EVENT_DATA, .what = UI_DATA_CLI_SET};
+
+    if ((args->count != 1) || ((strcmp(args->word[0], "on") != 0) && (strcmp(args->word[0], "off") != 0))) {
+        cli_error(out, "args");
+        return;
+    }
+    dual_taken = false;
+    dual_pending = (strcmp(args->word[0], "on") == 0) ? 1 : 0;
+    if (!ui_post(&ev)) {
+        dual_pending = -1;
+        cli_error(out, "busy");
+        return;
+    }
+    for (int i = 0; (i < 50) && !dual_taken; i++) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    if (!dual_taken) {
+        dual_pending = -1;
+        cli_error(out, "busy");
+        return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(50));
+    cli_ok(out);
+}
+
 const cli_command_t cli_ui_commands[] = {
     // key NAME[+NAME] [press|release|long]: green red up down left right star hash 0-9 sk1 sk2 ptt; sk1+star is star
     // with SK1 held; no kind: pressed and released
@@ -657,11 +763,13 @@ const cli_command_t cli_ui_commands[] = {
     {"knob", "", run_knob},
     // ptt on|off: the PTT pressed or released
     {"ptt", "", run_ptt},
-    // set KEY=VALUE ...: the VFO or the channel shown, as the keys would (a VFO saved at power off, a channel's until
+    // set [vfo=A|B] KEY=VALUE ...: the VFO or the channel shown (vfo=: that VFO, whatever is shown), as the keys would (a VFO saved at power off, a channel's until
     // it is loaded again): rx= tx= (10 Hz) mode=FM|DMR|AM|USB|LSB|P25|NXDN|M17|YSF|D-STAR ts=1|2 power=0-10 (0: the master's) sql=0-21
     // bw=12.5|25 rx_tone= tx_tone=none|88.5|D023N|D023I; the mode's value: cc= (DMR) nac= (P25, hex) ran= (NXDN)
     // can= (M17) dgid= (YSF)
     {"set", "", run_set},
+    // dual on|off: the dual watch, as the quick menu turns it on or off
+    {"dual", "", run_dual},
     // redraw: the screen drawn again (a screenshot)
     {"redraw", "", run_redraw},
     // notice LINE1 [LINE2] [KIND] [SECONDS]: a notice; text ids (text.h), KIND info|tx|ok|error|mail|lock
