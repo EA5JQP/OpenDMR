@@ -197,7 +197,9 @@ static void call_publish(void)
     if ((call.active == published.active) && (call.src == published.src) && (tg_or_pc == published.tg_or_pc)) {
         return;
     }
-    if (call.active && (call.src != 0) && ((call.src != published.src) || (tg_or_pc != published.tg_or_pc))) {
+    // a call with no identity (source 0 or all units, #324) not listed: nothing to show or call back
+    if (call.active && (call.src != 0) && (call.src != P25_UNIT_ALL) &&
+        ((call.src != published.src) || (tg_or_pc != published.tg_or_pc))) {
         dmr_ids_caller_text(call.src, text, sizeof(text));
         last_heard_add(call.src, tg_or_pc, LAST_HEARD_TS_UNKNOWN, text[0] ? text : NULL);
     }
@@ -258,7 +260,7 @@ static void call_begin(void)
         if (following_call) { // the grant's until the voice says (an encrypted one not played from its start)
             call.tgid = followed.group_id;
             call.src = followed.source_id;
-            call.lc_heard = true;
+            call.src_known = true;
             call.encrypted = (followed.service_options & P25_SERVICE_ENCRYPTED) != 0;
             call.voice_freq = followed_freq;
         }
@@ -453,7 +455,7 @@ static void unit(int duid)
                 call.tgid = f->lc.tgid;
                 call.src = f->lc.src;
                 call.dst = f->lc.dst;
-                call.lc_heard = true;
+                call.src_known = true;
             } else if (!f->lc.ok) {
                 p25_radio_stats.lc_bad++;
             }
