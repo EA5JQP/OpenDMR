@@ -241,7 +241,11 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
     bars_draw_status(&status);
 
     caller_text(call->source, caller, sizeof(caller));
-    if (caller[0] == '\0') {
+    if ((call->source == 0) || (call->source == 0xFFFFFF)) { // no identity (a P25 LDU1 without a source, #324)
+        snprintf(callsign, sizeof(callsign), "%s", text(TEXT_UNKNOWN));
+        rest[0] = '\0';
+        id[0] = '\0';
+    } else if (caller[0] == '\0') {
         snprintf(callsign, sizeof(callsign), "%lu", (unsigned long)call->source);
         rest[0] = '\0';
         id[0] = '\0'; // the number is already the large line
