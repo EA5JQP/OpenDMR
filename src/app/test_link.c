@@ -50,6 +50,7 @@
 #include "list_screen.h"
 #include "codeplug.h"
 #include "codeplug_text.h"
+#include "tones.h"
 #include "radio.h"
 #include "trx.h"
 #include "tx_target.h"
@@ -156,6 +157,54 @@ static void put(out_t *o, const char *name, const char *format, ...)
     }
 }
 
+// A tone as the CPS writes it: none, 88.5, D023N, D023I
+static void tone_text(uint16_t tone, char *out, size_t size)
+{
+    if (tone == CODEPLUG_CSS_NONE) {
+        snprintf(out, size, "none");
+    } else if (tone & TONES_DCS) {
+        snprintf(out, size, "D%03X%c", (unsigned)(tone & TONES_DCS_CODE), (tone & TONES_DCS_INVERTED) ? 'I' : 'N');
+    } else {
+        snprintf(out, size, "%u.%u", (unsigned)(tone / 10), (unsigned)(tone % 10));
+    }
+}
+
+// The channel the radio is on (the key changes in it): its frequencies, name and the values of its mode, to check
+// that two radios match before a test without reading memory by the ELF's addresses
+static void put_config(out_t *o, const codeplug_channel_t *r)
+{
+    char a[16];
+    char b[16];
+
+    put(o, "on_rx", "%lu", (unsigned long)r->rx_freq);
+    put(o, "on_tx", "%lu", (unsigned long)r->tx_freq);
+    codeplug_text_name(r->name, CODEPLUG_NAME_LENGTH, a, sizeof(a));
+    put(o, "on_name", "%s", a);
+    switch (r->mode) {
+        case CODEPLUG_MODE_DMR:
+            put(o, "on_mode", "DMR cc=%u", (unsigned)codeplug_colour_code(r));
+            break;
+        case CODEPLUG_MODE_P25:
+            codeplug_text_nac(codeplug_p25_nac(r), a, sizeof(a));
+            put(o, "on_mode", "P25 %s", a); // "NAC 293"
+            break;
+        case CODEPLUG_MODE_NXDN:
+            put(o, "on_mode", "NXDN ran=%u", (unsigned)codeplug_nxdn_ran(r));
+            break;
+        case CODEPLUG_MODE_M17:
+            put(o, "on_mode", "M17 can=%u", (unsigned)codeplug_m17_can(r));
+            break;
+        case CODEPLUG_MODE_YSF:
+            put(o, "on_mode", "YSF dgid=%u", (unsigned)codeplug_ysf_dgid(r));
+            break;
+        default:
+            tone_text(r->rx_tone, a, sizeof(a));
+            tone_text(r->tx_tone, b, sizeof(b));
+            put(o, "on_mode", "%s rx_tone=%s tx_tone=%s", codeplug_mode_name(r->mode), a, b);
+            break;
+    }
+}
+
 static uint32_t state(char *text, uint32_t size)
 {
     out_t o = {text, text + size};
@@ -215,6 +264,7 @@ static uint32_t state(char *text, uint32_t size)
             put(&o, "use", "mode=%s ts=%d sql=%u power=%u bw=%s tg=%lu", codeplug_mode_name(r.mode),
                 (r.flag2 & 0x40) ? 2 : 1, (unsigned)r.sql, (unsigned)r.libre_dmr_power, (r.flag4 & 0x02) ? "25" : "12.5",
                 (unsigned long)target.id);
+            put_config(&o, &r);
         }
     }
     put(&o, "receiving", "%d", radio_is_receiving() ? 1 : 0);
