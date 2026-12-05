@@ -78,6 +78,9 @@ void card_box_framed_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t ra
                           bool edge);
 #define CARD_FADE 160 // of 256: a faded card toward the background
 void card_draw_faded(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge);
+#define CARD_EDGE_DIM 160 // of 256: the edge of a card not selected toward the card's face
+// An edge colour dimmed: the card of the two that the keys don't change (the VFO's receive or transmit frequency)
+uint16_t card_edge_dimmed(uint16_t edge);
 // A chip (a rounded label on a tint of colour) at x, y; strong: the text (and icon) in colour, else in the label
 // colour. Returns the x after it and its gap. icon: ICONS_COUNT for none
 int32_t chip_draw(int32_t x, int32_t y, const char *text, const font_t *font, theme_colour_t colour, bool strong);

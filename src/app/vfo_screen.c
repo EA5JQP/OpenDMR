@@ -1001,16 +1001,18 @@ static void draw_frequency(int32_t card_y, bool is_tx, uint32_t frequency, unsig
 {
     const freq_style_t *style = &FREQ_STYLE_VFO;
     bool selected = (editing_tx == is_tx);
-    theme_colour_t colour = (is_tx ? THEME_COLOUR_TX : THEME_COLOUR_RX);
+    uint16_t lit = theme_colour(is_tx ? THEME_COLOUR_TX : THEME_COLOUR_RX);
+    uint16_t colour = selected ? lit : card_edge_dimmed(lit); // the one the keys change lit, the other one dimmed
     int32_t y = card_y + FREQ_BASELINE - style->large->ascent; // the large digits' line top
     char buffer[16];
 
     if (!fb_strip_hits(card_y, card_y + FREQ_CARD_H + STEP_MARK_ROWS + 4)) { // the step marks may reach under it
         return;
     }
-    card_draw(card_y, card_y + FREQ_CARD_H, CARD_RADIUS, true, theme_colour(colour));
-    draw_text(FREQ_IN_X, card_y + 3, text(is_tx ? TEXT_UI_TX : TEXT_UI_RX), &font_roboto12_bold, FONT_ALIGN_LEFT,
-              colour);
+    // the edge and the RX / TX label in that colour
+    card_draw(card_y, card_y + FREQ_CARD_H, CARD_RADIUS, true, colour);
+    font_draw_text(FREQ_IN_X, card_y + 3, text(is_tx ? TEXT_UI_TX : TEXT_UI_RX), &font_roboto12_bold, FONT_ALIGN_LEFT,
+                   colour);
     draw_text(FB_WIDTH - WIDGET_SAFE - 8, card_y + 3, "MHz", &font_roboto12, FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_DIM);
     digit_entry_format_frequency(frequency, buffer, sizeof(buffer));
     if (selected && digit_entry_active(&entry)) {

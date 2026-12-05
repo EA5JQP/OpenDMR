@@ -71,6 +71,11 @@ void card_draw_faded(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint
     }
 }
 
+uint16_t card_edge_dimmed(uint16_t edge)
+{
+    return paint_mix(edge, theme_card(), CARD_EDGE_DIM);
+}
+
 // A framed card: a frame all round in the colour, its face tinted toward it by tint (of 256), the colour's edge on
 // the left when edge (the dual watch: the selected path framed in the accent colour; the receiving one lit)
 void card_draw_framed(int32_t y0, int32_t y1, int32_t radius, uint16_t colour, int32_t tint, bool edge)
