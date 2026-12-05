@@ -77,8 +77,7 @@
 #include "lock_screen.h"
 #include "boot_screen.h"
 #include "scan.h"
-#include "debug.h"
-#include "test_link.h"
+#include "cli.h"
 #include "sms.h"
 #include "sms_screen.h"
 #include "p25_lockouts.h"
@@ -135,7 +134,7 @@ int main(void)
     systime_init();
     debug_log_start(); // the version, the clock, the last reset into the debug log
     hotspot_init();
-    debug_app_command = test_link_command; // the test interface (tools/debug/radio.py)
+    cable_link_cli = cli_command; // the command line over the cable (docs/cli.md, tools/debug/radio.py)
     cable_link_init();
     input_start();
     radio_start();

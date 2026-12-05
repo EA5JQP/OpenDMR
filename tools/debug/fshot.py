@@ -45,7 +45,7 @@ def capture(radio, sym):
     for strip in range(STRIPS):
         radio.value_write(sym['fb_capture_strip'], 4, strip)
         try:
-            radio.request(b'Dh', b'Dh', 3)  # draw again
+            radio.cli('redraw')  # draw again (the command line, docs/cli.md)
             end = time.time() + 3
             while radio.value_read(sym['fb_capture_held'], 4) != strip:
                 if time.time() > end:
