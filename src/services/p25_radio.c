@@ -258,6 +258,7 @@ static void call_begin(void)
         if (following_call) { // the grant's until the voice says (an encrypted one not played from its start)
             call.tgid = followed.group_id;
             call.src = followed.source_id;
+            call.lc_heard = true;
             call.encrypted = (followed.service_options & P25_SERVICE_ENCRYPTED) != 0;
             call.voice_freq = followed_freq;
         }
@@ -452,6 +453,7 @@ static void unit(int duid)
                 call.tgid = f->lc.tgid;
                 call.src = f->lc.src;
                 call.dst = f->lc.dst;
+                call.lc_heard = true;
             } else if (!f->lc.ok) {
                 p25_radio_stats.lc_bad++;
             }

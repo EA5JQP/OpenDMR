@@ -41,7 +41,8 @@ typedef struct {
     bool encrypted;  // its ALGID isn't clear: muted
     uint16_t nac;
     uint16_t tgid;   // group call (lco 0)
-    uint32_t src;    // 0: not known yet
+    uint32_t src;    // valid once lc_heard (0 before: not known yet)
+    bool lc_heard;   // an LDU1's link control (or the grant) gave src: 0 or 0xFFFFFF then means no identity (#324)
     uint32_t dst;    // unit to unit (lco 3)
     uint8_t lco;
     uint32_t voice_freq; // trunk following (p25_radio.c): the voice channel's frequency (10 Hz); 0: none
