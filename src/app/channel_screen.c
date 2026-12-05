@@ -1000,7 +1000,7 @@ static void draw(void)
         qso_panel_draw(&call, name, codeplug_colour_code(&channel), power_text());
         return;
     }
-    if ((channel.mode == CODEPLUG_MODE_P25) && frame_p25_call(&p25) && p25.lc_heard) {
+    if ((channel.mode == CODEPLUG_MODE_P25) && frame_p25_call(&p25) && p25.src_known) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw_p25(&p25, name, power_text());
         return;

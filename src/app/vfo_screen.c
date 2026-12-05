@@ -1040,7 +1040,7 @@ static void draw(void)
         qso_panel_draw(&call, buffer, codeplug_colour_code(v), power_text(v));
         return;
     }
-    if ((v->mode == CODEPLUG_MODE_P25) && !digit_entry_active(&entry) && frame_p25_call(&p25) && p25.lc_heard) {
+    if ((v->mode == CODEPLUG_MODE_P25) && !digit_entry_active(&entry) && frame_p25_call(&p25) && p25.src_known) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
         qso_panel_draw_p25(&p25, buffer, power_text(v));
         return;
