@@ -368,9 +368,10 @@ While transmitting:
   confirmation tone) for good: a channel gets Zone Skip (All Skip in All Channels) in the codeplug, a VFO frequency
   is kept in the radio (up to 32). The scan goes on, and shows how many are locked out. **PTT** stops the scan and
   transmits; **any other key** stops it.
-- The channel or VFO quick menu's **Scan lockout** (On / Off, with ◀ ▶ or the knob) is the current channel or
-  frequency: On locks it out for good (also after a Stop mode scan ended on it), Off puts it back in the scans,
-  however it was locked out.
+- The channel or VFO quick menu's **Scan lockout** (Off / Temp / Permanent, with ◀ ▶ or the knob) is the current
+  channel or frequency: Temp locks it out until the radio is switched off (as a short **\***), Permanent for good (as
+  a held **\***; also after a Stop mode scan ended on it), Off puts it back in the scans, however it was locked out. As
+  every row of the quick menu, the menu key (OK) keeps it; the back key (Cancel) puts it back as it was.
 - Main menu → **Scan lockouts** lists all of them, the kind on the right: Temp (until power off), Saved (a VFO
   frequency), Zone skip / All skip (a channel, from the codeplug: also those set in the CPS or the channel details),
   and the P25 talk groups locked out of trunk following (`P25 TG …`, Temp or Saved).
