@@ -444,6 +444,26 @@ static void compress(double value, double scale, double offset, char *out)
     out[4] = 0;
 }
 
+// A position in degrees as degrees, minutes and hundredths of a minute, the hundredths rounded: 100 of them are the
+// next minute (00.996' is 01.00', not 00.100')
+static void degrees_minutes(double value, int *deg, int *min, int *hundredths)
+{
+    double minutes;
+
+    *deg = (int)value;
+    minutes = (value - *deg) * 60.0;
+    *min = (int)minutes;
+    *hundredths = (int)round((minutes - *min) * 1E2);
+    if (*hundredths >= 100) {
+        *hundredths = 0;
+        (*min)++;
+    }
+    if (*min >= 60) {
+        *min = 0;
+        (*deg)++;
+    }
+}
+
 /* The frame (aprsSendPacket()) */
 
 static uint16_t build_frame(const location_t *previous, const location_t *current)
@@ -492,17 +512,17 @@ static uint16_t build_frame(const location_t *previous, const location_t *curren
     } else {
         bool north = (lat >= 0);
         bool east = (lon >= 0);
-        double alat = fabs(lat);
-        double alon = fabs(lon);
-        int lat_deg = (int)alat;
-        double lat_min = (alat - lat_deg) * 60.0;
-        int lon_deg = (int)alon;
-        double lon_min = (alon - lon_deg) * 60.0;
+        int lat_deg;
+        int lat_min;
+        int lat_hundredths;
+        int lon_deg;
+        int lon_min;
+        int lon_hundredths;
 
-        snprintf(lat_text, sizeof(lat_text), "%02d%02d.%02d%c", lat_deg, (int)lat_min,
-                 (int)round((lat_min - (int)lat_min) * 1E2), north ? 'N' : 'S');
-        snprintf(lon_text, sizeof(lon_text), "%03d%02d.%02d%c", lon_deg, (int)lon_min,
-                 (int)round((lon_min - (int)lon_min) * 1E2), east ? 'E' : 'W');
+        degrees_minutes(fabs(lat), &lat_deg, &lat_min, &lat_hundredths);
+        degrees_minutes(fabs(lon), &lon_deg, &lon_min, &lon_hundredths);
+        snprintf(lat_text, sizeof(lat_text), "%02d%02d.%02d%c", lat_deg, lat_min, lat_hundredths, north ? 'N' : 'S');
+        snprintf(lon_text, sizeof(lon_text), "%03d%02d.%02d%c", lon_deg, lon_min, lon_hundredths, east ? 'E' : 'W');
         if (gps_valid && (current->speed > 0)) {
             snprintf(course_speed, sizeof(course_speed), "%03u/%03u", (unsigned)(current->bearing / 100),
                      (unsigned)(current->speed / 100));
