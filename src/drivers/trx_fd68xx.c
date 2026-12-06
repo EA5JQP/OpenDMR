@@ -58,6 +58,40 @@
 #define BANDWIDTH_12 0x4008
 #define BANDWIDTH_DMR 0x4048 // DMR (always 12.5 kHz): with the FM value the repeater downlink wasn't decoded
 #define BANDWIDTH_SSB 0x3658 // 6.25 kHz mode, RF filter 3 kHz (BK4819_FILTER_BW_NARROWER of the UV-K5 firmware)
+#define BANDWIDTH_AM  0x0048 // AM: the narrowest RF filter (about 1.7 kHz), as the radio's own firmware has it
+
+// AM as the radio's own firmware receives the air band (RadioFoundry's hardware-dm32.md 8.7 read it): the AF output
+// AM, the narrowest filter, 0x4A 0x5450, and the gain of AGC index 3 (0x13) set from the signal (fd68xx_am_gain_step())
+// rather than the chip's AGC alone; nothing else of the FM set-up changed. The UV-K5 "AM fix" registers we had (0x2B
+// without the 300 Hz / 3 kHz filters and DC cancellation, 0x2F, 0x31, the AGC table and thresholds) are not written:
+// with them a strong FM broadcast station was heard on air band channels (#371), not with the radio's firmware
+#define REG_AGC_3     0x13
+#define REG_AM_4A     0x4A
+#define AM_4A         0x5450
+#define AGC_3_FM      0x037E // index 3's gains in the FM / DMR tables (back when AM ends)
+#define AM_TARGET     142    // the RSSI register (0x67, 0.5 dB a count) the gain holds a signal at
+#define AM_HOLD_TICKS 12     // about 300 ms (25 ms ticks) after a cut or near the target before the gain goes up
+
+// The gains of index 3 for AM, least first, each stage only going down along it (the PGA first, then the mixer, the
+// LNA, the LNA short): the BK4819 manual's dB (REG_10: LNA short 9:8, LNA 7:5, mixer 4:3, PGA 2:0), 0 to -84 dB
+static const struct {
+    uint16_t word;
+    uint8_t db; // taken off
+} am_gains[] = {
+    {0x0000, 84}, {0x0100, 81}, {0x0200, 76}, {0x0300, 65}, {0x0320, 60}, {0x0340, 55}, {0x0360, 50}, {0x0380, 47},
+    {0x03A0, 45}, {0x03C0, 43}, {0x03E0, 41}, {0x03E8, 39}, {0x03F0, 36}, {0x03F8, 33}, {0x03F9, 27}, {0x03FA, 21},
+    {0x03FB, 15}, {0x03FC, 9},  {0x03FD, 6},  {0x03FE, 3},  {0x03FF, 0},
+};
+#define AM_GAINS ((int)(sizeof(am_gains) / sizeof(am_gains[0])))
+
+static bool am_on;
+static uint16_t bandwidth_set = BANDWIDTH_12; // the channel's, back when AM ends
+static uint16_t am_4a_before;
+static struct {
+    int8_t at;        // am_gains[at] in index 3
+    uint16_t before;  // the last RSSI reading (0: none since the tune)
+    uint8_t hold;
+} am_gain;
 
 // The demodulator (BK4819: 0x47 bits 11:8 the AF output), as RADIO_SetModulation() of the UV-K5 firmware (egzumer):
 // FM 1, AM 7, USB 5 ("baseband 2") with the IF at 0, the chip then a product detector. LSB is the same setting: with
@@ -179,9 +213,68 @@ void fd68xx_set_demod(trx_demod_t new_demod)
     // transmissions with it on. Off, DMR, P25, NXDN and M17 at -116 dBm and 0 / +-300 Hz received as well or better
     // (2026-11-21).
     trx_spi_write(REG_AFC, (uint16_t)(trx_spi_read(REG_AFC) | AFC_OFF));
-    trx_spi_write(0x31, (uint16_t)((trx_spi_read(0x31) & ~1u) | (am ? 1u : 0u)));
-    trx_spi_write(0x2B, am ? 0x0600 : 0xC000);
-    trx_spi_write(0x2F, am ? 0x9990 : reg_2f_default);
+    trx_spi_write(0x31, (uint16_t)(trx_spi_read(0x31) & ~1u));
+    trx_spi_write(0x2B, 0xC000);
+    trx_spi_write(0x2F, reg_2f_default);
+    if (am && !am_on) {
+        am_4a_before = trx_spi_read(REG_AM_4A);
+        trx_spi_write(REG_AM_4A, AM_4A);
+        trx_spi_write(REG_BANDWIDTH, BANDWIDTH_AM);
+    } else if (!am && am_on) {
+        trx_spi_write(REG_AGC_3, AGC_3_FM);
+        trx_spi_write(REG_AM_4A, am_4a_before);
+        trx_spi_write(REG_BANDWIDTH, bandwidth_set);
+    }
+    am_on = am;
+    fd68xx_am_gain_reset();
+}
+
+// AM: the gain from the top again (a new channel or frequency); else nothing
+void fd68xx_am_gain_reset(void)
+{
+    if (am_on) {
+        am_gain.at = AM_GAINS - 1;
+        am_gain.before = 0;
+        am_gain.hold = 0;
+        trx_spi_write(REG_AGC_3, am_gains[am_gain.at].word);
+    }
+}
+
+// AM, a tick (25 ms): the RSSI reading averaged with the one before; 10 dB or more over the target, down at once to
+// about 8 dB over; 1 - 9 dB over, a step down; a cut, or a reading near the target, holds the gain AM_HOLD_TICKS;
+// more than 6 dB under it once the hold is over, a step up (the radio's own firmware's loop). Returns the dB taken off
+// (the S meter adds them back); 0 outside AM
+uint8_t fd68xx_am_gain_step(void)
+{
+    if (!am_on) {
+        return 0;
+    }
+    int now = trx_spi_read(REG_SIGNAL) & 0x1FF;
+    int average = (am_gain.before != 0) ? ((now + am_gain.before) / 2) : now;
+    int over = (average - AM_TARGET) / 2; // dB, toward 0
+    int at = am_gain.at;
+
+    am_gain.before = (uint16_t)now;
+    if (over >= 10) {
+        int want = am_gains[at].db + (over - 8);
+        while ((at > 0) && (am_gains[at].db < want)) {
+            at--;
+        }
+    } else if ((over >= 1) && (at > 0)) {
+        at--;
+    } else if ((over < -6) && (am_gain.hold == 0) && (at < (AM_GAINS - 1))) {
+        at++;
+    }
+    if ((at < am_gain.at) || (over >= -6)) {
+        am_gain.hold = AM_HOLD_TICKS;
+    } else if (am_gain.hold > 0) {
+        am_gain.hold--;
+    }
+    if (at != am_gain.at) {
+        am_gain.at = (int8_t)at;
+        trx_spi_write(REG_AGC_3, am_gains[at].word);
+    }
+    return am_gains[am_gain.at].db;
 }
 
 void fd68xx_set_bandwidth(trx_bandwidth_t bandwidth)
@@ -193,7 +286,8 @@ void fd68xx_set_bandwidth(trx_bandwidth_t bandwidth)
         [TRX_BANDWIDTH_DMR] = BANDWIDTH_DMR,
     };
 
-    trx_spi_write(REG_BANDWIDTH, values[bandwidth]);
+    bandwidth_set = values[bandwidth];
+    trx_spi_write(REG_BANDWIDTH, am_on ? BANDWIDTH_AM : bandwidth_set);
 }
 
 void fd68xx_idle(void)
