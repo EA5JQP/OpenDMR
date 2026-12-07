@@ -44,6 +44,8 @@
 #define CHIP_RADIUS  WIDGET_CORNER
 #define CHIP_GAP     6
 #define CHIP_TINT    3 // of FB_ALPHA_OPAQUE: the chip's box, a tint of its colour
+#define TILE_TINT    4 // of FB_ALPHA_OPAQUE: a list icon's tile, a tint of the icon's colour
+#define CARD_FRAME_STRENGTH 150 // of 256: a framed card's frame, from the card's face toward its colour
 
 #define BANNER_X      6
 #define BANNER_ABOVE  4 // the banner's foot this far above the bottom bar (its soft key labels left whole)
@@ -337,7 +339,8 @@ void card_draw_framed(int32_t y0, int32_t y1, int32_t radius, uint16_t colour, i
 void card_box_framed_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, uint16_t colour, int32_t tint,
                           bool edge)
 {
-    paint_round_rect(x, y, w, h, radius, colour, FB_ALPHA_OPAQUE);
+    // the frame halfway to the card's face (#368: the full colour looked harsh)
+    paint_round_rect(x, y, w, h, radius, paint_mix(theme_card(), colour, CARD_FRAME_STRENGTH), FB_ALPHA_OPAQUE);
     paint_round_rect(x + CARD_FRAME, y + CARD_FRAME, w - (2 * CARD_FRAME), h - (2 * CARD_FRAME), radius - CARD_FRAME,
                      paint_mix(theme_card(), colour, tint), FB_ALPHA_OPAQUE);
     if (edge) {
@@ -407,8 +410,11 @@ static uint32_t tile_rgb(icons_id_t icon)
 
 int32_t tile_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, icons_id_t icon)
 {
-    paint_round_rect(x, y, w, h, radius, paint_rgb(tile_rgb(icon)), FB_ALPHA_OPAQUE);
-    icons_draw(x + ((w - ICONS_WIDTH) / 2), y + ((h - ICONS_SIZE) / 2), icon, THEME_COLOUR_WHITE);
+    uint16_t colour = paint_rgb(tile_rgb(icon));
+
+    // a faint tint of the icon's colour, the icon in it (#368: the solid tiles looked heavy)
+    paint_round_rect(x, y, w, h, radius, colour, TILE_TINT);
+    icons_draw_native(x + ((w - ICONS_WIDTH) / 2), y + ((h - ICONS_SIZE) / 2), icon, colour);
     return x + w;
 }
 
