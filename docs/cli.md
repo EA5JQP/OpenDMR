@@ -47,6 +47,7 @@ r.command('set mode=DMR cc=1')        # 'ok', else RuntimeError with the radio's
 r.state('channel')['on_mode']         # 'DMR cc=1'
 r.request('version')                  # the reply text as it came
 r.key('star', mod='sk1'); r.ptt(True); r.ptt(False)
+r.mode('vfo')                         # the home screen in VFO mode ('channel'), by the red key
 ```
 
 ## Commands
