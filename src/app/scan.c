@@ -99,13 +99,15 @@ static void signal_check(scan_t *scan)
     }
 }
 
-// DMR / P25 moving on from a step without a signal: its peak into the floor
+// DMR / P25 moving on from a step without a signal: its peak into the floor. A step kept for a signal that gave no sync
+// is noise too (#387): left out, a floor that fell under the noise (the receiver desensed by a strong transmitter
+// nearby, drift) never came back, and every step waited SIGNAL_WAIT_MS (the scan 8 times slower)
 static void floor_update(scan_t *scan)
 {
     uint16_t samples;
     uint8_t peak = radio_scan_peak(&samples);
 
-    if (scan->waiting || (samples == 0)) {
+    if (samples == 0) {
         return;
     }
     scan->floor = (scan->floor == 0)
