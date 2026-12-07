@@ -66,6 +66,7 @@ static StackType_t task_stack[1024]; // the APRS beacons (aprs_tick()): floating
 static uint32_t down_since_ms[UI_KEY_COUNT];
 static uint32_t next_repeat_ms[UI_KEY_COUNT];
 static bool long_sent[UI_KEY_COUNT];
+static uint32_t release_due; // bit per key: a release ui_post() refused, posted again before anything else of its key
 
 static uint32_t long_ms(void)
 {
@@ -78,11 +79,29 @@ static uint32_t repeat_ms(void)
                                                               : DEFAULT_REPEAT_MS;
 }
 
-static void post_key(ui_event_type_t type, int key, uint8_t modifiers)
+static bool post_key(ui_event_type_t type, int key, uint8_t modifiers)
 {
     ui_event_t ev = {.type = type, .key = (uint8_t)key, .modifiers = modifiers, .long_press = long_sent[key]};
 
-    ui_post(&ev);
+    return ui_post(&ev);
+}
+
+static void press(int key, uint8_t modifiers, uint32_t now)
+{
+    down_since_ms[key] = now;
+    long_sent[key] = false;
+    post_key(UI_EVENT_KEY_PRESS, key, modifiers);
+}
+
+// A release the full UI queue refused is kept for the next passes: the PTT's alone ends a transmission
+static void release(int key, uint8_t modifiers)
+{
+    if (post_key(UI_EVENT_KEY_RELEASE, key, modifiers)) {
+        release_due &= ~(1UL << key);
+        long_sent[key] = false;
+    } else {
+        release_due |= 1UL << key;
+    }
 }
 
 // All the keys as one mask: the keypad bits (keys.h), then SK1, SK2, PTT
@@ -118,14 +137,16 @@ static void scan(uint32_t *last, uint32_t now)
     for (int key = 0; key < UI_KEY_COUNT; key++) {
         uint32_t bit = 1UL << key;
 
-        if (changed & bit) {
+        if (release_due & bit) {
+            release(key, modifiers);
+            if (!(release_due & bit) && (keys & bit)) {
+                press(key, modifiers, now); // pressed again while its release waited
+            }
+        } else if (changed & bit) {
             if (keys & bit) {
-                down_since_ms[key] = now;
-                long_sent[key] = false;
-                post_key(UI_EVENT_KEY_PRESS, key, modifiers);
+                press(key, modifiers, now);
             } else {
-                post_key(UI_EVENT_KEY_RELEASE, key, modifiers);
-                long_sent[key] = false;
+                release(key, modifiers);
             }
         } else if (keys & bit) {
             if (!long_sent[key] && ((now - down_since_ms[key]) >= long_ms())) {
