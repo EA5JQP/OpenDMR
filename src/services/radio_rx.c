@@ -234,6 +234,14 @@ static bool aprs_rx_rule(const codeplug_channel_t *c)
     return (aprs_rx_config_freq == 0) || (aprs_rx_config_freq == c->rx_freq);
 }
 
+// The FD6818's audio out with the squelch closed: muted, but on for the APRS receiver on an FM channel (#393). It
+// decodes the baseband, so a muted audio out left it deaf until the squelch opened, at a high squelch level not even
+// under a strong packet; the speaker stays quiet, its amplifier off until the squelch opens
+static bool af_out_closed(void)
+{
+    return rs.aprs_running && is_fm();
+}
+
 // Started or stopped as the channel and the requests want it (the radio task: set up, each receive tick)
 void aprs_rx_update(void)
 {
@@ -248,6 +256,9 @@ void aprs_rx_update(void)
     } else {
         aprs_radio_stop();
         rs.aprs_running = false;
+    }
+    if (is_fm() && !rs.is_transmitting) {
+        trx_af_out(rs.has_carrier || af_out_closed());
     }
     taskENTER_CRITICAL();
     audio_sw_fm = is_analog() && !rs.aprs_running;
@@ -279,7 +290,7 @@ void post_signal(void)
 void squelch_close(void)
 {
     audio_amp(false);
-    trx_af_out(false);
+    trx_af_out(af_out_closed());
     leds_green(false);
     if (rs.has_carrier || rs.speaker_open) {
         rs.has_carrier = false;
