@@ -377,6 +377,11 @@ bool flash_write(uint32_t address, const uint8_t *data, uint32_t length)
     return ok;
 }
 
+void flash_hold(void)
+{
+    lock();
+}
+
 void flash_batch_start(void)
 {
     lock();
