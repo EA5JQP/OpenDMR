@@ -187,8 +187,10 @@ static void input_task(void *arg)
         int32_t rotary = rotary_get_count();
 
         if (power_off_pending() || auto_off) {
-            settings_save_if_changed();
+            // The savers first: a menu's unconfirmed change is put back before the settings are saved, so the
+            // settings sector is not erased twice to end as it was
             power_off_save_all();
+            settings_save_if_changed();
             // Last, after the flash waits (the UI task may key it then): with the knob on the power stays on and the
             // UI task never runs again to end a transmission. The radio task (above this one) ends it
             radio_transmit(false);
