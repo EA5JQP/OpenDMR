@@ -519,6 +519,46 @@ static uint16_t build_frame(const location_t *previous, const location_t *curren
     return ax25.bit;
 }
 
+// A frame for the APRS receiver's tests (cli "aprs beacon FREQ frame"): the radio's name as the source, no path, the
+// options' fixed position (0 / 0 without one) uncompressed, a comment. The bits as radio_aprs_send() takes them
+uint16_t aprs_test_frame(const uint8_t **frame)
+{
+    char call[16];
+    char text[64];
+    double lat;
+    double lon;
+
+    memset(&ax25, 0, sizeof(ax25));
+    codeplug_get_radio_name(call);
+    call[6] = 0;
+    fixed_position(&lat, &lon);
+    if (isnan(lat)) {
+        lat = 0;
+        lon = 0;
+    }
+    // in hundredths of a minute, integers only: no %f (the newlib printf has no floats)
+    long lat_h = lround(fabs(lat) * 6000.0);
+    long lon_h = lround(fabs(lon) * 6000.0);
+
+    snprintf(text, sizeof(text), "!%02ld%02ld.%02ld%c/%03ld%02ld.%02ld%c>OpenDMR RX test", lat_h / 6000,
+             (lat_h / 100) % 60, lat_h % 100, (lat >= 0) ? 'N' : 'S', lon_h / 6000, (lon_h / 100) % 60, lon_h % 100,
+             (lon >= 0) ? 'E' : 'W');
+    put_flags(32);
+    ax25.crc = CRC16_AX25.start;
+    for (size_t i = 0; i < strlen(DESTINATION); i++) {
+        put_char((uint8_t)(DESTINATION[i] << 1), true);
+    }
+    put_char((uint8_t)('0' << 1), true);
+    put_address(call, 6, 0, true);
+    put_char(0x03, true);
+    put_char(0xF0, true);
+    put_string(text);
+    put_crc();
+    put_flags(3);
+    *frame = ax25.buffer;
+    return ax25.bit;
+}
+
 /* Beaconing */
 
 static void read_settings(void)
@@ -578,7 +618,7 @@ static bool position_valid(void)
 
 // The frequency the beacon is sent on (OpenGD77's "Transmit frequency", the CPS's "Frec TX"), 10 Hz units; 0: not set.
 // Codeplugs not written by our CPS may leave 0xFFFFFFFF there: take it as 0, the channel's frequency.
-static uint32_t config_frequency(const codeplug_aprs_config_t *c)
+uint32_t aprs_config_frequency(const codeplug_aprs_config_t *c)
 {
     uint32_t frequency = (uint32_t)c->beacon_freq[0] | ((uint32_t)c->beacon_freq[1] << 8) |
                          ((uint32_t)c->beacon_freq[2] << 16) | ((uint32_t)c->beacon_freq[3] << 24);
@@ -690,7 +730,7 @@ static bool send_beacon(bool forced)
     // channel the user selected. On an FM channel without one it goes out on the channel's frequency; another mode
     // needs the configuration's frequency.
     if (aprs.s.mode != MODE_PTT) {
-        frequency = config_frequency(&aprs.config);
+        frequency = aprs_config_frequency(&aprs.config);
         afsk_possible = (frequency != 0) || (channel.mode == CODEPLUG_MODE_FM);
     } else {
         afsk_possible = (channel.mode == CODEPLUG_MODE_FM);
@@ -806,6 +846,35 @@ static bool position_now(location_t *here)
     return true;
 }
 
+bool aprs_is_own(const char *call)
+{
+    char name[16];
+    char own[16];
+    int n = 0;
+    uint8_t ssid = aprs.has_config ? aprs.config.sender_ssid : 0;
+
+    codeplug_get_radio_name(name);
+    while ((n < 6) && (name[n] != 0) && ((uint8_t)name[n] != 0xFF) && (name[n] != ' ')) {
+        own[n] = name[n];
+        n++;
+    }
+    own[n] = 0;
+    if (ssid) {
+        snprintf(&own[n], sizeof(own) - (size_t)n, "-%u", (unsigned)ssid);
+    }
+    return strcmp(own, call) == 0;
+}
+
+int aprs_config_find(const char *name, codeplug_aprs_config_t *config)
+{
+    for (int i = 1; i <= CODEPLUG_APRS_CONFIGS_MAX; i++) {
+        if (codeplug_get_aprs_config(i, config) && named(config->name, name)) {
+            return i;
+        }
+    }
+    return 0;
+}
+
 // false: no configuration of that name, no position, or the radio refused (no transmit frequency, busy ...)
 static bool send_satellite_beacon(void)
 {
@@ -818,11 +887,7 @@ static bool send_satellite_beacon(void)
     if (aprs.waiting || aprs.dmr_waiting) {
         return false;
     }
-    for (int i = 1; (i <= CODEPLUG_APRS_CONFIGS_MAX) && (index == 0); i++) {
-        if (codeplug_get_aprs_config(i, &channel_config) && named(channel_config.name, satellite_asked_name)) {
-            index = i;
-        }
-    }
+    index = aprs_config_find(satellite_asked_name, &channel_config);
     if (index == 0) {
         return false;
     }
