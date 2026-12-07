@@ -187,6 +187,7 @@ static void input_task(void *arg)
         int32_t rotary = rotary_get_count();
 
         if (power_off_pending() || auto_off) {
+            power_off_begin();
             // The savers first: a menu's unconfirmed change is put back before the settings are saved, so the
             // settings sector is not erased twice to end as it was
             power_off_save_all();
