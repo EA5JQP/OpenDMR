@@ -48,6 +48,7 @@
 #include "tx_target.h"
 #include "tx_screen.h"
 #include "aprs.h"
+#include "lock_screen.h"
 
 // The card style (widgets.h), as the caller's card (qso_panel.c) but for the transmission: the label on the header
 // line, a card with the transmit colour's edge (the title large, the frequency under it), a chip under it (the TG or
@@ -148,6 +149,9 @@ bool tx_screen_send_dtmf(const uint8_t *code)
     char shown[CODEPLUG_DTMF_CODE_LENGTH + 1];
     uint8_t length = 0;
 
+    if (lock_screen_refuses_tx()) {
+        return false; // before the sequence is set: the next PTT would send it
+    }
     if (!radio_get_channel(&channel) || (channel.mode == CODEPLUG_MODE_DMR)) {
         return false;
     }
