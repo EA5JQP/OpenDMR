@@ -49,6 +49,8 @@
                                                     // S meter in two-colour segments); off: colour (widgets_classic())
 #define EXTRA_OPTION_STANDBY_LED         (1UL << 9) // the green LED flashes while idle (#415; off: dark)
 
+#define EXTRA_OPTIONS_SAT_ELEVATION_MAX 89 // 90 degrees is the highest possible pass
+
 // APRS "Send via" (aprs_via in the block)
 #define APRS_VIA_AFSK 0u
 #define APRS_VIA_DMR  1u
@@ -73,6 +75,8 @@ void extra_options_load(void); // after flash_init()
 void extra_options_get_block(extra_options_block_t *copy);
 void extra_options_set_block(const extra_options_block_t *copy); // saved at once when it differs
 bool extra_option(uint32_t bit);
+uint8_t extra_options_sat_elevation(void);
+void extra_options_set_sat_elevation(uint8_t degrees);
 void extra_option_set(uint32_t bit, bool on); // saved at once
 uint8_t extra_options_theme(void);          // the theme chosen (display.c); 0xFF: none yet
 void extra_options_set_theme(uint8_t theme); // saved at once

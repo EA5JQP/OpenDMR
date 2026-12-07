@@ -573,6 +573,13 @@ and the position of the APRS options (the GPS or the fixed one). No configuratio
 error tone. Without keps: "List empty — Load keps
 with CPS".
 
+- On the pass screen, **▼** switches between the polar plot and the full-width signal meter. Both views show
+  the pass time, azimuth, elevation, maximum elevation and Doppler-corrected frequencies. The signal view shows
+  dBm and omits the TX frequency for receive-only satellites.
+- In the upcoming-pass list, **#** toggles the filter. The heading shows the active threshold, and only passes
+  whose displayed maximum is higher than that threshold are listed. Set it in **Options → General options →
+  Sat filter elevation**. The radio saves the threshold, from 0° to 89° with 40° as the default.
+
 ### GPS
 
 <img src="manual/en/gps.png" alt="GPS">
