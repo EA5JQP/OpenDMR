@@ -53,7 +53,7 @@ bool flash_program_raw(uint32_t address, const uint8_t *data, uint32_t length);
 extern volatile uint32_t flash_wait_timeouts; // an erase or program still busy at its time limit
 
 // In the window. A write only erases a sector whose data change; between flash_batch_start() and flash_batch_end(),
-// the writes to one sector are programmed once.
+// the calling task's writes to one sector are programmed once.
 bool flash_read(uint32_t address, uint8_t *data, uint32_t length);
 bool flash_write(uint32_t address, const uint8_t *data, uint32_t length);
 void flash_batch_start(void);
