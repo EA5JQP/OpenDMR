@@ -62,6 +62,7 @@ static uint32_t part_id;
 static bool idle; // the chip seen idle after its last command; false at start and after a timeout
 static uint8_t sector_buffer[FLASH_SECTOR_SIZE];
 static bool batch = false;
+static TaskHandle_t batch_owner; // the task that started the batch: another task's writes are programmed at once
 static int32_t batch_sector = -1;
 static bool batch_dirty = false;
 
@@ -322,8 +323,9 @@ static bool write_in_sector(uint32_t address, const uint8_t *data, uint32_t leng
 {
     int32_t sector = address / FLASH_SECTOR_SIZE;
     uint8_t *position = &sector_buffer[address % FLASH_SECTOR_SIZE];
+    bool batched = batch && (batch_owner == xTaskGetCurrentTaskHandle());
 
-    if (batch && (sector == batch_sector)) {
+    if (batched && (sector == batch_sector)) {
         if (memcmp(position, data, length) != 0) {
             memcpy(position, data, length);
             batch_dirty = true;
@@ -338,7 +340,7 @@ static bool write_in_sector(uint32_t address, const uint8_t *data, uint32_t leng
     if (!flash_read(sector * FLASH_SECTOR_SIZE, sector_buffer, FLASH_SECTOR_SIZE)) {
         return false;
     }
-    if (batch) {
+    if (batched) {
         batch_sector = sector;
     }
     if (memcmp(position, data, length) == 0) {
@@ -346,7 +348,7 @@ static bool write_in_sector(uint32_t address, const uint8_t *data, uint32_t leng
     }
     memcpy(position, data, length);
 
-    if (batch) {
+    if (batched) {
         batch_dirty = true;
         return true;
     }
@@ -382,22 +384,28 @@ void flash_hold(void)
     lock();
 }
 
+// One batch at a time: a start while one is open does nothing, and that task's writes are programmed at once
 void flash_batch_start(void)
 {
     lock();
-    batch = true;
-    batch_sector = -1;
-    batch_dirty = false;
+    if (!batch) {
+        batch = true;
+        batch_owner = xTaskGetCurrentTaskHandle();
+        batch_sector = -1;
+        batch_dirty = false;
+    }
     unlock();
 }
 
 bool flash_batch_end(void)
 {
-    bool ok;
+    bool ok = true;
 
     lock();
-    ok = batch_flush();
-    batch = false;
+    if (batch && (batch_owner == xTaskGetCurrentTaskHandle())) {
+        ok = batch_flush();
+        batch = false;
+    }
     unlock();
     return ok;
 }
