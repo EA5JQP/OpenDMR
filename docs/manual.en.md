@@ -646,7 +646,8 @@ for good).
 <img src="manual/en/display-options.png" alt="Display options"> <img src="manual/en/display-options-2.png" alt="Display options 2">
 
 Brightness (day), Nite bright, Min bright (the backlight when "off"); Mode (Auto / Squelch / Manual / Buttons),
-Timeout; Auto night; LEDs; Timezone (an hour a step, a quarter with SK2 held); Time shown in UTC or local time;
+Timeout; Auto night; LEDs; Standby LED (the green LED flashes briefly every 4 s while nothing is
+heard; off by default); Timezone (an hour a step, a quarter with SK2 held); Time shown in UTC or local time;
 Caller's place (the city and state of a DMR caller on the receive screen; the country always shows); Recent callers
 (the last two callers under the talk group line on a DMR or P25 channel, on by default); Hide freq (Off / Dual Watch / All:
 channels shown with their name and the rest of the panel, without the RX / TX frequencies, in dual watch only or on the

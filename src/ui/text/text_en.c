@@ -163,6 +163,7 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_ECO_LEVEL] = "Eco Level",
     [TEXT_BUTTONS] = "Buttons",
     [TEXT_LEDS] = "LEDs",
+    [TEXT_STANDBY_LED] = "Standby LED",
     [TEXT_SCAN_DWELL_TIME] = "Scan dwell",
     [TEXT_BATTERY_CALIBRATION] = "Batt. Cal",
     [TEXT_LOW] = "Low",
