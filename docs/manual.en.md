@@ -344,7 +344,7 @@ Hold the **PTT** to transmit, release it to stop. The transmit screen (no screen
   level;
 - Repeaters: "Waking repeater" while waking it, "No repeater" when it doesn't answer;
 - When the radio can't transmit (out of band, Rx only channel, timeout, no repeater; on M17, YSF and D-STAR, no callsign
-  in the radio name) the reason stays on the screen until the PTT is released.
+  under General in the CPS) the reason stays on the screen until the PTT is released.
 
 While transmitting:
 
