@@ -510,6 +510,9 @@ static void draw_refused(void)
     } else if (tx.refused == RADIO_TX_RX_MODE) {
         snprintf(big, sizeof(big), "%s %s", codeplug_mode_name(tx.channel.mode), text(TEXT_RX_ONLY));
         hint = text(TEXT_UI_RX_MODE_HINT);
+    } else if (tx.refused == RADIO_TX_NO_CALLSIGN) {
+        snprintf(big, sizeof(big), "%s", text(TEXT_NO_CALLSIGN));
+        hint = text(TEXT_UI_NO_CALLSIGN_HINT);
     } else {
         snprintf(big, sizeof(big), "%s", text(TEXT_OUT_OF_BAND));
         hint = text(TEXT_UI_OUT_OF_BAND_HINT);
