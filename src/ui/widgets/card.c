@@ -39,6 +39,7 @@
 #include "util.h"
 #include "draw.h"
 #include "text.h"
+#include "extra_options.h"
 
 #define CHIP_PADDING 9
 #define CHIP_RADIUS  WIDGET_CORNER
@@ -57,6 +58,11 @@
 #define BANNER_DIM    0x6E6E73
 #define BANNER_BLUE   0x0A84FF
 #define BANNER_SHADOW_ALPHA 5
+
+bool widgets_classic(void)
+{
+    return extra_option(EXTRA_OPTION_STYLE_CLASSIC);
+}
 
 void card_draw(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge)
 {
