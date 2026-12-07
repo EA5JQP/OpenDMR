@@ -58,25 +58,26 @@ static int failures, checks;
 
 /* the task's clock after `samples` samples (their true count; clk_samples keeps its low 32 bits), every half's end
    seen on time, then a burst whose symbol 0 is `age_q4` (1/16 samples) older than the newest sample */
-static void one(const char *name, uint64_t samples, uint32_t age_q4)
+static void one(const char *name, uint64_t samples, int32_t age_q4)
 {
     clk_samples = (uint32_t)samples;
     clk_n = CLOCK_HALVES;
     for (int i = 0; i < CLOCK_HALVES; i++) {
         clk_off[i] = OFF;
     }
-    uint64_t burst_q4 = (samples << 4) - age_q4; // its true time
+    int64_t burst_q4 = (int64_t)(samples << 4) - age_q4; // its true time (before the start: negative, as dmr_demod.c's t)
     uint32_t at = (uint32_t)burst_q4;            // as dmr_demod.c gives it: (rebased << 4) + (t >> (Q - 4))
-    uint32_t want = OFF + (uint32_t)((burst_q4 * 125u + 125u * 16u) >> 4);
+    uint32_t want = OFF + (uint32_t)((uint64_t)(burst_q4 * 125 + 125 * 16) >> 4);
     uint32_t now = OFF + (uint32_t)(samples * 125u); // the newest sample's end
     uint32_t us = 0;
     bool ok = afrx_sample_us(at, &us);
     CHECK(ok, "%s: no clock", name);
     CHECK(us == want, "%s: %" PRIu32 " us, want %" PRIu32 " (off by %+" PRId32 " us)", name, us, want,
           (int32_t)(us - want));
-    int32_t ahead = (int32_t)(us - now); // the burst is in the past: up to its age, at most one sample later
-    CHECK((ahead <= 125) && (ahead >= -(int32_t)(age_q4 * 125u / 16u) - 125),
-          "%s: %+" PRId32 " us from now, its age %" PRIu32 " us", name, ahead, age_q4 * 125u / 16u);
+    int32_t ahead = (int32_t)(us - now); // the sample's end: its age before now, give or take a sample
+    int32_t age_us = age_q4 * 125 / 16;
+    CHECK((ahead <= 125 - age_us) && (ahead >= -age_us - 125), "%s: %+" PRId32 " us from now, its age %" PRId32 " us",
+          name, ahead, age_us);
 }
 
 int main(void)
@@ -86,11 +87,17 @@ int main(void)
 
     // before the wrap: the time as before, for any age the ring holds (DMR_DEMOD_RING: 2048 samples)
     for (uint64_t s = 4096; s < wrap; s = s * 3 + 7) {
-        for (uint32_t age = 0; age < 2048u * 16u; age += 5003u) {
-            snprintf(name, sizeof(name), "%" PRIu64 " samples, age %" PRIu32, s, age);
+        for (int32_t age = 0; age < 2048 * 16; age += 5003) {
+            snprintf(name, sizeof(name), "%" PRIu64 " samples, age %" PRId32, s, age);
             one(name, s, age);
         }
     }
+    // a burst found just after the receiver's start (dmr_demod.c's t still negative: at near 2^32)
+    one("a burst before the start", 50u, 300u * 16u);
+    // a time slightly ahead of the newest sample (none asked today; the contract allows it)
+    one("a sample 1/16 ahead", 5000u, -1);
+    one("a sample 1/16 ahead, after the wrap", wrap + 5000u, -1);
+    one("a sample 10 ms ahead, after the wrap", wrap + 5000u, -80 * 16);
     one("just before the wrap", wrap - 1, 300u * 16u);
     one("the burst before the wrap, now after it", wrap + 100u, 300u * 16u + 7u);
     one("both after the wrap (9.32 h)", wrap + 5000u, 240u * 16u + 3u);
