@@ -82,6 +82,17 @@ void card_draw_faded(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint
 #define CARD_EDGE_DIM 160 // of 256: the edge of a card not selected toward the card's face
 // An edge colour dimmed: the card of the two that the keys don't change (the VFO's receive or transmit frequency)
 uint16_t card_edge_dimmed(uint16_t edge);
+
+// A banner above the bottom bar (ui_notify_banner()): a white card, a blue badge with a map pin, title bold on the
+// left, right in blue on the right (whole), line dim under them; each cut to its room
+void card_banner_draw(const char *title, const char *right, const char *line);
+
+// A card y .. y + h - 1 with a compass on the left, its arrow to bearing (degrees, 0 north), distance large on the
+// right and direction under it (an APRS station: aprs_station.c)
+void compass_card_draw(int32_t y, int32_t h, uint16_t bearing, const char *distance, const char *direction);
+// A card y0 .. y1 - 1 with text wrapped on its lines (at a space when the line has one, else at any character), as
+// many as fit; the rest left out
+void note_card_draw(int32_t y0, int32_t y1, const char *text);
 // A chip (a rounded label on a tint of colour) at x, y; strong: the text (and icon) in colour, else in the label
 // colour. Returns the x after it and its gap. icon: ICONS_COUNT for none
 int32_t chip_draw(int32_t x, int32_t y, const char *text, const font_t *font, theme_colour_t colour, bool strong);
@@ -257,6 +268,8 @@ typedef struct {
 } list_view_row_t;
 
 void list_view_draw_row(int32_t row, const list_view_row_t *data);  // row 0 (top) .. LIST_VIEW_ROWS - 1
+// The same row at y (rows y .. y + LIST_VIEW_ROW_HEIGHT - 1) on a screen of its own layout; separator: the line under
+void list_view_draw_row_at(int32_t y, const list_view_row_t *data, bool separator);
 // The swatch of a row in any colour (native format), drawn after the row
 void list_view_fill_swatch(int32_t row, uint16_t colour);
 // Two-line row: name, sub under it, value right aligned on the middle; rows y .. y + LIST_VIEW_ROW2_HEIGHT - 1

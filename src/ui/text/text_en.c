@@ -266,6 +266,7 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_APRS_SMART] = "Smart",
     [TEXT_APRS_CHANNEL] = "Channel",
     [TEXT_APRS_DECAY] = "Decay",
+    [TEXT_APRS_HEARD] = "Heard",
     [TEXT_APRS_COMPRESS] = "Compress",
     [TEXT_APRS_INTERVAL] = "Interval",
     [TEXT_APRS_MESSAGE_INTERVAL] = "Msg Interval",
