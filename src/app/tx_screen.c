@@ -425,9 +425,13 @@ static bool handle(const ui_event_t *ev)
                     }
                     return true;
                 }
-                if ((tot > 0) && ((tot - elapsed_s()) <= (settings.tx_timeout_beep_x5_secs * TOT_BEEP_S)) &&
-                    (((tot - elapsed_s()) % TOT_BEEP_S) == 0)) {
-                    sound_play(SOUND_KEY);
+                if ((tot > 0) && (settings.tx_timeout_beep_x5_secs > 0)) {
+                    uint32_t remain = tot - elapsed_s();
+
+                    /* the last TOT_BEEP_S seconds: one beep a second (several in a row) */
+                    if ((remain >= 1) && (remain <= TOT_BEEP_S)) {
+                        sound_play(SOUND_TOT_WARN);
+                    }
                 }
                 ui_timer_start(1000 - ((systime_get_ms() - tx.start_ms) % 1000));
                 return true;

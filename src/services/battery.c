@@ -43,13 +43,15 @@
 #include "battery.h"
 
 #define ADC_PER_VOLT_X100 82 // ADC counts per 0.1 V on the DM-32, x 10 (8.2)
-#define AVERAGE_SAMPLES   1000
+#define AVERAGE_DIV       20 // smoothing: about 20 s (was 1000, ~17 min: the low state came too late)
 #define SETTLE_MS         1500
 #define FULL_X10          82 // 8.2 V
-#define EMPTY_X10         64 // 6.4 V: the warning threshold (upper hysteresis of the main firmware)
-#define LOW_X10           62
+#define EMPTY_X10         64 // 6.4 V: 0 % below this
+#define LOW_X10           67 // 6.7 V (~16 %): the warning state, before the battery runs out
+#define LOW_CLEAR_X10     69 // 6.9 V: the warning clears (hysteresis)
 
 static volatile int32_t average_x10_x1000 = 0; // the average x 1000: no float in the interrupt, no truncation
+static volatile bool low_state = false;
 
 // The history of the radio information's graph (menuRadioInfos.c batteryVoltageHistory): the average, every
 // HISTORY_S seconds, the oldest dropped
@@ -65,8 +67,19 @@ void RAM_CODE battery_sample_1s(void)
     if (systime_get_ms() < SETTLE_MS) {
         average_x10_x1000 = voltage * 1000;
     } else {
-        // average = (average * (N - 1) + voltage) / N, N = 1000
-        average_x10_x1000 += voltage - (average_x10_x1000 / AVERAGE_SAMPLES);
+        // exponential average: the average voltage moves 1 / AVERAGE_DIV of the way to this sample
+        int avg_v = (int)(average_x10_x1000 / 1000);
+
+        average_x10_x1000 += (voltage - avg_v) * (1000 / AVERAGE_DIV);
+    }
+    {
+        int v = (int)((average_x10_x1000 + 500) / 1000);
+
+        if (!low_state && (v <= LOW_X10)) {
+            low_state = true;
+        } else if (low_state && (v >= LOW_CLEAR_X10)) {
+            low_state = false;
+        }
     }
     if (++history_seconds >= HISTORY_S) {
         history_seconds = 0;
@@ -103,5 +116,5 @@ int battery_percent(void)
 
 bool battery_is_low(void)
 {
-    return (average_x10_x1000 < (LOW_X10 * 1000));
+    return low_state;
 }

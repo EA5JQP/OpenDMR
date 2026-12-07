@@ -106,6 +106,9 @@ Colours mean something: green = receive, red = transmit, the highlight colour = 
 (low battery, scan, timeout near). The colours themselves come from the theme (Display options → Theme); the
 screenshots here are in Deep sea.
 
+The low battery warning starts at 6.7 V (it clears at 6.9 V), before the battery runs out: a "LOW BATTERY !!!"
+notice and a beep every 2 minutes.
+
 ---
 
 ## 3. Channel mode
@@ -354,6 +357,8 @@ While transmitting:
 - **PTT latch** (Radio options): the transmission goes on after the PTT is released; another press of the PTT (or
   RED) ends it. Only on a channel with a TX timeout (TOT), so it never transmits without end, and the timeout ends it;
   not for VOX.
+- With a transmit timeout (TOT), the last 5 seconds beep once a second (Sound options → Timeout beep; not muted by
+  No Keys).
 
 ---
 
@@ -680,7 +685,7 @@ each in the source (`src/graphics/themes/`).
 
 | Row | |
 |---|---|
-| Timeout beep | Seconds before the transmit timeout when the warning starts |
+| Timeout beep | On: the last 5 seconds of a transmit timeout (TOT) beep once a second, not muted by No Keys |
 | Beep vol | Volume of the key beeps and other beeps |
 | DMR beep | DMR transmit start / stop beeps |
 | RX beep | Beeps on receive: None / Carrier (when it ends) / Talker (when a DMR talker ends) / Talker+start (when it starts too) / Both (carrier and talker) / All |
