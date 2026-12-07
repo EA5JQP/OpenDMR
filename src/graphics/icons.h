@@ -70,6 +70,7 @@ typedef enum {
 #define ICONS_SQUELCH_WIDTH 14 // but ICONS_SQUELCH: 14 x 18 (square bars)
 
 int32_t icons_draw(int32_t x, int32_t y, icons_id_t icon, theme_colour_t colour); // returns the icon width
+int32_t icons_draw_native(int32_t x, int32_t y, icons_id_t icon, uint16_t colour); // a native colour (paint.h)
 
 // Battery: 30 x 14, filled to percent (0 to 100), in colour (the outline in the text colour)
 void icons_draw_battery(int32_t x, int32_t y, int32_t percent, theme_colour_t colour, theme_colour_t outline);
