@@ -121,17 +121,16 @@ static int32_t lit_steps(const s_meter_data_t *data)
     return (data->over_s9 > 0) ? MIN(SEGMENTS, 9 + ((data->over_s9 + 9) / 10)) : data->s_units;
 }
 
-// The scale's 13 steps (S1 - S9, +10 - +40 dB) as segments in the meter's colours (green to yellow, over S9 red),
-// lit to the reading, the rest a faint tint of the same (paint.h; segment_x())
+// The scale's 13 steps (S1 - S9, +10 - +40 dB) as segments in two colours as up to 0.11 (#368): S1 - S9 in the receive
+// colour, over S9 in the transmit colour, the rest unlit (segment_x())
 void s_meter_draw_bar(int32_t x, int32_t y, int32_t w, int32_t h, const s_meter_data_t *data)
 {
     int32_t lit = lit_steps(data);
-    int32_t unlit_alpha = theme_dark() ? UNLIT_ALPHA_DARK : UNLIT_ALPHA_LIGHT;
 
     for (int32_t i = 0; i < SEGMENTS; i++) {
-        uint16_t colour = (i < 9) ? paint_meter_colour((i * 256) / 8) : theme_colour(THEME_COLOUR_TX);
+        theme_colour_t colour = (i >= lit) ? THEME_COLOUR_OFF : ((i < 9) ? THEME_COLOUR_RX : THEME_COLOUR_TX);
 
-        paint_fill(segment_x(x, w, i), y, segment_width(w), h, colour, (i < lit) ? FB_ALPHA_OPAQUE : unlit_alpha);
+        paint_fill(segment_x(x, w, i), y, segment_width(w), h, theme_colour(colour), FB_ALPHA_OPAQUE);
     }
 }
 
