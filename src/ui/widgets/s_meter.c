@@ -106,7 +106,9 @@ void s_meter_draw(int32_t y, const s_meter_data_t *data)
 
     s_meter_draw_bar(bar_x, bar_y, width, bar_height, data);
     for (int32_t i = 0; i < SEGMENTS; i++) {
-        int32_t x = segment_x(bar_x, width, i) + (segment_width(width) / 2); // under its segment's middle
+        // under its segment's middle, or its step's
+        int32_t x = widgets_classic() ? (segment_x(bar_x, width, i) + (segment_width(width) / 2))
+                              : (bar_x + ((i * width) / SEGMENTS) + (width / (2 * SEGMENTS)));
 
         if (scale[i]) {
             draw_text(MIN(x, FB_WIDTH - WIDGET_SAFE - 8), bar_y + bar_height + (data->compact ? 1 : 4), scale[i],
@@ -121,12 +123,18 @@ static int32_t lit_steps(const s_meter_data_t *data)
     return (data->over_s9 > 0) ? MIN(SEGMENTS, 9 + ((data->over_s9 + 9) / 10)) : data->s_units;
 }
 
-// The scale's 13 steps (S1 - S9, +10 - +40 dB) as segments in two colours as up to 0.11 (#368): S1 - S9 in the receive
-// colour, over S9 in the transmit colour, the rest unlit (segment_x())
+// The scale's 13 steps (S1 - S9, +10 - +40 dB): classic, segments in two colours as up to 0.11 (#368), S1 - S9 in the
+// receive colour, over S9 in the transmit colour, the rest unlit (segment_x()); else one bar in the meter's colours
+// (green to yellow, over S9 red), lit to the reading, the rest a faint tint of the same (paint.h)
 void s_meter_draw_bar(int32_t x, int32_t y, int32_t w, int32_t h, const s_meter_data_t *data)
 {
     int32_t lit = lit_steps(data);
 
+    if (!widgets_classic()) {
+        paint_meter_bar(x, y, w, h, (lit * w) / SEGMENTS, theme_dark() ? UNLIT_ALPHA_DARK : UNLIT_ALPHA_LIGHT,
+                        (9 * w) / SEGMENTS, theme_colour(THEME_COLOUR_TX));
+        return;
+    }
     for (int32_t i = 0; i < SEGMENTS; i++) {
         theme_colour_t colour = (i >= lit) ? THEME_COLOUR_OFF : ((i < 9) ? THEME_COLOUR_RX : THEME_COLOUR_TX);
 

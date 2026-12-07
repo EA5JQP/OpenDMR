@@ -645,7 +645,8 @@ Timeout; Auto night; LEDs; Timezone (an hour a step, a quarter with SK2 held); T
 Caller's place (the city and state of a DMR caller on the receive screen; the country always shows); Recent callers
 (the last two callers under the talk group line on a DMR or P25 channel, on by default); Hide freq (Off / Dual Watch / All:
 channels shown with their name and the rest of the panel, without the RX / TX frequencies, in dual watch only or on the
-channel screen too; the name takes their room; the VFO still shows its frequency);
+channel screen too; the name takes their room; the VFO still shows its frequency); Style (Colour, or Classic: the
+controls as up to 0.11; today the S meter: one bar from green to yellow, or segments in green; red over S9 in both);
 Theme (the whole look, colours and bands):
 
 | Theme | |

@@ -55,6 +55,9 @@
 #define WIDGET_CHIP_HEIGHT 24
 
 // A card over rows [y0, y1) between the safe margins; edge: its colour edge (native colour), or none
+// The display style (Display options, #368): classic (the controls as up to 0.11), else colour; each control that
+// has both asks it
+bool widgets_classic(void);
 void card_draw(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge);
 // The same at any x and width (a bubble, a box on a page)
 void card_box_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, bool has_edge, uint16_t edge);
