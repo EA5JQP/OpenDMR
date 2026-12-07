@@ -93,6 +93,18 @@ void compass_card_draw(int32_t y, int32_t h, uint16_t bearing, const char *dista
 // A card y0 .. y1 - 1 with text wrapped on its lines (at a space when the line has one, else at any character), as
 // many as fit; the rest left out
 void note_card_draw(int32_t y0, int32_t y1, const char *text);
+// The scan's card (channel and VFO screens, instead of the TX frequency): its colour edge and title, an arrow after
+// the title (the direction), the keys' hint under it after up / down marks, a text on the right of the title line, the
+// time left of a pause along its foot. Lower than 40 px: the title line only
+typedef struct {
+    theme_colour_t colour; // the edge and the title
+    const char *title;
+    int8_t arrow;       // after the title: 1 up, -1 down, 0 none
+    const char *hint;   // NULL: none
+    const char *right;  // NULL: none
+    int16_t bar;        // the time left, 0 - 1000; -1: none
+} scan_card_t;
+void scan_card_draw(int32_t y, int32_t h, const scan_card_t *card);
 // A chip (a rounded label on a tint of colour) at x, y; strong: the text (and icon) in colour, else in the label
 // colour. Returns the x after it and its gap. icon: ICONS_COUNT for none
 int32_t chip_draw(int32_t x, int32_t y, const char *text, const font_t *font, theme_colour_t colour, bool strong);
@@ -169,6 +181,7 @@ typedef struct {
     uint8_t removed; // CHANNEL_PANEL_x rows left out (an option hides them): their room goes to the name
     const char *frequency;    // receive, e.g. "438.50000" ("MHz" and the RX label drawn after)
     const char *tx_frequency; // transmit, e.g. "433.50000", or "--" (receive only); NULL: no line
+    const scan_card_t *scan;  // the scan's card in the transmit frequency's place; NULL: none
     icons_id_t line_icon;  // ICONS_COUNT: none (no line either, unless line_right)
     const char *line_text;
     const char *line_detail; // after line_text, in the label colour; NULL: none

@@ -363,12 +363,16 @@ While transmitting:
 
 - **SK1 + ▲** scans up, **SK1 + ▼** down. In channel mode the zone is scanned (channels with Zone Skip are skipped;
   in All Channels those with All Skip); in the VFO between the scan limits (without limits: the whole band). The
-  status bar shows the scan icon.
-- While scanning: **▲** goes on at once; **◀** reverses; when it has stopped on a signal, **\*** locks that channel /
+  status bar shows the scan icon, and the scan's card takes the transmit frequency's place with what the scan does:
+  yellow "Scanning" with its direction, blue "Paused" (paused with ▲ / ▼), green "Paused N s" (a line under it: the time left) or "Signal, holding",
+  grey "Stopped on signal"; its second line shows the keys for that moment.
+- While scanning: **▲** / **▼** pause it there (blue "Paused"), **▲** / **▼** again go on that way; paused on a signal, **▲** / **▼** go on at once too. The knob goes on to the next one at once, its way. When it has stopped on a signal, **\*** locks that channel /
   frequency out: **short** (a click) until the radio is switched off (nuisance delete, up to 64), **held** (a
   confirmation tone) for good: a channel gets Zone Skip (All Skip in All Channels) in the codeplug, a VFO frequency
   is kept in the radio (up to 32). The scan goes on, and shows how many are locked out. **PTT** stops the scan and
   transmits; **any other key** stops it.
+- After a Stop mode scan stopped on a signal its card stays: **▲** / **▼** or the knob scan again that way; any other
+  key takes the card away (the channel or VFO screen as usual).
 - The channel or VFO quick menu's **Scan lockout** (Off / Temp / Permanent, with ◀ ▶ or the knob) is the current
   channel or frequency: Temp locks it out until the radio is switched off (as a short **\***), Permanent for good (as
   a held **\***; also after a Stop mode scan ended on it), Off puts it back in the scans, however it was locked out. As
