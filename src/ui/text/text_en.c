@@ -494,4 +494,11 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_MONITOR_ANALOG_ONLY] = "FM, AM, SSB only",
     [TEXT_KEY_MONITOR_HOLD] = "Monitor (hold)",
     [TEXT_P25_ID_LOOKUP] = "P25 ID lookup",
+    [TEXT_SCAN_SCANNING] = "Scanning",
+    [TEXT_SCAN_PAUSED] = "Paused",
+    [TEXT_SCAN_SIGNAL] = "Signal, holding",
+    [TEXT_SCAN_STOPPED] = "Stopped on signal",
+    [TEXT_SCAN_HINT_SCANNING] = "pause   Red: stop",
+    [TEXT_SCAN_HINT_SIGNAL] = "go on   *: skip",
+    [TEXT_SCAN_HINT_STOPPED] = "or knob: scan again",
 };

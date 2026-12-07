@@ -253,6 +253,61 @@ void note_card_draw(int32_t y0, int32_t y1, const char *text)
     }
 }
 
+// an up (or down) mark, w wide, its top at y
+static void draw_mark(int32_t x, int32_t y, int32_t w, bool up, uint16_t colour)
+{
+    int32_t h = (w * 7) / 8;
+
+    if (up) {
+        fill_triangle(x + (w / 2), y, x, y + h, x + w, y + h, colour);
+    } else {
+        fill_triangle(x, y, x + w, y, x + (w / 2), y + h, colour);
+    }
+}
+
+#define SCAN_MARK  8 // the up / down marks' width
+#define SCAN_RIGHT (FB_WIDTH - WIDGET_SAFE - 8)
+
+void scan_card_draw(int32_t y, int32_t h, const scan_card_t *card)
+{
+    const font_t *title_font = &font_roboto17_bold;
+    const font_t *hint_font = &font_roboto14;
+    uint16_t colour = theme_colour(card->colour);
+    int32_t x = WIDGET_SAFE + CARD_EDGE + 8;
+    bool two_lines = (h >= 40) && card->hint;
+    int32_t title_y = two_lines ? (y + 4) : (y + ((h - title_font->line_height) / 2));
+    int32_t title_w;
+
+    if (!fb_window_rows(y, y + h)) {
+        return;
+    }
+    card_draw(y, y + h, CARD_RADIUS, true, colour);
+    font_draw_text(x, title_y, card->title, title_font, FONT_ALIGN_LEFT, colour);
+    title_w = font_text_width(title_font, card->title);
+    if (card->arrow != 0) {
+        draw_mark(x + title_w + 6, title_y + ((title_font->line_height - SCAN_MARK) / 2), SCAN_MARK + 2,
+                  card->arrow > 0, colour);
+    }
+    if (card->right) {
+        draw_text(SCAN_RIGHT, title_y + (title_font->line_height - hint_font->line_height) - 1, card->right,
+                  hint_font, FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_SECOND);
+    }
+    if (two_lines) {
+        int32_t hint_y = title_y + title_font->line_height + 1;
+        int32_t mark_y = hint_y + ((hint_font->line_height - SCAN_MARK) / 2);
+        uint16_t dim = theme_colour(THEME_COLOUR_TEXT_LABEL);
+
+        draw_mark(x, mark_y, SCAN_MARK, true, dim);
+        draw_mark(x + SCAN_MARK + 3, mark_y, SCAN_MARK, false, dim);
+        draw_text(x + (2 * SCAN_MARK) + 9, hint_y, card->hint, hint_font, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
+    }
+    if (card->bar >= 0) {
+        int32_t w = ((SCAN_RIGHT - x) * card->bar) / 1000;
+
+        draw_fill_rect(x, y + h - 4, w, 2, card->colour);
+    }
+}
+
 // A faded card: its face halfway to the background, its edge too (the dual watch's other path while one receives)
 void card_draw_faded(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint16_t edge)
 {
