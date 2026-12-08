@@ -113,7 +113,7 @@ typedef struct {
 
 typedef struct {
     void (*enter)(void *arg);             // pushed (arg), or back on top (arg NULL); may be NULL
-    void (*leave)(void);                  // popped or covered; may be NULL
+    void (*leave)(void);                  // popped or covered; covered, then again by ui_home(); may be NULL
     bool (*handle)(const ui_event_t *ev); // true: draw the screen again
     void (*draw)(void);                   // the whole screen, into the frame buffer
     // The channel the radio is on, made from the screen's data as they are now; NULL (most screens): the one of the
@@ -138,6 +138,8 @@ void ui_push_titled(const ui_screen_t *screen, void *arg, uint8_t icon);
 void ui_pop(void);
 void ui_replace(const ui_screen_t *screen, void *arg);
 void ui_home(void);
+// In a screen's leave(): its level is taken off (popped, replaced, or under the top one by ui_home()), not covered
+bool ui_removing(void);
 // fn(arg) done as by the screen under the one on top (the dual watch over the channel or VFO screen gives it the keys
 // of its selected path): the top one is left and taken off meanwhile, then put back without its enter when the same
 // screen is under it again with nothing over it and keep() says so. true: put back (it goes on: its timer, ...);
