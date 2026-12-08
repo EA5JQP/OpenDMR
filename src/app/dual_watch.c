@@ -589,6 +589,16 @@ static bool handle(const ui_event_t *ev)
             return redraw;
         }
         case UI_EVENT_DATA:
+            // The auto lock is the home screen's, as the lock key is (#458): only that bit goes down to it
+            if (ev->what & UI_DATA_AUTOLOCK) {
+                ui_event_t lock = {.type = UI_EVENT_DATA, .what = UI_DATA_AUTOLOCK};
+
+                if (!ui_handle_under(&lock, keep)) {
+                    return false; // the lock PIN's lock screen on top
+                }
+                resume(); // the paths read again there
+                return true;
+            }
             load_paths();
             return true;
         case UI_EVENT_ROTARY:
