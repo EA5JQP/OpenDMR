@@ -167,6 +167,19 @@ static bool aprs_ok(void)
            IN(p1 & 0x7F, 0, 90) && IN(p2 & 0x0F, 0, 9);
 }
 
+// Each nibble a signed step of -3 .. +3 (tone_control.h)
+static bool tone_controls_ok(void)
+{
+    for (int shift = 0; shift < 8; shift += 4) {
+        int nibble = (settings.tone_controls >> shift) & 0x0F;
+
+        if ((nibble > 3) && (nibble < 13)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool check_ranges(void)
 {
     settings_t defaults;
@@ -191,6 +204,7 @@ static bool check_ranges(void)
     for (int i = 0; i < 3; i++) {
         CHECK(current_index_in_trx_group_list[i], -1, INT16_MAX); // -1: not stepped (tx_target.h)
     }
+    CHECK_IF(tone_controls, tone_controls_ok());
     CHECK(current_zone, 0, 255);
     CHECK(user_power, 0, 4100);           // radio_options.c USER_POWER_MAX
     CHECK(ts_manual_override, 0, TS_OVERRIDE_BITS);

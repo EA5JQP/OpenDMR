@@ -212,6 +212,8 @@
     "TEXT_AGC_MEDIUM": "Medium",
     "TEXT_AGC_LOUD": "Loud",
     "TEXT_AGC_MAX": "Max",
+    "TEXT_BASS": "Bass",
+    "TEXT_TREBLE": "Treble",
     "TEXT_SPEAKER_CLICK_SUPPRESS": "Click Suppr.",
     "TEXT_GPS": "GPS",
     "TEXT_END_ONLY": "End only",
