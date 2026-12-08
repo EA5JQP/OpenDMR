@@ -89,6 +89,9 @@ static void restore_defaults(settings_t *s)
     s->scan_delay = 5;                 // seconds
     s->hotspot_type = 0;               // HOTSPOT_TYPE_OFF
     s->current_vfo_number = 0;         // VFO A
+    for (int i = 0; i < 3; i++) {
+        s->current_index_in_trx_group_list[i] = -1; // the channel's (VFO's) own contact (tx_target.h)
+    }
     s->dmr_capture_timeout = CAPTURE_TIMEOUT_DEFAULT;
     s->dmr_cc_ts_filter = 0x01 | 0x02; // DMR_CCTS_FILTER_CC_TS
     s->analog_filter_level = 1;        // ANALOG_FILTER_CSS
@@ -186,8 +189,9 @@ static bool check_ranges(void)
     CHECK_IF(aprs_beaconing_settings_part1[1], aprs);
     CHECK_IF(aprs_beaconing_settings_part2, aprs);
     for (int i = 0; i < 3; i++) {
-        CHECK(current_index_in_trx_group_list[i], 0, INT16_MAX);
+        CHECK(current_index_in_trx_group_list[i], -1, INT16_MAX); // -1: not stepped (tx_target.h)
     }
+    settings.current_index_in_trx_group_list[0] = -1; // a channel's TG stepped to lasts until power off (tx_target.h)
     CHECK(current_zone, 0, 255);
     CHECK(user_power, 0, 4100);           // radio_options.c USER_POWER_MAX
     CHECK(ts_manual_override, 0, TS_OVERRIDE_BITS);

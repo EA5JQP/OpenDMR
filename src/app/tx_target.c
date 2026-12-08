@@ -83,22 +83,26 @@ static void set_contact_overridden(bool on)
     settings.ts_manual_override = on ? (settings.ts_manual_override | bit) : (settings.ts_manual_override & ~bit);
 }
 
-// The RX group's TG at current_index_in_trx_group_list, else the channel's contact; false: none
+// The TG stepped to in the RX group list (current_index_in_trx_group_list, LEFT / RIGHT), else the channel's own
+// contact (its TX contact: TX_TARGET_GROUP_NONE until stepped, so a channel transmits where its codeplug says), else
+// the RX group's first TG; false: none
 static bool channel_contact(const codeplug_channel_t *channel, codeplug_contact_t *contact)
 {
     codeplug_rx_group_t group;
     int16_t *index = &settings.current_index_in_trx_group_list[(tx_target_source() + 1) % 3];
+    bool has_group = (channel->rx_group_list != 0) && codeplug_get_rx_group(channel->rx_group_list, &group) &&
+                     (group.contact_count > 0);
 
-    if ((channel->rx_group_list != 0) && codeplug_get_rx_group(channel->rx_group_list, &group) &&
-        (group.contact_count > 0)) {
-        if ((*index < 0) || (*index >= group.contact_count)) {
-            *index = 0;
-        }
-        if (codeplug_get_contact(group.contacts[*index], contact)) {
-            return true;
-        }
+    if (has_group && (*index >= group.contact_count)) {
+        *index = TX_TARGET_GROUP_NONE;
     }
-    return (channel->contact != 0) && codeplug_get_contact(channel->contact, contact);
+    if (has_group && (*index >= 0) && codeplug_get_contact(group.contacts[*index], contact)) {
+        return true;
+    }
+    if ((channel->contact != 0) && codeplug_get_contact(channel->contact, contact)) {
+        return true;
+    }
+    return has_group && codeplug_get_contact(group.contacts[0], contact);
 }
 
 void tx_target_get(const codeplug_channel_t *channel, tx_target_t *target)
@@ -255,7 +259,19 @@ int tx_target_step_group(const codeplug_channel_t *channel, int step)
 
     if ((channel->rx_group_list != 0) && codeplug_get_rx_group(channel->rx_group_list, &group) &&
         (group.contact_count > 1) && (*override_tg() == 0)) {
-        *index = (int16_t)((((*index + step) % group.contact_count) + group.contact_count) % group.contact_count);
+        int from = *index;
+
+        if ((from < 0) || (from >= group.contact_count)) {
+            // not stepped yet: from the channel's contact, where the group has it, else from before the first TG
+            from = (step > 0) ? -1 : 0;
+            for (int k = 0; (channel->contact != 0) && (k < group.contact_count); k++) {
+                if (group.contacts[k] == channel->contact) {
+                    from = k;
+                    break;
+                }
+            }
+        }
+        *index = (int16_t)((((from + step) % group.contact_count) + group.contact_count) % group.contact_count);
         stepped = *index;
         if ((tx_target_source() == TX_TARGET_CHANNEL) && codeplug_get_contact(group.contacts[*index], &contact)) {
             tx_target_set_timeslot(codeplug_contact_timeslot(&contact)); // 0: the channel's
@@ -276,9 +292,9 @@ void tx_target_channel_forget(void)
     int16_t *index = &settings.current_index_in_trx_group_list[(TX_TARGET_CHANNEL + 1) % 3];
 
     channel_override_tg = 0;
-    if (((settings.ts_manual_override & channel_bits) != 0) || (*index != 0)) {
+    if (((settings.ts_manual_override & channel_bits) != 0) || (*index != TX_TARGET_GROUP_NONE)) {
         settings.ts_manual_override = (uint16_t)(settings.ts_manual_override & ~channel_bits);
-        *index = 0;
+        *index = TX_TARGET_GROUP_NONE;
         settings_changed();
     }
 }
