@@ -262,6 +262,10 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
   received shows the caller's callsign in large letters (joining a call late: the callsign after about half a second).
 - **Receive**: DN (V/D mode 2) and V/D mode 1 are played. VW (full rate voice, IMBE) is shown but not played (`VW` on
   the status bar).
+- **GPS**: a DN / V-D1 call that carries a position shows the distance and direction on the right of the call panel's
+  header (its coordinates when ours is not known), and in Last heard. On transmit, with `GPS in YSF` on in the APRS
+  options and the APRS beaconing on (SK1 + 1), a DN call carries our position; without a position or with the option
+  off it is as before. VW carries no GPS.
 - Received by software demodulation as P25; transmitted with our own AMBE+2 encoder at YSF's +-2.7 kHz deviation. Tested
   with an MMDVM hotspot (it decodes our transmissions at 0.1 - 0.2 % BER) and with real Yaesu FTM-400D recordings.
 - The CPS does not support YSF channels yet: use the VFO, or set a channel's mode to YSF in its details on the radio.
@@ -867,6 +871,7 @@ firmware: see the README.
 - NXDN: NXDN48 simplex in clear only (no NXDN96, trunking or encryption); a caller shows as its ID, there is no NXDN
   ID to callsign database yet.
 - M17: simplex voice and text messages only (no other packet data, no encryption), always to ALL; the voice is duller than DMR / NXDN (Codec 2 3200).
-- YSF: DN (V/D mode 2) simplex voice only, always to ALL; VW (full rate) is shown, not played; no Wires-X, GPS, pictures or other data.
+- YSF: DN (V/D mode 2) simplex voice only, always to ALL; VW (full rate) is shown, not played; no Wires-X, pictures or
+  other data. GPS rides in DN / V-D1 calls only (VW has none); the transmit side has not been tested with a Yaesu radio.
 - D-STAR: voice and the message (no GPS / D-PRS, fast data); one repeater (the CPS's General page); YOUR set in the CPS only; tone frames are not played.
 - Not fully tested on the air yet: the hotspot's CW ID, satellite passes, talkaround, distance sort.

@@ -43,6 +43,9 @@ typedef struct {
     char src[11];  // the caller ("" not known yet: late entry before its FN 1 frame)
     char dst[11];
     uint8_t dgid;  // its DG-ID (the FICH's squelch code)
+    bool has_location;      // its GPS position, from the DT fields (ysf_gps.c)
+    int32_t latitude_e5;    // 1/100000 degree, + north (position.h)
+    int32_t longitude_e5;   // ... + east
 } ysf_call_t;
 
 void ysf_radio_start(void);
@@ -51,6 +54,9 @@ bool ysf_radio_call(ysf_call_t *out);     // the call now (false: none)
 bool ysf_radio_heard_within(uint32_t ms); // a frame decoded in the last ms (the scan)
 // The channel's DG-ID (tx_target_apply()): transmitted; any received (the call's shown)
 void ysf_radio_set_dgid(uint8_t dgid);
+// Our position in the DN calls (the DT1/DT2 fields): on when the option and APRS are on (radio_tx.c). The
+// position itself is read at each transmission from position_own().
+void ysf_radio_set_gps(bool on);
 void ysf_radio_transmit(bool on);
 bool ysf_radio_transmitting(void);
 // Send a Wires-X room command as DTMF in V/D mode 2 frames (a one-shot transmission, the PTT held by the receiver's

@@ -369,9 +369,11 @@ void qso_panel_draw_p25(const p25_call_t *call, const char *channel_name, const 
 }
 
 // a call of a mode with callsigns (M17, YSF, D-STAR): src ("" not known yet: the mode's name shown dimmed), to,
-// status_item on the status bar (or NULL), to_right right of the destination (or NULL)
+// status_item on the status bar (or NULL), to_right right of the destination (or NULL), position on the header's
+// right (or NULL: the caller's position when the call carries one)
 static void draw_callsign_call(const char *mode, const char *src, const char *to, const char *status_item,
-                               const char *to_right, const char *channel_name, const char *power)
+                               const char *to_right, const char *position, const char *channel_name,
+                               const char *power)
 {
     const font_t *call_font; // callsign_font()
     bars_status_t status = {.state = BARS_RECEIVING};
@@ -384,7 +386,7 @@ static void draw_callsign_call(const char *mode, const char *src, const char *to
     status.item1_bold = true;
     bars_draw_status(&status);
 
-    header_line_draw(HEADER_LINE_Y, channel_name, NULL);
+    header_line_draw(HEADER_LINE_Y, channel_name, position);
     card_draw(CARD_Y, CARD_Y + CARD_H_SHORT, CARD_RADIUS, false, 0);
     draw_frequencies(CARD_Y + CARD_H_SHORT);
     call_font = callsign_font(callsign, FB_WIDTH - WIDGET_SAFE - 8 - IN_X);
@@ -404,7 +406,7 @@ void qso_panel_draw_m17(const m17_call_t *call, const char *channel_name, const 
 {
     const char *to = (strcmp(call->dst, "ALL") == 0) ? text(TEXT_ALL_CALL) : call->dst;
 
-    draw_callsign_call("M17", call->src, to, call->muted ? "DATA" : NULL, NULL, channel_name, power);
+    draw_callsign_call("M17", call->src, to, call->muted ? "DATA" : NULL, NULL, NULL, channel_name, power);
 }
 
 void qso_panel_draw_ysf(const ysf_call_t *call, const char *channel_name, const char *power)
@@ -412,9 +414,15 @@ void qso_panel_draw_ysf(const ysf_call_t *call, const char *channel_name, const 
     // ten '*' (or not known yet): a group / CQ call
     const char *to = (!call->dst[0] || (call->dst[0] == '*')) ? text(TEXT_ALL_CALL) : call->dst;
     char dgid[12];
+    char location[24];
+    const char *position = NULL;
 
+    if (call->has_location) {
+        position_format_short(location, sizeof(location), call->latitude_e5, call->longitude_e5);
+        position = location;
+    }
     snprintf(dgid, sizeof(dgid), "DG-ID %u", (unsigned)call->dgid);
-    draw_callsign_call("YSF", call->src, to, call->muted ? "VW" : NULL, dgid, channel_name, power);
+    draw_callsign_call("YSF", call->src, to, call->muted ? "VW" : NULL, dgid, position, channel_name, power);
 }
 
 void qso_panel_draw_dstar(const dstar_call_t *call, const char *channel_name, const char *power)
@@ -428,7 +436,7 @@ void qso_panel_draw_dstar(const dstar_call_t *call, const char *channel_name, co
     } else {
         snprintf(src, sizeof(src), "%s", call->my1);
     }
-    draw_callsign_call("D-STAR", src, to, NULL, rpt, call->msg[0] ? call->msg : channel_name, power);
+    draw_callsign_call("D-STAR", src, to, NULL, rpt, NULL, call->msg[0] ? call->msg : channel_name, power);
 }
 
 void qso_panel_draw_nxdn(const nxdn_call_t *call, const char *channel_name, const char *power)

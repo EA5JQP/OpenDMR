@@ -385,6 +385,24 @@ static const ui_custom_t via = {
     .change = via_change,
 };
 
+/* GPS in YSF: our position in the DN calls, and the YSF beacon, when the APRS beaconing is on too. */
+
+static void ysf_gps_format(char *buffer, size_t size)
+{
+    snprintf(buffer, size, "%s", text(extra_option(EXTRA_OPTION_YSF_GPS) ? TEXT_ON : TEXT_OFF));
+}
+
+static void ysf_gps_change(int direction, uint8_t modifiers)
+{
+    (void)modifiers;
+    extra_option_set(EXTRA_OPTION_YSF_GPS, direction > 0);
+}
+
+static const ui_custom_t ysf_gps = {
+    .format = ysf_gps_format,
+    .change = ysf_gps_change,
+};
+
 /* Gateway: the DMR ID of the APRS gateway the LRRP report goes to. Entered with the keypad (the number entry
    screen); our own flash block, as "Send via". */
 static void gateway_format(char *buffer, size_t size)
@@ -423,6 +441,7 @@ static const ui_item_t aprs_options_items[] = {
     {TEXT_MODE, ICONS_COUNT, UI_ITEM_CUSTOM, &mode, NULL},
     {TEXT_LOCATION, ICONS_COUNT, UI_ITEM_CUSTOM, &location, NULL},
     {TEXT_APRS_SEND_VIA, ICONS_COUNT, UI_ITEM_CUSTOM, &via, NULL},
+    {TEXT_YSF_GPS, ICONS_LOCATION, UI_ITEM_CUSTOM, &ysf_gps, NULL},
     {TEXT_APRS_GATEWAY, ICONS_COUNT, UI_ITEM_CUSTOM, &gateway, NULL},
     {TEXT_APRS_INTERVAL, ICONS_COUNT, UI_ITEM_CUSTOM, &interval, NULL},
     {TEXT_APRS_DECAY, ICONS_COUNT, UI_ITEM_CUSTOM, &decay, NULL},

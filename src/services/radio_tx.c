@@ -58,6 +58,8 @@
 #include "ssb_tx.h"
 #include "ssb_radio.h"
 #include "dmr_compat.h"
+#include "extra_options.h"
+#include "aprs.h"
 #include "radio_internal.h"
 
 #define BEEP_DMR_TX_STOP  0x02 // settings.beep_options
@@ -381,6 +383,7 @@ static void tx_m17_stop(void)
 
 static void tx_ysf_start(void)
 {
+    ysf_radio_set_gps(extra_option(EXTRA_OPTION_YSF_GPS) && aprs_is_active());
     rs.is_transmitting = true;
     ysf_radio_transmit(true);
     post_signal();

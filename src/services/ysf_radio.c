@@ -58,7 +58,9 @@
 #include "p25_demod.h"
 #include "codeplug.h"
 #include "ysf_core.h"
+#include "ysf_gps.h"
 #include "ysf_radio.h"
+#include "position.h"
 #include "ui.h"
 #include "last_heard.h"
 #include "voice_play.h"
@@ -99,6 +101,7 @@ uint8_t ysf_frame_log[FRAME_LOG][56] OVERLAY_BSS;
 volatile uint32_t ysf_frame_log_n;
 
 static volatile uint8_t tx_dgid; // the channel's (transmitted; any received, the call's shown)
+static volatile bool tx_gps;     // our position in the DN calls (ysf_radio_set_gps())
 static ysf_call_t call;
 static TickType_t last_frame;
 static uint32_t rx_frames_logged; // CC frames of the call in the delay log (p25_radio.c)
@@ -119,6 +122,9 @@ static void call_publish(void)
     } else if (call.src[0] && (strcmp(call.src, listed.src) || strcmp(call.dst, listed.dst))) {
         // "**********": all (a group call, CQ), as transmitted here
         last_heard_add_callsign(LAST_HEARD_TS_YSF, call.src, (strspn(call.dst, "*") == 10) ? "ALL" : call.dst);
+        if (call.has_location) { // a position that came before the callsign (a late entry at FN6/FN7)
+            last_heard_set_callsign_location(LAST_HEARD_TS_YSF, call.src, call.latitude_e5, call.longitude_e5);
+        }
         memcpy(listed.src, call.src, sizeof(listed.src));
         memcpy(listed.dst, call.dst, sizeof(listed.dst));
     }
@@ -135,6 +141,7 @@ static void call_begin(void)
         call.active = true;
         rx_frames_logged = 0;
         last_frame = xTaskGetTickCount();
+        ysf_gps_reset();
         vocoderReset();
         voice_play_prepare(); // the speaker on while the voice comes
         ysf_radio_stats.calls++;
@@ -256,6 +263,26 @@ static void on_end(void)
     ysf_radio_stats.rep_err = rx.rep_err;
     ysf_radio_stats.rep_bits = rx.rep_bits;
     log_frame();
+    // The GPS position in the DT fields: DN's FN6/FN7 (10 bytes each) and V/D mode 1's FN3..FNft
+    // (20 bytes each). Only a frame whose FICH and DCH decoded: a guessed FN or a bad CRC would
+    // put the bytes in the wrong place.
+    if (call.active && rx.fich_ok && rx.dch_ok[0] &&
+        (((f->dt == YSF_DT_VD2) && ((f->fn == 6) || (f->fn == 7))) ||
+         ((f->dt == YSF_DT_VD1) && (f->fn >= 3)))) {
+        int32_t lat;
+        int32_t lon;
+        bool position = (f->dt == YSF_DT_VD2) ? ysf_gps_add_vd2(f->fn, f->ft, rx.dch[0], &lat, &lon)
+                                              : ysf_gps_add_vd1(f->fn, f->ft, rx.dch[0], &lat, &lon);
+
+        if (position && ((lat != 0) || (lon != 0))) { // 0,0: a station without a fix
+            call.has_location = true;
+            call.latitude_e5 = lat;
+            call.longitude_e5 = lon;
+            if (call.src[0]) {
+                last_heard_set_callsign_location(LAST_HEARD_TS_YSF, call.src, lat, lon);
+            }
+        }
+    }
     if (!call.active || !rx.dch_ok[0] || ((f->fi != YSF_FI_HC) && !taken)) {
         return;
     }
@@ -345,7 +372,20 @@ static void transmit(void)
     codeplug_get_radio_name(src);
     src[YSF_CALL_LEN] = 0;
     const char *dst = "**********"; // ALL (group / CQ)
-    ysf_fich_t f = {.fi = YSF_FI_HC, .cs = 2, .cm = 0, .ft = 6, .dt = YSF_DT_VD2, .sc = (uint8_t)(tx_dgid & 0x7F)};
+    // Our position in the DT1/DT2 fields: FT=7 when there is one, so FN7 is sent too.
+    bool gps = false;
+    uint8_t gps_dt[YSF_GPS_DT_LEN];
+
+    if (tx_gps) {
+        int32_t lat;
+        int32_t lon;
+
+        if (position_own(&lat, &lon) && ysf_gps_encode(lat, lon, gps_dt)) {
+            gps = true;
+        }
+    }
+    ysf_fich_t f = {.fi = YSF_FI_HC, .cs = 2, .cm = 0, .ft = (uint8_t)(gps ? 7 : 6), .dt = YSF_DT_VD2,
+                    .sc = (uint8_t)(tx_dgid & 0x7F)};
 
     uint32_t lead = (ysf_tx_lead > TX_LEAD_MAX) ? TX_LEAD_MAX : ysf_tx_lead;
     while (lead > 0) {
@@ -397,13 +437,13 @@ static void transmit(void)
         nf = 0;
         uint8_t dch[10];
         f.fn = (uint8_t)fn;
-        ysf_vd2_dch(fn, dst, src, YSF_RADIO_ID, dch);
+        ysf_vd2_dch_data(fn, dst, src, YSF_RADIO_ID, gps ? gps_dt : NULL, gps ? gps_dt + 10 : NULL, dch);
         ysf_tx_vd2(&f, dch, (const uint8_t(*)[9])tx_ambe, tx_dibits);
         tx_put_frame(tx_dibits);
         if (ysf_tx_stats[1] < 3) {
             p25_ev_log(64, (uint16_t)ysf_tx_stats[1]); // a V/D frame into the FIFO (arg: its number in the call)
         }
-        fn = (fn >= 6) ? 0 : fn + 1;
+        fn = (fn >= f.ft) ? 0 : fn + 1;
         ysf_tx_stats[1]++;
     }
     if (started) {
@@ -569,6 +609,11 @@ bool ysf_radio_send_dtmf(const uint8_t *code)
 void ysf_radio_set_dgid(uint8_t dgid)
 {
     tx_dgid = (dgid <= CODEPLUG_YSF_DGID_MAX) ? dgid : 0;
+}
+
+void ysf_radio_set_gps(bool on)
+{
+    tx_gps = on;
 }
 
 void ysf_radio_transmit(bool on)

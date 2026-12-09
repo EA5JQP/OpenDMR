@@ -90,8 +90,15 @@ MMDVMHost、MMDVM、DSDcc 等开源实现只读了事实（数值、表格、帧
 - 发射队列满了 `p25_phy_tx_put()` 不检查，帧会绕回覆盖还没发出去的数据；现在每次放帧之前先等队列有位置
   （一帧 + 一块的余量），和 DMR 发射一样。
 
+## GPS（DT1/DT2）
+
+- **接收**：DN 的 FN6/FN7（DT1+DT2，各 10 字节）和 V/D 模式 1 的 DT1..DT5（FN3..FT，各 20 字节），解成经纬度（0.01 分 ≈ 18 m），显示在通话画面右上和最近通话里。`0,0` 当作无定位。
+- **发射**：APRS 选项里的「GPS in YSF」打开，并且 APRS 信标开着（SK1+1）时，DN 呼叫带我们的位置：`FT=7`，FN6/FN7 放 DT1/DT2；没有位置或选项关着时仍是 `FT=6` 和原来的 DT1 填充。VW 不带 GPS（没有数据通道）。
+- 格式见 [facts.md](facts.md) 第 4.3 节；来源是 YSFGateway `GPS.cpp`（g4klx）和 urfd-ng `YSFGps.cpp`，用真实捕获测了解码。**还没有和真八重洲电台空中互通**。
+- 没有语音的 YSF 位置信标（SK1+3 / 自动）还没做。
+
 ## 还没做
 
 - VW（全速率，IMBE）放音：IMBE 解码器在 P25 overlay 里，和 AMBE overlay 不能同时用；现在只显示呼叫、状态栏 `VW`。
-- CPS 支持 YSF 信道（模式标记 0xA7、DG-ID）；最近通话记录 YSF 呼叫；DT1/DT2（GPS）、Wires-X、数据 FR。
-- 和真八重洲电台空中互通（手头没有八重洲电台）。
+- CPS 支持 YSF 信道（模式标记 0xA7、DG-ID）；最近通话记录 YSF 呼叫；Wires-X、数据 FR。
+- 和真八重洲电台空中互通（手头没有八重洲电台）；GPS 的发射还没有实测。

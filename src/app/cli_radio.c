@@ -39,6 +39,7 @@
 #include "aprs_dmr.h"
 #include "sms.h"
 #include "dmr.h"
+#include "ysf_radio.h"
 #include "systime.h"
 #include "ssb_tx.h"
 #include "cli.h"
@@ -87,10 +88,26 @@ static void state_sms(cli_out_t *out)
     cli_put(out, "sms_format", "%u", (unsigned)sms_dmr_format());
 }
 
+// "ysf": the last YSF call (the fields stay after it ends), its position from the DT fields
+static void state_ysf(cli_out_t *out)
+{
+    ysf_call_t call;
+    bool active = ysf_radio_call(&call);
+
+    cli_put(out, "ysf_active", "%d", active ? 1 : 0);
+    cli_put(out, "ysf_src", "%s", call.src);
+    cli_put(out, "ysf_dst", "%s", call.dst);
+    cli_put(out, "ysf_dgid", "%u", (unsigned)call.dgid);
+    cli_put(out, "ysf_has_location", "%d", call.has_location ? 1 : 0);
+    cli_put(out, "ysf_lat", "%ld", (long)call.latitude_e5);
+    cli_put(out, "ysf_lon", "%ld", (long)call.longitude_e5);
+}
+
 const cli_state_t cli_radio_states[] = {
     {"radio", state_radio},
     {"aprs", state_aprs},
     {"sms", state_sms},
+    {"ysf", state_ysf},
     {NULL, NULL},
 };
 
