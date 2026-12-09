@@ -96,6 +96,8 @@ static volatile uint8_t noise_raw = 255;
 static uint8_t samples[SIGNAL_SAMPLES];
 static uint8_t sample_index = 0;
 static bool samples_empty = true; // tuned: the next reading fills them all
+#define DMR_PEAK_SAMPLES 4        // dmr_signal()
+static uint8_t dmr_recent[DMR_PEAK_SAMPLES]; // dmr_signal()'s last readings, cleared with the channel
 static volatile uint8_t signal_shown = 0;
 
 /* Channel facts */
@@ -645,6 +647,10 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
     }
 
     if (valid) {
+        if (!rs.has_channel || (next->rx_freq != rs.channel.rx_freq) || (next->mode != rs.channel.mode)) {
+            // not the last channel's peak in the new one's S meter (on the same frequency and mode: still its signal)
+            memset(dmr_recent, 0, sizeof(dmr_recent));
+        }
         memcpy(&rs.channel, next, sizeof(rs.channel));
     }
     rs.has_channel = valid;
@@ -897,12 +903,6 @@ void broadcast_check(void)
     }
 }
 
-// DMR: the signal and the noise for the S meter and the engine's SNR check (trxGetSNRMargindBm()); the engine does
-// the rest (the green LED, the speaker). The receiver follows the timeslots: a reading in the other slot is the noise
-// floor, even under a steady carrier (measured: 120 and 85 in turn), so the S meter takes the highest of the last
-// DMR_PEAK_SAMPLES readings (100 ms at SAMPLE_MS: always one in the 30 ms slot of every 60 ms), not their average
-#define DMR_PEAK_SAMPLES 4
-
 // The noise floor under the busy check: the lowest peak, followed down at once and up by 1 dB a second.
 // - Not up under a signal: a long call doesn't become the floor. A peak between the two levels still lifts it, or a
 //   floor taken from one low reading would hold the channel busy on noise.
@@ -942,9 +942,12 @@ static uint8_t noise_floor(uint8_t peak)
     return level;
 }
 
+// DMR: the signal and the noise for the S meter and the engine's SNR check (trxGetSNRMargindBm()); the engine does
+// the rest (the green LED, the speaker). The receiver follows the timeslots: a reading in the other slot is the noise
+// floor, even under a steady carrier (measured: 120 and 85 in turn), so the S meter takes the highest of the last
+// DMR_PEAK_SAMPLES readings (100 ms at SAMPLE_MS: always one in the 30 ms slot of every 60 ms), not their average
 void dmr_signal(void)
 {
-    static uint8_t recent[DMR_PEAK_SAMPLES];
     static uint8_t recent_index;
     uint8_t signal;
     uint8_t noise;
@@ -953,10 +956,10 @@ void dmr_signal(void)
     trx_read_signal(&signal, &noise);
     signal_raw = signal;
     noise_raw = noise;
-    recent[recent_index] = signal;
+    dmr_recent[recent_index] = signal;
     recent_index = (uint8_t)((recent_index + 1) % DMR_PEAK_SAMPLES);
     for (int i = 0; i < DMR_PEAK_SAMPLES; i++) {
-        peak = (recent[i] > peak) ? recent[i] : peak;
+        peak = (dmr_recent[i] > peak) ? dmr_recent[i] : peak;
     }
     add_sample(peak);
 
