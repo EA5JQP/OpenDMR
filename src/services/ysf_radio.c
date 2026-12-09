@@ -66,9 +66,9 @@
 
 #define PCM_FRAMES    16  // 320 ms of decoded voice
 #define PLAY_START    1   // frames queued before the playback starts, and the time from the first: the voice segments
-#define PLAY_START_MS 40  // come 15 ms apart within a frame, 40 ms between frames, read in halves of 32 ms (decoded as
-                          // they come, ysf_core.c); simulated: 40 ms leave ~12 ms (a frame's 5 at once and 10 ms ran
-                          // out every ~0.8 s)
+#define PLAY_START_MS 20  // come 15 ms apart within a frame, 40 ms between frames (decoded as they come, ysf_core.c).
+                          // Read in halves of 32 ms it took 40 ms (simulated: ~12 ms left; 10 ms ran out every
+                          // ~0.8 s); read every 1 ms, 20 ms
 #define CALL_TIMEOUT  350 // ms without a frame: the call ended (a frame is 100 ms)
 #define VOICE_BAD     9   // V/D mode 2: a voice frame with more triplets split than this (of 27) played as silence
 #define TX_LEAD_MAX   480 // dibits of preamble at most
@@ -605,6 +605,7 @@ static void end_call(void)
 
 static const afrx_ops_t ops = {
     .bw = AFREC_BW_FLAT, // no band-pass, no de-emphasis (the RRC is ours)
+    .read_parts = true,
     .overlay = OVERLAY_AMBE,
     .play = &play_cfg,
     .rx_init = rx_init,
