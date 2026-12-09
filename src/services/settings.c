@@ -102,7 +102,7 @@ static void restore_defaults(settings_t *s)
     s->audio_prompt_mode = 1;          // AUDIO_PROMPT_MODE_BEEP (SOUND_PROMPT_BEEP)
     s->battery_calibration = 0x05 | (0x07 << 4); // no correction (5 is 0)
     for (int band = 0; band < SETTINGS_SQUELCH_BANDS; band++) {
-        s->squelch_defaults[band] = 10;
+        s->squelch_defaults[band] = 11; // 50 %: noise 40, not open on a city's noise (#473)
     }
     s->eco_level = 1;
     s->keypad_timer_long = 4;          // 400 ms
