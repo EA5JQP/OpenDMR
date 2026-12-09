@@ -67,7 +67,12 @@
 
 #define SQUELCH_MAX        70
 #define SQUELCH_STEP       3
+#define SQUELCH_STEEP_TO   13 // 60 %: 3 a step up to it (noise 34), then SQUELCH_TIGHTEST
+#define SQUELCH_TIGHTEST   32 // a strong signal's speech reads up to it: tighter, the speaker breaks up
 #define SQUELCH_HYSTERESIS 3
+#define SQUELCH_OPEN_READS  2  // readings under the level in a row that open it: not one dip of the noise (#473)
+#define SQUELCH_CLOSE_READS 2  // over the level and the hysteresis in a row that close it: not a loud word
+#define SQUELCH_FAST_CLOSE  15 // this far over them: closed at once (the carrier gone), no tail
 #define SQUELCH_OPEN       256 // over any noise reading: always open
 #define RSSI_SQUELCH_MIN_DBM (-128)
 #define RSSI_SQUELCH_STEP    3
@@ -131,11 +136,18 @@ int radio_band_of(uint32_t frequency)
 }
 
 // The noise level a squelch setting opens under (trxCheckAnalogSquelch()); level 1 (0 %): open whatever the noise, as
-// on most radios (the noise reading is 8 bits, so it never reaches the level and the hysteresis over it)
+// on most radios (the noise reading is 8 bits, so it never reaches the level and the hysteresis over it).
+// Measured on the FD6818 (#473, HackRF): no signal 60-70, then about 1 a dB lower as a signal rises; a strong carrier
+// 16, a strong signal with a 1 kHz tone at 2.5 kHz deviation 28-32 (the modulation counts as noise). 3 a step up to
+// 60 % (34; 10 %: 64, a very weak signal opens it); past it 3 a step went under 32 (from 75 %: never open), so 65 to
+// 100 % are the tightest that still holds a strong signal's speech
 static int noise_level(int sql)
 {
     if (sql <= 1) {
         return SQUELCH_OPEN;
+    }
+    if (sql > SQUELCH_STEEP_TO) {
+        return SQUELCH_TIGHTEST;
     }
     return SQUELCH_MAX - ((sql - 1) * SQUELCH_STEP);
 }
@@ -998,6 +1010,9 @@ bool rx_carrier_busy(void)
     return noise < level;
 }
 
+static uint8_t open_reads;  // squelch_check(): readings under the opening level in a row
+static uint8_t close_reads; // over the closing one
+
 void squelch_check(void)
 {
     uint8_t signal;
@@ -1023,8 +1038,14 @@ void squelch_check(void)
     }
 
     if (by_noise) {
-        open = (noise < level);
-        close = (noise > (level + SQUELCH_HYSTERESIS));
+        // a few readings in a row (interference dips the noise for one, a loud word lifts it), at once when it jumps
+        // far over (the carrier gone); held open (SQUELCH_OPEN) over any noise
+        open_reads = (noise < level) ? (uint8_t)((open_reads < SQUELCH_OPEN_READS) ? (open_reads + 1) : open_reads) : 0;
+        close_reads = (noise > (level + SQUELCH_HYSTERESIS))
+                          ? (uint8_t)((close_reads < SQUELCH_CLOSE_READS) ? (close_reads + 1) : close_reads)
+                          : 0;
+        open = (open_reads >= SQUELCH_OPEN_READS) || (level == SQUELCH_OPEN);
+        close = (close_reads >= SQUELCH_CLOSE_READS) || (noise > (level + SQUELCH_HYSTERESIS + SQUELCH_FAST_CLOSE));
     } else {
         // 3 dB under the opening level, and for the hold time in a row: a moment under it (a dip of the modulation, a
         // pause between words) doesn't close it
