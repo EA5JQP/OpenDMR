@@ -369,15 +369,19 @@ static void via_format(char *buffer, size_t size)
 
     if (via == APRS_VIA_BOTH) {
         snprintf(buffer, size, "%s", text(TEXT_BOTH));
+    } else if (via == APRS_VIA_DMR) {
+        snprintf(buffer, size, "DMR");
+    } else if (via == APRS_VIA_YSF) {
+        snprintf(buffer, size, "YSF");
     } else {
-        snprintf(buffer, size, "%s", (via == APRS_VIA_DMR) ? "DMR" : "AFSK");
+        snprintf(buffer, size, "AFSK");
     }
 }
 
 static void via_change(int direction, uint8_t modifiers)
 {
     (void)modifiers;
-    extra_options_set_aprs_via((uint8_t)CLAMP((int)extra_options_aprs_via() + direction, APRS_VIA_AFSK, APRS_VIA_BOTH));
+    extra_options_set_aprs_via((uint8_t)CLAMP((int)extra_options_aprs_via() + direction, APRS_VIA_AFSK, APRS_VIA_YSF));
 }
 
 static const ui_custom_t via = {
@@ -385,7 +389,7 @@ static const ui_custom_t via = {
     .change = via_change,
 };
 
-/* GPS in YSF: our position in the DN calls, and the YSF beacon, when the APRS beaconing is on too. */
+/* YSF: our position in the DN calls, when the APRS beaconing is on too. No icon: it is an item of the APRS submenu. */
 
 static void ysf_gps_format(char *buffer, size_t size)
 {
@@ -441,7 +445,7 @@ static const ui_item_t aprs_options_items[] = {
     {TEXT_MODE, ICONS_COUNT, UI_ITEM_CUSTOM, &mode, NULL},
     {TEXT_LOCATION, ICONS_COUNT, UI_ITEM_CUSTOM, &location, NULL},
     {TEXT_APRS_SEND_VIA, ICONS_COUNT, UI_ITEM_CUSTOM, &via, NULL},
-    {TEXT_YSF_GPS, ICONS_LOCATION, UI_ITEM_CUSTOM, &ysf_gps, NULL},
+    {TEXT_YSF_GPS, ICONS_COUNT, UI_ITEM_CUSTOM, &ysf_gps, NULL},
     {TEXT_APRS_GATEWAY, ICONS_COUNT, UI_ITEM_CUSTOM, &gateway, NULL},
     {TEXT_APRS_INTERVAL, ICONS_COUNT, UI_ITEM_CUSTOM, &interval, NULL},
     {TEXT_APRS_DECAY, ICONS_COUNT, UI_ITEM_CUSTOM, &decay, NULL},

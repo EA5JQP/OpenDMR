@@ -59,7 +59,8 @@ bool aprs_is_sending(void); // a beacon asked or with the radio task (the satell
 
 // The cable command line (app/cli.c) reports why a manual beacon was or was not sent. Bits of flags: 0 enabled,
 // 1 the channel has an APRS configuration, 2 a usable position, 3 an LRRP is with the DMR engine, 4 it was queued,
-// 5..7 the beaconing mode. The position is in 1E-7 degrees, 0 when unknown.
+// 5..7 the beaconing mode, 8 a YSF position burst is with the YSF receiver, 9 it went out. The position is in 1E-7
+// degrees, 0 when unknown.
 void aprs_debug_status(uint32_t *flags, int32_t *lat_e7, int32_t *lon_e7);
 
 #endif

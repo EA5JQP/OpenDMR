@@ -64,7 +64,7 @@ void extra_options_load(void)
         block.aprs_gateway[1] = (uint8_t)(APRS_DMR_GATEWAY_DEFAULT >> 8);
         block.aprs_gateway[2] = (uint8_t)APRS_DMR_GATEWAY_DEFAULT;
         block.aprs_via = APRS_VIA_AFSK;
-    } else if (block.aprs_via > APRS_VIA_BOTH) {
+    } else if (block.aprs_via > APRS_VIA_YSF) {
         // A block before aprs_via: the value as read until 0.10.3, from bits 1..2. The bits stay as they are, so the
         // recent callers (bit 2) are shown or hidden as before; from now on the two are apart.
         uint8_t via = (uint8_t)((block.bits & OLD_APRS_VIA_MASK) >> 1);
@@ -104,12 +104,12 @@ void extra_options_set_block(const extra_options_block_t *copy)
 
 uint8_t extra_options_aprs_via(void)
 {
-    return (block.aprs_via <= APRS_VIA_BOTH) ? block.aprs_via : APRS_VIA_AFSK;
+    return (block.aprs_via <= APRS_VIA_YSF) ? block.aprs_via : APRS_VIA_AFSK;
 }
 
 void extra_options_set_aprs_via(uint8_t via)
 {
-    if (via > APRS_VIA_BOTH) {
+    if (via > APRS_VIA_YSF) {
         via = APRS_VIA_AFSK;
     }
     if (via != block.aprs_via) {

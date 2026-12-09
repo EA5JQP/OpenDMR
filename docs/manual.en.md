@@ -262,10 +262,10 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
   received shows the caller's callsign in large letters (joining a call late: the callsign after about half a second).
 - **Receive**: DN (V/D mode 2) and V/D mode 1 are played. VW (full rate voice, IMBE) is shown but not played (`VW` on
   the status bar).
-- **GPS**: a DN / V-D1 call that carries a position shows the distance and direction on the right of the call panel's
-  header (its coordinates when ours is not known), and in Last heard. On transmit, with `GPS in YSF` on in the APRS
-  options and the APRS beaconing on (SK1 + 1), a DN call carries our position; without a position or with the option
-  off it is as before. VW carries no GPS.
+- **GPS**: a DN / V-D1 call that carries a position shows the distance and direction in the middle of the call panel,
+  under the callsign (its coordinates when ours is not known), and in Last heard. On transmit, with `YSF` on in the
+  APRS options and the APRS beaconing on (SK1 + 1), a DN call carries our position; without a position or with the
+  option off it is as before. VW carries no GPS.
 - Received by software demodulation as P25; transmitted with our own AMBE+2 encoder at YSF's +-2.7 kHz deviation. Tested
   with an MMDVM hotspot (it decodes our transmissions at 0.1 - 0.2 % BER) and with real Yaesu FTM-400D recordings.
 - The CPS does not support YSF channels yet: use the VFO, or set a channel's mode to YSF in its details on the radio.
@@ -751,11 +751,13 @@ Once the stock sector is back (a backup written back, for example), it is used a
 - "Transmit QSY" (in the APRS configuration, in the CPS): the beacon's comment begins with the channel's voice
   frequency, its Tx tone and offset, e.g. "146.520MHz T100 +000" (Toff: no tone; lower case on a narrow channel),
   which aprs.fi and APRS radios read as the frequency to call you on.
-- Send via: **AFSK** (the default: the FM beacon above) / **DMR** / **Both**. DMR: on a DMR channel the position goes
-  to an APRS gateway as an LRRP data report, without retuning, on the channel's own timeslot and colour code; it waits
-  for a free channel first (2 s at most), and a PTT pressed while it is sent waits for it, then the voice goes out. The
-  radio needs its DMR ID. Both: each path the channel can take; on a DMR channel with a beacon frequency the AFSK
-  beacon goes first, then the LRRP report.
+- Send via: **AFSK** (the default: the FM beacon above) / **DMR** / **YSF** / **Both**. DMR: on a DMR channel the
+  position goes to an APRS gateway as an LRRP data report, without retuning, on the channel's own timeslot and colour
+  code; it waits for a free channel first (2 s at most), and a PTT pressed while it is sent waits for it, then the
+  voice goes out. The radio needs its DMR ID. YSF: on a YSF channel a short position burst without voice (DN, FT=7),
+  which an MMDVM/YSFGateway uploads per its APRS settings; independent of the `YSF` option above (the position in
+  voice calls). Both: each path the channel can take; on a DMR channel with a beacon frequency the AFSK beacon goes
+  first, then the LRRP report; on a YSF channel the AFSK beacon (when it has a frequency) and then the YSF burst.
 - Gateway: the DMR ID of the gateway that receives the LRRP reports, 222999 by default (BrandMeister's APRS gateway);
   the menu key opens the number entry.
 - Send via and the gateway are kept in the radio, not in the CPS's settings. Sending over DMR is still experimental: a

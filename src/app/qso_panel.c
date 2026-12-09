@@ -386,12 +386,17 @@ static void draw_callsign_call(const char *mode, const char *src, const char *to
     status.item1_bold = true;
     bars_draw_status(&status);
 
-    header_line_draw(HEADER_LINE_Y, channel_name, position);
+    header_line_draw(HEADER_LINE_Y, channel_name, NULL);
     card_draw(CARD_Y, CARD_Y + CARD_H_SHORT, CARD_RADIUS, false, 0);
     draw_frequencies(CARD_Y + CARD_H_SHORT);
     call_font = callsign_font(callsign, FB_WIDTH - WIDGET_SAFE - 8 - IN_X);
     draw_text(IN_X, CALLSIGN_Y + (font_roboto44_bold.ascent - call_font->ascent), callsign, call_font, FONT_ALIGN_LEFT,
               src[0] ? THEME_COLOUR_TEXT : THEME_COLOUR_TEXT_LABEL);
+
+    // The caller's position under the callsign, centred as on the DMR card (not a new line in the header)
+    if (position && position[0]) {
+        draw_text(FB_WIDTH / 2, CARD_Y + 44, position, &font_roboto20, FONT_ALIGN_CENTER, THEME_COLOUR_TEXT_SECOND);
+    }
 
     // The chips: to whom, the call's time, the DG-ID or the repeater (to_right)
     chips_t chips = {.x = WIDGET_SAFE, .y = CARD_Y + CARD_H_SHORT + CHIPS_GAP};

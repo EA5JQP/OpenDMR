@@ -64,6 +64,16 @@ bool ysf_radio_transmitting(void);
 // The DG-ID of the call is not changed. false: no YSF receiver running, nothing pending, or an empty code.
 bool ysf_radio_send_dtmf(const uint8_t *code);
 
+// A standalone position beacon (no voice): two DN cycles with DT1/DT2, sent by the receiver's task.
+// false: no usable own position, the radio name has no callsign, or the YSF receiver is busy.
+// The result: gps_busy() while it is on the air, then gps_ok().
+bool ysf_radio_gps_available(void);
+bool ysf_radio_send_gps(void); // our own position (position_own())
+// A beacon with the APRS module's position (the GPS or the configuration's fixed one)
+bool ysf_radio_send_gps_position(int32_t latitude_e5, int32_t longitude_e5);
+bool ysf_radio_gps_busy(void);
+bool ysf_radio_gps_ok(void);
+
 // counters, read over the cable
 typedef struct {
     uint32_t halves, missed_halves, busy_us_max;
