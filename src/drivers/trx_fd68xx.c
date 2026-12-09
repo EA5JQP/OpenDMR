@@ -68,7 +68,6 @@
 #define REG_AGC_3     0x13
 #define REG_AM_4A     0x4A
 #define AM_4A         0x5450
-#define AGC_3_FM      0x037E // index 3's gains in the FM / DMR tables (back when AM ends)
 #define AM_TARGET     142    // the RSSI register (0x67, 0.5 dB a count) the gain holds a signal at
 #define AM_HOLD_TICKS 12     // about 300 ms (25 ms ticks) after a cut or near the target before the gain goes up
 
@@ -224,8 +223,7 @@ void fd68xx_set_demod(trx_demod_t new_demod)
         am_4a_before = trx_spi_read(REG_AM_4A);
         trx_spi_write(REG_AM_4A, AM_4A);
         trx_spi_write(REG_BANDWIDTH, BANDWIDTH_AM);
-    } else if (!am && am_on) {
-        trx_spi_write(REG_AGC_3, AGC_3_FM);
+    } else if (!am && am_on) { // the AGC's gains (REG_AGC_3) from the FM / DMR table
         trx_spi_write(REG_AM_4A, am_4a_before);
         trx_spi_write(REG_BANDWIDTH, bandwidth_set);
     }

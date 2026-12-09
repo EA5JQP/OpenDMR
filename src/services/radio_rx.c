@@ -728,13 +728,13 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
         aprs_rx_channel = aprs_rx_rule(&rs.channel);
         aprs_rx_update();
     } else {
-        // DMR (trxSetModeAndBandwidth(), trxSetFrequency()): the FD6818 DMR table the first time, the engine stopped
-        // while the frequency changes, then started on the channel
+        // DMR (trxSetModeAndBandwidth(), trxSetFrequency()): the engine stopped while the frequency changes, the
+        // FD6818 DMR table each time (as FM's above: not what the mode before left in it), then the engine started on
+        // the channel
         if (rs.dmr_running) {
             dmr_retune();
-        } else {
-            trx_set_dmr();
         }
+        trx_set_dmr();
         modem_set_frequency_calibration(cal->valid, cal->osc_tune, cal->rx_adjust, factory_cal_mod_bias(rs.channel.tx_freq));
         receive_on();
         if (rs.dmr_running) {
