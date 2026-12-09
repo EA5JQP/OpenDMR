@@ -212,6 +212,10 @@ static bool check_ranges(void)
     CHECK(scan_mode_pause, 0, 2);
     CHECK(scan_delay, 0, 30);
     CHECK(dmr_rx_agc, 0, 8);
+    if (settings.dmr_rx_agc > 5) { // 6 - 8 (older levels) clip the voice: the loudest is now 5 (sound_options.c)
+        settings.dmr_rx_agc = 5;
+        fixed = true;
+    }
     CHECK(hotspot_type, 0, 2);
     CHECK(scan_step_time, 0, 15);
     CHECK(current_vfo_number, 0, 1);

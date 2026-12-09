@@ -46,6 +46,7 @@ typedef struct {
     volatile uint32_t *underruns;           // counters (or NULL): out of voice while playing (silence played)
     volatile uint32_t *writes;              //   voice blocks written
     void (*tap)(const int16_t *x, int n);   // the voice written (debug taps), or NULL
+    bool agc;                               // the receive AGC (settings.dmr_rx_agc) on this voice (not on SSB)
 } voice_play_cfg_t;
 
 // The queue empty, the playback allowed (a receiver starting, or back from transmitting)

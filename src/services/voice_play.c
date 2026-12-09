@@ -246,7 +246,9 @@ static bool voice_block(int16_t *x)
     if (cfg.tap) {
         cfg.tap(frame, BLOCK);
     }
-    agc_block(x, BLOCK); // after the tap: what it records stays as decoded
+    if (cfg.agc) {
+        agc_block(x, BLOCK); // after the tap: what it records stays as decoded
+    }
     count(cfg.writes);
     pcm_pos += BLOCK;
     if (pcm_pos >= frame_samples) {
