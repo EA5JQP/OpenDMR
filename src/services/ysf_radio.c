@@ -275,9 +275,9 @@ static void on_end(void)
                                               : ysf_gps_add_vd1(f->fn, f->ft, rx.dch[0], &lat, &lon);
 
         if (position && ((lat != 0) || (lon != 0))) { // 0,0: a station without a fix
-            call.has_location = true;
-            call.latitude_e5 = lat;
+            call.latitude_e5 = lat; // before has_location: a reader never takes it with old coordinates
             call.longitude_e5 = lon;
+            call.has_location = true;
             if (call.src[0]) {
                 last_heard_set_callsign_location(LAST_HEARD_TS_YSF, call.src, lat, lon);
             }

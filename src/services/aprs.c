@@ -725,9 +725,9 @@ static bool send_beacon(bool forced)
 {
     bool manual = forced || (aprs.s.mode == MODE_PTT) || (aprs.s.mode == MODE_MANUAL);
     uint8_t via = extra_options_aprs_via();
-    bool want_afsk = (via == APRS_VIA_AFSK) || (via == APRS_VIA_BOTH);
-    bool want_dmr = (via == APRS_VIA_DMR) || (via == APRS_VIA_BOTH);
-    bool want_ysf = (via == APRS_VIA_YSF) || (via == APRS_VIA_BOTH);
+    bool want_afsk = (via == APRS_VIA_AFSK) || (via == APRS_VIA_BOTH) || (via == APRS_VIA_ALL);
+    bool want_dmr = (via == APRS_VIA_DMR) || (via == APRS_VIA_BOTH) || (via == APRS_VIA_ALL);
+    bool want_ysf = (via == APRS_VIA_YSF) || (via == APRS_VIA_ALL);
     bool afsk_sent = false;
     bool dmr_sent = false;
     bool ysf_sent = false;
@@ -752,11 +752,15 @@ static bool send_beacon(bool forced)
     // to APRS-IS when it is configured to). Independent of the "YSF" option, which is for voice calls.
     bool ysf_path = want_ysf && (channel.mode == CODEPLUG_MODE_YSF);
 
-    if (manual && !position_valid() && !(ysf_path && location_valid(&aprs.current))) {
-        if (!forced) {
-            sound_play(SOUND_ERROR); // "APRS?" / "Location?" of the main firmware
+    if (manual && !position_valid()) {
+        if (!(ysf_path && location_valid(&aprs.current))) {
+            if (!forced) {
+                sound_play(SOUND_ERROR); // "APRS?" / "Location?" of the main firmware
+            }
+            return false;
         }
-        return false;
+        want_afsk = false; // the last position only for the YSF burst: AFSK and DMR need a valid one
+        want_dmr = false;
     }
     // A DMR or P25 call being received: not now, the beacon goes out on the next round (no call cut)
     if (digital_call_active()) {

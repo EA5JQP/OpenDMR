@@ -751,12 +751,12 @@ Once the stock sector is back (a backup written back, for example), it is used a
 - "Transmit QSY" (in the APRS configuration, in the CPS): the beacon's comment begins with the channel's voice
   frequency, its Tx tone and offset, e.g. "146.520MHz T100 +000" (Toff: no tone; lower case on a narrow channel),
   which aprs.fi and APRS radios read as the frequency to call you on.
-- Send via: **AFSK** (the default: the FM beacon above) / **DMR** / **YSF** / **All**. DMR: on a DMR channel the
+- Send via: **AFSK** (the default: the FM beacon above) / **DMR** / **Both** / **YSF** / **All**. DMR: on a DMR channel the
   position goes to an APRS gateway as an LRRP data report, without retuning, on the channel's own timeslot and colour
   code; it waits for a free channel first (2 s at most), and a PTT pressed while it is sent waits for it, then the
   voice goes out. The radio needs its DMR ID. YSF: on a YSF channel a short position burst without voice (DN, FT=7),
   which an MMDVM/YSFGateway uploads per its APRS settings; independent of the `YSF` option above (the position in
-  voice calls). All: AFSK plus the channel's own digital path (DMR LRRP on a DMR channel, the YSF burst on a YSF
+  voice calls). Both: AFSK and DMR, as before YSF came. All: AFSK plus the channel's own digital path (DMR LRRP on a DMR channel, the YSF burst on a YSF
   channel); a channel sends only its own digital mode, not DMR and YSF at once. On a DMR channel with a beacon
   frequency the AFSK beacon goes first, then the LRRP report; on a YSF channel the AFSK beacon (when it has a
   frequency) and then the YSF burst.

@@ -362,13 +362,15 @@ static const ui_custom_t turn_time = {
     .change = turn_time_change,
 };
 
-/* Send via: AFSK, DMR or both, like RadioFoundry. In our own flash block, not in the CPS settings */
+/* Send via: AFSK, DMR, both (AFSK + DMR), YSF or all, like RadioFoundry. In our own flash block, not in the CPS settings */
 static void via_format(char *buffer, size_t size)
 {
     uint8_t via = extra_options_aprs_via();
 
-    if (via == APRS_VIA_BOTH) {
-        snprintf(buffer, size, "%s", text(TEXT_ALL)); // AFSK + the channel's own digital path
+    if (via == APRS_VIA_ALL) {
+        snprintf(buffer, size, "%s", text(TEXT_ALL)); // AFSK, DMR and YSF: each the channel can take
+    } else if (via == APRS_VIA_BOTH) {
+        snprintf(buffer, size, "%s", text(TEXT_BOTH)); // AFSK and DMR
     } else if (via == APRS_VIA_DMR) {
         snprintf(buffer, size, "DMR");
     } else if (via == APRS_VIA_YSF) {
@@ -381,7 +383,7 @@ static void via_format(char *buffer, size_t size)
 static void via_change(int direction, uint8_t modifiers)
 {
     (void)modifiers;
-    extra_options_set_aprs_via((uint8_t)CLAMP((int)extra_options_aprs_via() + direction, APRS_VIA_AFSK, APRS_VIA_YSF));
+    extra_options_set_aprs_via((uint8_t)CLAMP((int)extra_options_aprs_via() + direction, APRS_VIA_AFSK, APRS_VIA_ALL));
 }
 
 static const ui_custom_t via = {
