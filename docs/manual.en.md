@@ -578,7 +578,7 @@ with CPS".
   dBm and omits the TX frequency for receive-only satellites.
 - In the upcoming-pass list, **#** toggles the filter. The heading shows the active threshold, and only passes
   whose displayed maximum is higher than that threshold are listed. Set it in **Options → General options →
-  Sat filter elevation**. The radio saves the threshold, from 0° to 89° with 40° as the default.
+  Sat filter elevation**. The radio saves the threshold, from 0° to 89° with 20° as the default.
 
 ### GPS
 

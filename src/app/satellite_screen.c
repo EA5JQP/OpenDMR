@@ -67,41 +67,42 @@
 #include "lock_screen.h"
 #include "systime.h"
 
-#define PREDICT_MS       10                // a prediction step each, while predicting
-#define PREDICT_BUDGET   100               // positions a step
-#define REFRESH_MS       1000              // then: the countdowns, the passes that end
-#define FILTER_BUDGET    2                 // uncached maxima per timer event
-#define PROGRESS_X       (WIDGET_SAFE + 6) // under the text of list_view_draw_text()
-#define PROGRESS_Y       88
-#define PROGRESS_H       10
-#define POLAR_CX         66
-#define POLAR_CY         140
-#define POLAR_R          54
-#define TRACK_STEP_S     20
-#define LOOK_X           132
-#define SIGNAL_W         8 // the signal bar beside the look (azimuth, elevation, maximum), for the antenna (#348)
-#define SIGNAL_X         (FB_WIDTH - WIDGET_SAFE - SIGNAL_W)
-#define SIGNAL_Y         92
-#define SIGNAL_H         78
-#define FREQ_CARD_Y      200 // RX and TX on slim cards, as the channel screen's
-#define FREQ_CARD_H      24
-#define FREQ_CARD_GAP    4
-#define FREQ_IN_X        (WIDGET_SAFE + CARD_EDGE + 8) // the text in a card, after its colour edge
-#define FREQ_LABEL_W     26                            // the frequency after "RX" / "TX"
-#define CHIPS_Y          256                           // the tone, the squelch
-#define SIGNAL_READING_Y 55
+#define PREDICT_MS     10   // a prediction step each, while predicting
+#define PREDICT_BUDGET 100  // positions a step
+#define REFRESH_MS     1000 // then: the countdowns, the passes that end
+#define PROGRESS_X     (WIDGET_SAFE + 6) // under the text of list_view_draw_text()
+#define PROGRESS_Y     88
+#define PROGRESS_H     10
+#define POLAR_CX       66
+#define POLAR_CY       140
+#define POLAR_R        54
+#define TRACK_STEP_S   20
+#define LOOK_X         132
+#define SIGNAL_W       8   // the signal bar beside the look (azimuth, elevation, maximum), for the antenna (#348)
+#define SIGNAL_X       (FB_WIDTH - WIDGET_SAFE - SIGNAL_W)
+#define SIGNAL_Y       92
+#define SIGNAL_H       78
+#define FREQ_CARD_Y    200 // RX and TX on slim cards, as the channel screen's
+#define FREQ_CARD_H    24
+#define FREQ_CARD_GAP  4
+#define FREQ_IN_X      (WIDGET_SAFE + CARD_EDGE + 8) // the text in a card, after its colour edge
+#define FREQ_LABEL_W   26                            // the frequency after "RX" / "TX"
+#define CHIPS_Y        256 // the tone, the squelch
+#define ENTRIES_MAX    (SATELLITE_MAX * SATELLITE_PASSES)
+#define RETUNE_10HZ    50   // the receive frequency set again when this much off (500 Hz)
+#define SQL_DEFAULT    10   // the main firmware's satellite channel
+#define SQL_MIN        1
+#define SQL_MAX        21
+#define SQL_SHOWN_MS   2000
+#define FLAG4_WIDE     0x02
+#define FLAG4_RX_ONLY  0x04
+
+#define FILTER_BUDGET    2 // uncached maxima per timer event
+#define SIGNAL_READING_Y 55 // the signal view (DOWN on a pass)
 #define SIGNAL_METER_Y   100
 #define SIGNAL_LOOK_Y    167
 #define SIGNAL_LOOK_H    33
 #define SIGNAL_FREQ_Y    201
-#define ENTRIES_MAX      (SATELLITE_MAX * SATELLITE_PASSES)
-#define RETUNE_10HZ      50 // the receive frequency set again when this much off (500 Hz)
-#define SQL_DEFAULT      10 // the main firmware's satellite channel
-#define SQL_MIN          1
-#define SQL_MAX          21
-#define SQL_SHOWN_MS     2000
-#define FLAG4_WIDE       0x02
-#define FLAG4_RX_ONLY    0x04
 
 typedef enum {
     VIEW_LIST,
@@ -128,9 +129,9 @@ static uint32_t pass_aos;
 static satellite_freq_kind_t freq_kind;
 static entry_t entries[ENTRIES_MAX]; // the list in time order
 static int entry_count;
-static codeplug_channel_t channel; // the satellite's, tuned on the pass screen
-static bool tuned = false;         // since then the radio is on it (radio_channel()) until the screen is left
-static bool sat_aprs = false;      // an APRS configuration named as the satellite: the APRS receiver on when tuned
+static codeplug_channel_t channel;   // the satellite's, tuned on the pass screen
+static bool tuned = false;           // since then the radio is on it (radio_channel()) until the screen is left
+static bool sat_aprs = false;        // an APRS configuration named as the satellite: the APRS receiver on when tuned
 static codeplug_aprs_config_t sat_config; // that configuration (read only to find it; not on the UI task's stack)
 static uint8_t sql = SQL_DEFAULT;
 static uint32_t sql_shown_until = 0;
@@ -164,10 +165,10 @@ static void format_duration(char *buffer, size_t size, int32_t seconds)
 // The passes of all the satellites in time order
 static void build_entries(void)
 {
-    entry_count = 0;
     if (filter_pending) {
-        return;
+        return; // the list as it was (and its selection) until the maxima are known
     }
+    entry_count = 0;
     int threshold = extra_options_sat_elevation();
 
     for (int s = 0; s < satellite_count(); s++) {
@@ -394,6 +395,7 @@ static bool handle(const ui_event_t *ev)
         if (predicted && press && (ev->key == UI_KEY_HASH)) {
             filter_on = !filter_on;
             selected = 0;
+            entry_count = 0; // "Predicting" while the maxima are computed
             update_list();
             ui_timer_start(filter_pending ? PREDICT_MS : REFRESH_MS);
             return true;
@@ -430,7 +432,7 @@ static bool handle(const ui_event_t *ev)
             signal_view = !signal_view;
             return true;
         }
-        int direction = (ev->type == UI_EVENT_ROTARY)         ? ev->steps
+        int direction = (ev->type == UI_EVENT_ROTARY) ? ev->steps
                         : (step && (ev->key == UI_KEY_RIGHT)) ? 1
                         : (step && (ev->key == UI_KEY_LEFT))  ? -1
                                                               : 0;
@@ -727,8 +729,15 @@ static void draw_pass(void)
     s_meter_data_t meter = {0};
 
     if (signal_view) {
-        meter.active =
-            tuned && (radio_rx_frequency() == channel.rx_freq) && !radio_is_transmitting() && (radio_signal() != 0);
+        static uint32_t frame; // read once per frame: draw_pass() runs once per strip
+        static bool active;
+
+        if (frame != ui_frame()) {
+            frame = ui_frame();
+            active = tuned && (radio_rx_frequency() == channel.rx_freq) && !radio_is_transmitting() &&
+                     (radio_signal() != 0);
+        }
+        meter.active = active;
         int dbm = meter.active ? frame_signal_dbm() : 0;
 
         if (meter.active) {
