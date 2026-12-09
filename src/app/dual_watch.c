@@ -827,7 +827,8 @@ static void draw_panel(int i, int tx)
         other_receiving ? THEME_COLOUR_TEXT_DIM
                         : ((receiving || (i == selected())) ? THEME_COLOUR_TEXT : THEME_COLOUR_TEXT_LABEL);
 
-    if (layout_row_drawn(&rows[ROW_NAME], 0)) {
+    // the name's row grown by the hidden frequencies' room (name_height): a strip over any of it draws the name (#439)
+    if (layout_row_drawn(&rows[ROW_NAME], name_height - rows[ROW_NAME].height)) {
         if ((i == selected()) && vfo_screen_is_home() && vfo_screen_draw_entry(x, rows[ROW_NAME].y, &font_roboto24_bold)) {
             // the frequency being typed
         } else if (typing) {
