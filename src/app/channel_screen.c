@@ -836,6 +836,7 @@ static bool handle_key(const ui_event_t *ev)
         case SCAN_KEY_AGAIN:
             (void)keymap_action(ev, KEYMAP_SCREEN_CHANNEL);
             scan_begin(scan.direction);
+            scan.move_now = true; // off the channel it stopped on: its call may still be on
             return true;
         default:
             break;
@@ -933,6 +934,7 @@ static bool handle(const ui_event_t *ev)
                     return true;
                 case SCAN_KEY_AGAIN:
                     scan_begin(scan.direction);
+                    scan.move_now = true; // off the channel it stopped on: its call may still be on
                     return true;
                 default:
                     break;
