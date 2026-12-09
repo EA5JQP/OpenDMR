@@ -262,8 +262,9 @@ int tx_target_step_group(const codeplug_channel_t *channel, int step)
         int from = *index;
 
         if ((from < 0) || (from >= group.contact_count)) {
-            // not stepped yet: from the channel's contact, where the group has it, else from before the first TG
-            from = (step > 0) ? -1 : 0;
+            // not stepped yet: from what is shown. No contact: the first TG; the contact: its place in the group, else
+            // (not in it) from before the first TG, so + gives the first and - the last
+            from = ((channel->contact == 0) || (step < 0)) ? 0 : -1;
             for (int k = 0; (channel->contact != 0) && (k < group.contact_count); k++) {
                 if (group.contacts[k] == channel->contact) {
                     from = k;

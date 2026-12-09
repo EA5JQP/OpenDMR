@@ -191,7 +191,6 @@ static bool check_ranges(void)
     for (int i = 0; i < 3; i++) {
         CHECK(current_index_in_trx_group_list[i], -1, INT16_MAX); // -1: not stepped (tx_target.h)
     }
-    settings.current_index_in_trx_group_list[0] = -1; // a channel's TG stepped to lasts until power off (tx_target.h)
     CHECK(current_zone, 0, 255);
     CHECK(user_power, 0, 4100);           // radio_options.c USER_POWER_MAX
     CHECK(ts_manual_override, 0, TS_OVERRIDE_BITS);
@@ -253,6 +252,9 @@ bool settings_load(void)
     } else if (check_ranges()) {
         settings_save();
     }
+    // the channel's TG stepped to in its RX group list ([0]: tx_target.c's TX_TARGET_CHANNEL) lasts until power off:
+    // the channel's own contact again after it (TX_TARGET_GROUP_NONE, tx_target.h)
+    settings.current_index_in_trx_group_list[0] = -1;
     return true;
 }
 
