@@ -74,6 +74,11 @@ r.mode('vfo')                         # the home screen in VFO mode ('channel'),
 | `sms format N` | ok | The DMR text messages' format, `dmr_sms.h` (**written to flash**) |
 | `sms send ID group\|private TEXT...` | ok / `refused` | A text message on the channel now |
 | `data MS [fail]` | ok / `refused` | A test data burst through the radio task (no DMR engine, no RF): "sent" for MS, or failing |
+| `ssb tone HZ1 HZ2 usb\|lsb PEAK` | ok / `refused` | Test: an FM transmission (`ptt on`) goes on as SSB of one tone (HZ2 0) or two, the envelope's peak PEAK % (1 - 100) of the PA curve's top (`src/services/ssb_tx.c`); refused: not transmitting, already on |
+| `ssb env LO HI HZ` | ok / `refused` | Test of the PA path, while transmitting FM: the frequency fixed, the PA drive a square wave between LO and HI (0 - 4095) at HZ |
+| `ssb wave usb\|lsb PEAK` | ok / `refused` | Test, while transmitting FM: two synthetic vowels (125 and 173.9 Hz) through the mic's path (FIR, AGC) as SSB, the envelope's peak PEAK % |
+| `ssb fm HZ AMP DRIVE` | ok / `refused` | Test of the FM path, while transmitting FM: the TX RAM a sine of AMP units at HZ plus 1000 and 1250 Hz at AMP / 4 (references), the PA drive fixed at DRIVE |
+| `ssb off` | ok | Back to FM (releasing the PTT does it too) |
 
 Errors besides `WORD`, `args` and `hex` (not an even number of hex digits): `busy` (the UI queue full), `refused` (the radio task did not take it: busy, or not
 a channel of that mode), `screen` (`set`: the channel or VFO screen is not shown), `channel` (`set`: no channel).

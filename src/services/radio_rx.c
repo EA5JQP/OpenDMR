@@ -60,6 +60,7 @@
 #include "ysf_radio.h"
 #include "dstar_radio.h"
 #include "dmr_soft.h"
+#include "ssb_radio.h"
 #include "radio_internal.h"
 
 #define TUNE_SETTLE_MS 20 // after a channel change the FD6818 noise reading is low a moment: no squelch opening
@@ -113,10 +114,11 @@ bool is_fm(void)
     return rs.has_channel && (rs.channel.mode == CODEPLUG_MODE_FM);
 }
 
-// FM, AM, USB, LSB: the FD6818 demodulates, the speaker from its audio output
+// FM, AM, USB, LSB: the FD6818 demodulates, the speaker from its audio output (USB / LSB through the CPU: not, they
+// go as the software receivers do, ssb_radio.c)
 bool is_analog(void)
 {
-    return rs.has_channel && codeplug_mode_is_analog(rs.channel.mode);
+    return rs.has_channel && codeplug_mode_is_analog(rs.channel.mode) && !ssb_radio_wanted(rs.channel.mode);
 }
 
 static trx_demod_t demod_of(uint8_t mode)
@@ -620,6 +622,14 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
     // An analog channel only retuned: the receiver moved as it is, the squelch and the speaker left as they are (the
     // whole set up below closed the squelch at each step: a gap and a click in a satellite's downlink every few
     // seconds, #104)
+    // USB / LSB through the CPU only retuned (the VFO's knob): its oscillator moved, the receiver going on
+    if (valid && rs.has_channel && rs.ssbs_running && only_retuned(next)) {
+        rs.channel.rx_freq = next->rx_freq;
+        rs.channel.tx_freq = next->tx_freq;
+        lna(true, rs.channel.rx_freq);
+        ssb_radio_retune(rs.channel.rx_freq);
+        return;
+    }
     if (valid && rs.has_channel && was_analog && only_retuned(next)) {
         rs.channel.rx_freq = next->rx_freq;
         rs.channel.tx_freq = next->tx_freq;
@@ -656,6 +666,10 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
     if (rs.dmrs_running) {
         dmr_soft_stop();
         rs.dmrs_running = false;
+    }
+    if (rs.ssbs_running) {
+        ssb_radio_stop();
+        rs.ssbs_running = false;
     }
 
     if (valid) {
@@ -758,6 +772,11 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
         if ((rs.channel.mode == CODEPLUG_MODE_DMR) && dmr_soft_wanted()) {
             dmr_soft_start();
             rs.dmrs_running = true;
+        }
+        // USB / LSB through the CPU: the same recording, the SSB demodulator's audio (ssb_radio.c)
+        if (ssb_radio_wanted(rs.channel.mode)) {
+            ssb_radio_start(rs.channel.rx_freq, rs.channel.mode == CODEPLUG_MODE_LSB);
+            rs.ssbs_running = true;
         }
     }
     vox_setup();

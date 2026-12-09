@@ -545,7 +545,7 @@ static void on_dibit(void *ctx, int dibit)
 /* ---- receiving (afrx.c runs it) ---- */
 
 static const voice_play_cfg_t play_cfg = {
-    .frames = pcm,
+    .frames = &pcm[0][0],
     .count = PCM_FRAMES,
     .start = PLAY_START,
     .start_ms = PLAY_START_MS,
