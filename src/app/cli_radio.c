@@ -152,23 +152,27 @@ static void run_data(cli_args_t *args, cli_out_t *out)
 
 static const uint8_t TEST_FRAME[50] = {[0 ... 49] = 0x7E}; // a test beacon: 400 bits of HDLC flags at 1200 baud
 
-// aprs beacon [FREQ [frame]]: on the channel, or on FREQ (10 Hz), as aprs.c sends one; "frame": a whole APRS frame
-// (aprs_test_frame()) instead of the flags, for the receiver's tests
+// aprs beacon [FREQ [frame [FLAGS]]]: on the channel, or on FREQ (10 Hz), as aprs.c sends one; "frame": a whole APRS
+// frame (aprs_test_frame()) instead of the flags, for the receiver's tests, after FLAGS flags (32, as a beacon)
 static void run_aprs_beacon(cli_args_t *args, cli_out_t *out)
 {
     int32_t frequency = 0;
-    bool frame = (args->count == 2) && (strcmp(args->word[1], "frame") == 0);
+    int32_t flags = 32;
+    bool frame = (args->count >= 2) && (strcmp(args->word[1], "frame") == 0);
 
-    if ((args->count > 2) || ((args->count == 2) && !frame)) {
+    if ((args->count > 3) || ((args->count >= 2) && !frame)) {
         cli_error(out, "args");
         return;
     }
     if ((args->count >= 1) && !cli_number(out, args->word[0], 0, 0x7FFFFFFF, &frequency)) {
         return;
     }
+    if ((args->count == 3) && !cli_number(out, args->word[2], 1, 64, &flags)) {
+        return;
+    }
     if (frame) {
         const uint8_t *bits;
-        uint16_t count = aprs_test_frame(&bits);
+        uint16_t count = aprs_test_frame((int)flags, &bits);
 
         reply_accepted(out, radio_aprs_send(bits, count, false, (uint32_t)frequency) != 0);
         return;
