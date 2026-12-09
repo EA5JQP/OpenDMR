@@ -58,7 +58,9 @@
 #include "settings.h"
 
 #define PATH_SETTLE_MS 10 // the audio path switched, silence into the FIFO, before the amplifier goes on
-#define AMP_START_MS   75 // the amplifier on before the sound (DELAYED_BEEP_DURATION_MS)
+#define AMP_START_MS   10 // the amplifier on before the sound: it plays at once (measured 2026-12-09: a 600 ms
+                          // tone whole and as loud with 0 - 75 ms; its switch-on click the same with any). Was 75
+                          // (DELAYED_BEEP_DURATION_MS): the voice piled up meanwhile, the whole call that much later
 #define AMP_STOP_MS    20 // the amplifier off, before the audio path switches back
 #define BLOCK          (MODEM_BEEP_BLOCK / 2) // samples a block
 
@@ -155,6 +157,7 @@ static volatile bool have_first;          // the call's first frame queued, at f
 static volatile TickType_t first_at;
 static volatile uint32_t pcm_in, pcm_out; // frames put in / taken out (the task's)
 static uint32_t pcm_pos;                  // samples of frames[pcm_out] already in the FIFO (the task's)
+static uint32_t frame_samples;            // cfg.frame_samples, VOICE_PLAY_SAMPLES for 0
 static bool voice_out;                    // the voice playing: its queue played out after the call's end
 static bool in_underrun;                  // the delay log: an underrun going on
 static bool first_block;                  // the delay log (p25_radio.c): the first voice block not yet written
@@ -238,7 +241,7 @@ static bool voice_block(int16_t *x)
         p25_ev_log(52, (uint16_t)(pcm_in - pcm_out)); // the first voice to the speaker (arg: queued)
     }
     in_underrun = false;
-    const int16_t *frame = &cfg.frames[pcm_out % cfg.count][pcm_pos];
+    const int16_t *frame = &cfg.frames[((pcm_out % cfg.count) * frame_samples) + pcm_pos];
     memcpy(x, frame, sizeof(int16_t) * BLOCK);
     if (cfg.tap) {
         cfg.tap(frame, BLOCK);
@@ -246,7 +249,7 @@ static bool voice_block(int16_t *x)
     agc_block(x, BLOCK); // after the tap: what it records stays as decoded
     count(cfg.writes);
     pcm_pos += BLOCK;
-    if (pcm_pos >= VOICE_PLAY_SAMPLES) {
+    if (pcm_pos >= frame_samples) {
         pcm_pos = 0;
         pcm_out++;
     }
@@ -358,6 +361,7 @@ void voice_play_start(const voice_play_cfg_t *c)
     task_start();
     voice_play_stop();
     cfg = *c;
+    frame_samples = cfg.frame_samples ? cfg.frame_samples : VOICE_PLAY_SAMPLES;
     pcm_in = pcm_out = 0;
     pcm_pos = 0;
     wanted = false;
@@ -388,7 +392,15 @@ int16_t *voice_play_frame(void)
     if (!enabled || ((pcm_in - pcm_out) >= cfg.count)) {
         return NULL;
     }
-    return cfg.frames[pcm_in % cfg.count];
+    return &cfg.frames[(pcm_in % cfg.count) * frame_samples];
+}
+
+uint32_t voice_play_queued_samples(void)
+{
+    uint32_t frames = pcm_in - pcm_out;
+    uint32_t pos = pcm_pos;
+
+    return (frames == 0) ? 0 : ((frames * frame_samples) - ((pos < frame_samples) ? pos : 0));
 }
 
 void voice_play_prepare(void)

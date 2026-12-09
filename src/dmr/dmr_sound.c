@@ -266,7 +266,8 @@ void RAM_CODE soundStopMicCapture(void)
 }
 
 // P25 (p25_radio.c): the mic capture on its own, without the DMR engine: the playback off, the buffers emptied, the
-// PCM write interrupt filling them; sound_mic_take() takes them out (80 samples each, 10 ms)
+// PCM write interrupt filling them; sound_mic_take() takes them out (80 samples each, 10 ms; in RAM: SSB takes them
+// from its interrupt, ssb_tx.c)
 void sound_mic_start(void)
 {
     terminate();
@@ -276,7 +277,7 @@ void sound_mic_start(void)
     *AUDIO_CONTROL |= BITSET(4);
 }
 
-bool sound_mic_take(int16_t out[WAV_BUFFER_SIZE / 2])
+bool RAM_CODE sound_mic_take(int16_t out[WAV_BUFFER_SIZE / 2])
 {
     CPU_SR_ALLOC();
     bool have = false;
