@@ -273,7 +273,7 @@ static void load_path(int i)
         p->vfo = true;
         snprintf(p->name, sizeof(p->name), "VFO %c", (n == 1) ? 'B' : 'A');
     }
-    p->talk_group = 9; // as the VFO screen when nothing is set
+    p->talk_group = 0; // DMR: none, shown and sent as TG 9 (DMR_DEFAULT_TG)
     if (p->channel.mode == CODEPLUG_MODE_NXDN) {
         p->talk_group = 1; // NXDN: TG 1 when nothing is set (tx_target_apply())
         nxdn_src = nxdn_id_get();
@@ -890,7 +890,8 @@ static void draw_panel(int i, int tx)
             snprintf(detail, sizeof(detail), "TS%d  CC%u  %s %lu", ((ch->flag2 & 0x40) ? 2 : 1),
                      (unsigned)codeplug_colour_code(ch),
                      ((p->talk_group >> 24) == TX_TARGET_PC_FLAG) ? "PC" : "TG", // a private call (## on DMR, #344)
-                     (unsigned long)(p->talk_group & CODEPLUG_CONTACT_ID_MAX));
+                     (unsigned long)((p->talk_group & CODEPLUG_CONTACT_ID_MAX) ? (p->talk_group & CODEPLUG_CONTACT_ID_MAX)
+                                                                                : DMR_DEFAULT_TG));
         } else {
             tone_text(ch, detail, sizeof(detail));
         }
