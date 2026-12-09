@@ -57,7 +57,9 @@
 #include "voice_play.h"
 
 #define PATH_SETTLE_MS 10 // the audio path switched, silence into the FIFO, before the amplifier goes on
-#define AMP_START_MS   75 // the amplifier on before the sound (DELAYED_BEEP_DURATION_MS)
+#define AMP_START_MS   10 // the amplifier on before the sound: it plays at once (measured 2026-12-09: a 600 ms
+                          // tone whole and as loud with 0 - 75 ms; its switch-on click the same with any). Was 75
+                          // (DELAYED_BEEP_DURATION_MS): the voice piled up meanwhile, the whole call that much later
 #define AMP_STOP_MS    20 // the amplifier off, before the audio path switches back
 #define BLOCK          (MODEM_BEEP_BLOCK / 2) // samples a block
 

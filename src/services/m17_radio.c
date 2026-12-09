@@ -72,8 +72,8 @@
 #include "sms.h"
 
 #define PCM_FRAMES    16   // 320 ms of decoded voice
-#define PLAY_START    2    // frames queued before the playback starts (they come two at a time every 40 ms, with a
-#define PLAY_START_MS 25   // jitter of the recording's 16 ms quarters): the first stream frame's, kept this long
+#define PLAY_START    2    // frames queued before the playback starts (they come two at a time every 40 ms, the
+#define PLAY_START_MS 10   // recording read every 1 ms): the first stream frame's, kept this long (the frames' jitter)
 #define CALL_TIMEOUT  400  // ms without a stream frame: the call ended
 #ifdef M17_HARD_VITERBI    // the hard decision build (comparisons): as before
 #define VOICE_METRIC  24
@@ -584,6 +584,7 @@ static void end_call(void)
 
 static const afrx_ops_t ops = {
     .bw = AFREC_BW_FLAT, // no band-pass, no de-emphasis
+    .read_parts = true,
     .overlay = OVERLAY_M17,
     .play = &play_cfg,
     .rx_init = receive_init,
