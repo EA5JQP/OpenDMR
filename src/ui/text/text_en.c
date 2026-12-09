@@ -480,6 +480,7 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_SMS_FAILED] = "Not sent",
     [TEXT_SMS_NO_CHANNEL] = "A DMR or M17 channel is needed",
     [TEXT_SMS_FORMAT] = "DMR SMS format",
+    [TEXT_SSB_TX] = "SSB TX",
     [TEXT_SMS_HYTERA] = "Hytera",
     [TEXT_SMS_MOTOROLA] = "Motorola",
     [TEXT_SMS_DMR] = "DMR",

@@ -335,7 +335,7 @@ static void play_tap(const int16_t *x, int n)
 }
 
 static const voice_play_cfg_t play_cfg = {
-    .frames = mem.rx.pcm,
+    .frames = &mem.rx.pcm[0][0],
     .count = PCM_FRAMES,
     .start = PLAY_START,
     .start_ms = PLAY_START_MS,

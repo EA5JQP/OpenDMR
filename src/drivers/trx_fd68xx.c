@@ -369,6 +369,48 @@ void fd68xx_tx_tail_end(void)
     trx_spi_write(REG_TAIL, TAIL_NONE);
 }
 
+// SSB received through the baseband (ssb_radio.c, the DMR settings otherwise): no IF, the 3 kHz filter, the SSB
+// demodulator's audio to the baseband (0x47 as DMR's 0x0140 but the SSB audio; measured 2026-12-05: a clean tone in
+// the modem's recording). The RF gain then set by the caller (fd68xx_rf_gain())
+void fd68xx_ssb_baseband(void)
+{
+    trx_spi_write(REG_IF, 0);
+    trx_spi_write(REG_BANDWIDTH, BANDWIDTH_SSB);
+    trx_spi_write(REG_AF, (uint16_t)((AF_SSB << 8) | 0x40));
+}
+
+// The RF gain set by the caller: the AGC fixed at index 3 (0x7E bit 15 fixed, 14:12 the index) and that index's
+// gains (0x13: bits 9:8 LNA short, 7:5 LNA, 4:3 mixer, 2:0 PGA, as the BK4819's 0x10 .. 0x14). The FM / DMR tables
+// write 0x7E and 0x13 back
+#define REG_AGC       0x7E
+#define REG_AGC_3     0x13
+#define AGC_FIX       0x8000
+#define AGC_FIX_INDEX 0x7000
+
+void fd68xx_rf_gain(uint16_t gains)
+{
+    trx_spi_write(REG_AGC_3, gains);
+    uint16_t agc = trx_spi_read(REG_AGC);
+    uint16_t fixed = (uint16_t)((agc & (uint16_t)~AGC_FIX_INDEX) | AGC_FIX | (3u << 12));
+    if (fixed != agc) {
+        trx_spi_write(REG_AGC, fixed);
+    }
+}
+
+// The baseband's modulation (its MOD2) instead of the microphone while transmitting FM: 0x50 as a DMR burst has
+// it, DC coupled (SSB, ssb_tx.c; the caller switches the mic to the baseband, PIN_MIC_MUT); off: 0x50 as it was
+static uint16_t reg_50_before;
+
+void fd68xx_tx_baseband(bool on)
+{
+    if (on) {
+        reg_50_before = trx_spi_read(0x50);
+        trx_spi_write(0x50, DMR_50_TX);
+    } else {
+        trx_spi_write(0x50, reg_50_before);
+    }
+}
+
 /* FFSK (MDC1200): the FSK modem as BK4819_send_MDC1200() of the UV-K5 firmware (OneOfEleven) */
 
 #define REG_DEVIATION  0x40 // 11:0 the FM deviation
