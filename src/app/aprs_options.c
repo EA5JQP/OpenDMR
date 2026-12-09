@@ -368,7 +368,7 @@ static void via_format(char *buffer, size_t size)
     uint8_t via = extra_options_aprs_via();
 
     if (via == APRS_VIA_BOTH) {
-        snprintf(buffer, size, "%s", text(TEXT_BOTH));
+        snprintf(buffer, size, "%s", text(TEXT_ALL)); // AFSK + the channel's own digital path
     } else if (via == APRS_VIA_DMR) {
         snprintf(buffer, size, "DMR");
     } else if (via == APRS_VIA_YSF) {
