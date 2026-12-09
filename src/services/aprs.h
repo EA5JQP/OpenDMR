@@ -41,7 +41,7 @@
 void aprs_tick(void);   // the input task, each pass
 bool aprs_is_active(void); // beaconing on (SK1 + 1), not suspended
 void aprs_toggle(void); // SK1 + 1: beaconing on / off (aprsBeaconingToggles())
-uint16_t aprs_test_frame(const uint8_t **frame); // a test frame (cli), its bits
+uint16_t aprs_test_frame(int flags, const uint8_t **frame); // a test frame (cli) after flags flags, its bits
 void aprs_send(void);   // SK1 + 3 or the menu's "send now": a beacon now, in any mode but OFF
 void aprs_after_ptt(void); // a transmission of the PTT ended (the PTT mode)
 // The satellite screen (#55), as OpenGD77: a beacon now through the satellite's digipeater, with the APRS

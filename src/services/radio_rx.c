@@ -187,6 +187,7 @@ void lna(bool on, uint32_t frequency)
 // digital channel the switch is high for it (radio_broadcast_amp())
 static volatile bool beep_path = false; // the audio switch to the baseband for a beep
 static volatile bool audio_sw_fm = false;
+static volatile bool aprs_low = false; // the APRS receiver has the switch low (aprs_gate())
 static volatile bool audio_sw_broadcast = false;
 
 static void audio_switch(void)
@@ -203,7 +204,9 @@ static void RAM_CODE audio_amp(bool on)
 }
 
 /* The APRS receiver (#366): the FD6818's audio through the baseband (the switch low) into the modem's recording,
-   aprs_radio.c decoding it. On the channels radio.h names: the channel's rule worked out when it is set up */
+   aprs_radio.c decoding it. On the channels radio.h names: the channel's rule worked out when it is set up.
+   The switch stays high (the FM audio straight from the FD6818, the broadcast receiver heard) until a signal is on
+   the channel (aprs_gate()): then low for a look for a packet's preamble; none, back high for the rest of it */
 
 static volatile uint8_t aprs_rx_asked; // RADIO_APRS_RX_* bits
 static bool aprs_rx_channel;           // the channel's APRS configuration beacons on it
@@ -235,12 +238,192 @@ static bool aprs_rx_rule(const codeplug_channel_t *c)
     return (aprs_rx_config_freq == 0) || (aprs_rx_config_freq == c->rx_freq);
 }
 
-// The FD6818's audio out with the squelch closed: muted, but on for the APRS receiver on an FM channel (#393). It
+// The FD6818's audio out with the squelch closed: muted, but on while the APRS receiver has the switch low (#393). It
 // decodes the baseband, so a muted audio out left it deaf until the squelch opened, at a high squelch level not even
 // under a strong packet; the speaker stays quiet, its amplifier off until the squelch opens
 static bool af_out_closed(void)
 {
-    return rs.aprs_running && is_fm();
+    return aprs_low && is_fm();
+}
+
+/* The APRS gate: a signal on the channel by the noise reading, against a level of its own (not the squelch's, nor its
+   tone: a packet is decoded under a closed squelch, #393). The switch moves only with the speaker's amplifier off
+   (switched under it: a click): an amplifier on goes off first, the switch after APRS_GATE_AMP_STOP_MS.
+     IDLE    the switch high, nothing heard
+     SETTLE  heard, the amplifier stopping
+     CHECK   the switch low, the preamble's flags looked for. The amplifier held off while it is quiet (the baseband's
+             whine alone), on from the first loud half as the squelch has it (a voice through the baseband: little
+             of it lost). A transmitter's carrier comes
+             before its audio (ours ~300 ms): the quiet before is waited out (the speaker had nothing to play),
+             APRS_GATE_VOICE_HALVES loud halves without a flag are a voice, APRS_GATE_HINT_HALVES with some
+             (a short preamble, or a voice's chance one); aprs_gate_check_ms at most (a carrier quiet so long: no
+             packet, the switch high unheard). The first
+             APRS_GATE_TRANSIENT_MS after the switch are loud whatever comes (the audio out opened, the carrier
+             rising): not counted
+     PACKET  found: the switch low until the signal is gone APRS_GATE_HANG_MS (a fade in a satellite's pass is no
+             end), the speaker as the squelch has it (through the baseband)
+     UP      none: the amplifier stopping before the switch goes high (a gap of ~40 ms in the voice)
+     VOICE   the switch high until the signal ends
+     LEAVE   the signal ended (a packet's, or in the check), the amplifier stopping before the switch goes high
+   The broadcast receiver playing (its amplifier on) keeps the switch high: a packet heard there is the one that
+   opens the squelch and makes it give way (fm_radio.c) */
+#define APRS_GATE_AMP_STOP_MS 20 // the amplifier off: silent after this (BROADCAST_AMP_STOP_MS)
+#define APRS_GATE_SETTLE_MS   10 // the switch moved: the amplifier on after this (BROADCAST_PATH_SETTLE_MS)
+#define APRS_GATE_FLAG_RUNS   6  // flags after flags (all slicers) that make a preamble (3: a voice now and then)
+#define APRS_GATE_HANG_MS     250
+#define APRS_GATE_VOICE_HALVES 3 // loud halves (32 ms) without a flag after a flag: a voice
+#define APRS_GATE_HINT_HALVES  6 // with one or a few
+#define APRS_GATE_TRANSIENT_MS 128 // the loud halves not counted from the switch low
+
+enum { GATE_IDLE, GATE_SETTLE, GATE_CHECK, GATE_PACKET, GATE_UP, GATE_VOICE, GATE_LEAVE };
+
+// For the cable (dm32dbg): signals looked at, packets and voices found, how long the last / longest find took
+typedef struct {
+    uint32_t checks;
+    uint32_t packets;
+    uint32_t voices;
+    uint32_t found_ms;
+    uint32_t found_ms_max;
+} aprs_gate_stats_t;
+
+volatile uint8_t aprs_gate_level = 61;      // a signal under this noise reading (squelch level 4: 61)
+volatile uint16_t aprs_gate_check_ms = 1000; // the look for a preamble, quiet carrier included
+volatile aprs_gate_stats_t aprs_gate_stats;
+static uint8_t gate = GATE_IDLE;
+static TickType_t gate_at;  // the state's start (CHECK, SETTLE, LEAVE), the switch's last move (the others)
+static uint32_t gate_runs;  // aprs_radio_flag_runs() at the check's start
+static uint32_t gate_loud;  // aprs_radio_loud_halves() at the check's start
+static TickType_t gate_heard_at; // PACKET: the signal last there
+static bool gate_audio;     // CHECK: a loud half came (the amplifier may be on)
+
+static void gate_switch(bool low)
+{
+    if (low) {
+        trx_af_out(true);
+    }
+    taskENTER_CRITICAL();
+    aprs_low = low;
+    audio_sw_fm = is_analog() && !low;
+    audio_switch();
+    taskEXIT_CRITICAL();
+    if (!low && is_fm() && !rs.is_transmitting) {
+        trx_af_out(rs.has_carrier);
+    }
+    gate_at = xTaskGetTickCount();
+}
+
+// The receiver stopped or not started: the switch high
+static void gate_reset(void)
+{
+    gate = GATE_IDLE;
+    gate_switch(false);
+}
+
+// The speaker's amplifier may be on (the squelch open): not while the switch is about to move, has just moved
+static bool gate_amp_ok(void)
+{
+    return ((gate == GATE_IDLE) || ((gate == GATE_CHECK) && gate_audio) || (gate == GATE_PACKET) ||
+            (gate == GATE_VOICE)) &&
+           ((xTaskGetTickCount() - gate_at) >= pdMS_TO_TICKS(APRS_GATE_SETTLE_MS));
+}
+
+static void gate_check(TickType_t now)
+{
+    gate_switch(true);
+    gate_runs = aprs_radio_flag_runs();
+    gate_loud = aprs_radio_loud_halves();
+    gate_audio = false;
+    gate = GATE_CHECK;
+    gate_at = now;
+    aprs_gate_stats.checks++;
+}
+
+// FM, the receiver running: each squelch check, its noise reading
+static void aprs_gate(uint8_t noise)
+{
+    TickType_t now = xTaskGetTickCount();
+    bool broadcast = rs.broadcast_needs_amp;
+    bool heard = !broadcast && (noise < aprs_gate_level) && ((int32_t)(now - settled_at) >= 0);
+    bool gone = broadcast || (noise > (aprs_gate_level + SQUELCH_HYSTERESIS));
+    bool stopped = (now - gate_at) >= pdMS_TO_TICKS(APRS_GATE_AMP_STOP_MS);
+
+    if (broadcast && aprs_low) { // its amplifier came on (fm_radio.c after a call): its sound first
+        gate_reset();
+        return;
+    }
+    switch (gate) {
+    case GATE_IDLE:
+        if (heard) {
+            if (rs.audio_needs_amp) {
+                gate = GATE_SETTLE;
+                gate_at = now;
+            } else {
+                gate_check(now);
+            }
+        }
+        break;
+    case GATE_SETTLE:
+        if (gone) {
+            gate = GATE_IDLE;
+        } else if (stopped) {
+            gate_check(now);
+        }
+        break;
+    case GATE_CHECK: {
+        uint32_t ms = (uint32_t)(now - gate_at) * portTICK_PERIOD_MS;
+        uint32_t runs = aprs_radio_flag_runs() - gate_runs;
+
+        if (ms < APRS_GATE_TRANSIENT_MS) {
+            gate_loud = aprs_radio_loud_halves();
+        }
+        uint32_t loud = aprs_radio_loud_halves() - gate_loud;
+
+        gate_audio = gate_audio || (loud > 0);
+
+        if (runs >= APRS_GATE_FLAG_RUNS) {
+            gate = GATE_PACKET;
+            gate_heard_at = now;
+            aprs_gate_stats.packets++;
+            aprs_gate_stats.found_ms = ms;
+            aprs_gate_stats.found_ms_max = (ms > aprs_gate_stats.found_ms_max) ? ms : aprs_gate_stats.found_ms_max;
+        } else if (gone || (ms >= aprs_gate_check_ms) ||
+                   (loud >= ((runs == 0) ? APRS_GATE_VOICE_HALVES : APRS_GATE_HINT_HALVES))) {
+            gate = gone ? GATE_LEAVE : GATE_UP;
+            gate_at = now;
+            aprs_gate_stats.voices += gone ? 0 : 1;
+            if (!rs.audio_needs_amp) { // nothing to wait for
+                gate_switch(false);
+                gate = gone ? GATE_IDLE : GATE_VOICE;
+            }
+        }
+        break;
+    }
+    case GATE_UP:
+        if (!rs.audio_needs_amp || stopped) {
+            gate_switch(false);
+            gate = GATE_VOICE;
+        }
+        break;
+    case GATE_PACKET:
+        if (!gone) {
+            gate_heard_at = now;
+        } else if ((now - gate_heard_at) >= pdMS_TO_TICKS(APRS_GATE_HANG_MS)) {
+            gate = GATE_LEAVE;
+            gate_at = now;
+        }
+        break;
+    case GATE_LEAVE:
+        if (!rs.audio_needs_amp || stopped) {
+            gate_switch(false);
+            gate = GATE_IDLE;
+        }
+        break;
+    default: // GATE_VOICE
+        if (gone) {
+            gate = GATE_IDLE;
+        }
+        break;
+    }
 }
 
 // Started or stopped as the channel and the requests want it (the radio task: set up, each receive tick)
@@ -258,13 +441,7 @@ void aprs_rx_update(void)
         aprs_radio_stop();
         rs.aprs_running = false;
     }
-    if (is_fm() && !rs.is_transmitting) {
-        trx_af_out(rs.has_carrier || af_out_closed());
-    }
-    taskENTER_CRITICAL();
-    audio_sw_fm = is_analog() && !rs.aprs_running;
-    audio_switch();
-    taskEXIT_CRITICAL();
+    gate_reset(); // started: the switch high until a signal comes
 }
 
 void aprs_rx_stop(void)
@@ -272,10 +449,7 @@ void aprs_rx_stop(void)
     if (rs.aprs_running) {
         aprs_radio_stop();
         rs.aprs_running = false;
-        taskENTER_CRITICAL();
-        audio_sw_fm = is_analog();
-        audio_switch();
-        taskEXIT_CRITICAL();
+        gate_reset();
     }
 }
 
@@ -841,6 +1015,9 @@ void squelch_check(void)
     signal_raw = signal;
     noise_raw = noise;
     add_sample(signal);
+    if (fm && rs.aprs_running) {
+        aprs_gate(noise);
+    }
 
     if (by_noise) {
         open = (noise < level);
@@ -876,12 +1053,16 @@ void squelch_check(void)
     }
 
     bool tone_ok = !tone || trx_rx_tone_detected(rs.channel.rx_tone);
+    bool amp_ok = !rs.aprs_running || gate_amp_ok(); // the APRS gate moving the switch: the amplifier waits
 
+    if (rs.speaker_open && (rs.audio_needs_amp != amp_ok)) {
+        audio_amp(amp_ok);
+    }
     if (!rs.speaker_open && tone_ok) {
         rs.speaker_open = true;
         css_missing = 0;
         modem_fm_audio(true);
-        audio_amp(true);
+        audio_amp(amp_ok);
         rx_beep_begin();
         post_signal();
     } else if (rs.speaker_open && !tone_ok) {

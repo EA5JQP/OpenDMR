@@ -66,7 +66,7 @@ r.mode('vfo')                         # the home screen in VFO mode ('channel'),
 | `power off` | ok / `refused` | Saved as at power off (the input task saves the settings and what the screens keep), then dark as after Auto Power Off: the knob is on, so the power stays on until it is turned off. Send only `reboot` after it (from 2 s on, the stall monitor also answers the cable, from its interrupt). A firmware where Auto Power Off doesn't stay off does the same here: the watchdog resets the radio about 8 s later (the start screen at about 10 s). `refused` while transmitting; a transmission that starts before the radio goes dark is ended as it goes dark |
 | `redraw` | ok | The screen drawn again (`tools/debug/fshot.py` uses it per strip) |
 | `notice LINE1 [LINE2] [KIND] [SECONDS]` | ok | A notice bubble: text ids (`src/ui/text/text.h` order), KIND `info tx ok error mail lock`, 3 s by default |
-| `aprs beacon [FREQ [frame]]` | ok / `refused` | A test APRS beacon (400 bits of HDLC flags; `frame`: a whole APRS frame from the radio's name, for the receiver's tests) on the channel, or on FREQ (10 Hz) |
+| `aprs beacon [FREQ [frame [FLAGS]]]` | ok / `refused` | A test APRS beacon (400 bits of HDLC flags; `frame`: a whole APRS frame from the radio's name, for the receiver's tests, after FLAGS flags, 1 to 64, default 32) on the channel, or on FREQ (10 Hz) |
 | `aprs rx on\|off` | ok | The APRS receiver on any FM channel (`on`), or only where the channel's APRS configuration beacons on it (`off`); in RAM |
 | `aprs position` | ok / `refused` | An APRS-over-DMR position report on the channel now |
 | `aprs gateway ID` | ok | The APRS-over-DMR gateway's DMR ID (**written to flash**) |

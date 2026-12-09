@@ -542,9 +542,10 @@ static uint16_t build_frame(const location_t *previous, const location_t *curren
     return ax25.bit;
 }
 
-// A frame for the APRS receiver's tests (cli "aprs beacon FREQ frame"): the radio's name as the source, no path, the
-// options' fixed position (0 / 0 without one) uncompressed, a comment. The bits as radio_aprs_send() takes them
-uint16_t aprs_test_frame(const uint8_t **frame)
+// A frame for the APRS receiver's tests (cli "aprs beacon FREQ frame [FLAGS]"): the radio's name as the source, no
+// path, the options' fixed position (0 / 0 without one) uncompressed, a comment, after `flags` flags (the preamble).
+// The bits as radio_aprs_send() takes them
+uint16_t aprs_test_frame(int flags, const uint8_t **frame)
 {
     char call[16];
     char text[64];
@@ -566,7 +567,7 @@ uint16_t aprs_test_frame(const uint8_t **frame)
     snprintf(text, sizeof(text), "!%02ld%02ld.%02ld%c/%03ld%02ld.%02ld%c>OpenDMR RX test", lat_h / 6000,
              (lat_h / 100) % 60, lat_h % 100, (lat >= 0) ? 'N' : 'S', lon_h / 6000, (lon_h / 100) % 60, lon_h % 100,
              (lon >= 0) ? 'E' : 'W');
-    put_flags(32);
+    put_flags(flags);
     ax25.crc = CRC16_AX25.start;
     for (size_t i = 0; i < strlen(DESTINATION); i++) {
         put_char((uint8_t)(DESTINATION[i] << 1), true);
