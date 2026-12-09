@@ -149,6 +149,9 @@ static struct {
     int16_t ref; // the channel; 0: none
     uint8_t sql;
 } kept[2];
+// The zone each channel path was picked in, to go back to it when the path is selected (#457). In RAM only (the
+// settings keep the paths' channels): after a power off, the zone in use (channel_screen_select())
+static int16_t path_zone[2] = {-1, -1};
 
 bool dual_watch_is_on(void)
 {
@@ -230,13 +233,18 @@ static void paths_from_home(void)
         } else {
             other = (path_ref(1 - sel) != home) ? path_ref(1 - sel) : path_ref(sel);
         }
+        path_zone[1] = path_zone[(other == path_ref(1 - sel)) ? (1 - sel) : sel]; // the other path's own zone
         settings.dual_watch_path[0] = home;
         settings.dual_watch_path[1] = other;
         set_selected(0);
+        sel = 0;
         settings_changed();
     } else if (path_ref(sel) != home) {
         settings.dual_watch_path[sel] = home; // changed there (another channel, the VFO, ...)
         settings_changed();
+    }
+    if (home > 0) {
+        path_zone[sel] = settings.current_zone; // the zone it is shown in (another zone picked there too)
     }
 }
 
@@ -536,7 +544,7 @@ static bool go_to_selected(void *arg)
         if (!vfo_screen_is_home()) {
             vfo_screen_show();
         }
-    } else if (channel_screen_select(ref) && vfo_screen_is_home()) {
+    } else if (channel_screen_select(ref, path_zone[selected()]) && vfo_screen_is_home()) {
         vfo_screen_leave();
     }
     return true;

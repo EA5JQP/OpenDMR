@@ -544,19 +544,27 @@ static int position_of(int number)
     return -1;
 }
 
-bool channel_screen_select(int number)
+bool channel_screen_select(int number, int own_zone)
 {
     int at;
 
     if ((number < CODEPLUG_CHANNELS_MIN) || !codeplug_channel_in_use(number)) {
         return false;
     }
-    // In the zone shown (or the settings' one, the screen not shown yet), else in all channels. The last used channel
-    // of the zone is written by load(): the screen's enter, which may read the zone again, finds it there
-    at = position_of(number);
-    if ((at < 0) && (settings.current_zone >= 0)) {
-        select_zone(settings.current_zone);
+    // In its own zone (the dual watch path's: where it was picked, #457); without one in the zone shown (or the
+    // settings' one, the screen not shown yet); else in all channels. The last used channel of the zone is written by
+    // load(): the screen's enter, which may read the zone again, finds it there
+    if ((own_zone >= 0) && (own_zone < codeplug_zone_count())) {
+        if (own_zone != zone_number) {
+            select_zone(own_zone);
+        }
         at = position_of(number);
+    } else {
+        at = position_of(number);
+        if ((at < 0) && (settings.current_zone >= 0)) {
+            select_zone(settings.current_zone);
+            at = position_of(number);
+        }
     }
     if (at < 0) {
         select_zone(codeplug_zone_count() - 1);
