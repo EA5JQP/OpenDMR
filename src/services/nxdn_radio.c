@@ -327,6 +327,7 @@ static const voice_play_cfg_t play_cfg = {
     .underruns = &nxdn_radio_stats.underruns,
     .writes = &nxdn_radio_stats.feed_writes,
     .tap = play_tap,
+    .agc = true,
 };
 
 /* ---- transmit ---- */

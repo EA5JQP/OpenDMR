@@ -341,6 +341,7 @@ static const voice_play_cfg_t play_cfg = {
     .start_ms = PLAY_START_MS,
     .underruns = &m17_radio_stats.underruns,
     .tap = play_tap,
+    .agc = true,
 };
 
 /* ---- transmit ---- */

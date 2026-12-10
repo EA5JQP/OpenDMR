@@ -55,6 +55,7 @@
 #include "p25_radio.h"
 #include "radio_hooks.h"
 #include "voice_play.h"
+#include "settings.h"
 
 #define PATH_SETTLE_MS 10 // the audio path switched, silence into the FIFO, before the amplifier goes on
 #define AMP_START_MS   10 // the amplifier on before the sound: it plays at once (measured 2026-12-09: a 600 ms
@@ -64,6 +65,84 @@
 #define BLOCK          (MODEM_BEEP_BLOCK / 2) // samples a block
 
 enum { OFF, PATH, AMP, PLAY, STOP }; // the task's states
+
+// The receive AGC (settings.dmr_rx_agc, Sound options' Rx AGC) on the software receivers' voice (YSF, D-STAR, M17,
+// NXDN, software DMR), as DMR's (dmr_sound.c refill()) with its numbers: per span of 80 samples (DMR's buffer) its
+// peak, the average of the peaks louder than a kerchunk over AGC_WINDOW spans; every AGC_EVERY spans the gain makes
+// that average the default peak, times the setting's factor, at most AGC_GAIN_MAX; a block that would go past
+// AGC_CLIP gets less gain at once. Back to the default at each call. DMR's (dmr_sound.c) has the same numbers.
+#define AGC_SPAN         80
+#define AGC_DEFAULT_PEAK 2000
+#define AGC_WINDOW       30 // 0.3 s (DMR's was 100, 1 s: too slow to follow a new talker)
+#define AGC_KERCHUNK     200
+#define AGC_EVERY        4     // 40 ms
+#define AGC_CLIP         30000 // the attack: a block whose peak the gain would take past it gets less at once
+#define AGC_GAIN_MAX     32
+#define AGC_GAIN_ONE     256 // the gain in 1 / 256
+#define AGC_SETTINGS     8
+static const uint8_t agc_factors[AGC_SETTINGS] = {1, 2, 4, 8, 16, 32, 64, 128};
+static int32_t agc_average; // x AGC_WINDOW
+static int32_t agc_gain;
+static int32_t agc_peak; // of the span going on
+static uint32_t agc_samples, agc_spans;
+
+static int32_t agc_gain_of(uint8_t agc)
+{
+    int32_t g = ((AGC_DEFAULT_PEAK * AGC_WINDOW * AGC_GAIN_ONE) / agc_average) * agc_factors[agc - 1];
+    return (g > (AGC_GAIN_MAX * AGC_GAIN_ONE)) ? (AGC_GAIN_MAX * AGC_GAIN_ONE) : g;
+}
+
+static void agc_reset(void)
+{
+    uint8_t agc = settings.dmr_rx_agc;
+
+    agc_average = AGC_DEFAULT_PEAK * AGC_WINDOW;
+    agc_gain = ((agc != 0) && (agc <= AGC_SETTINGS)) ? agc_gain_of(agc) : AGC_GAIN_ONE;
+    agc_peak = 0;
+    agc_samples = 0;
+    agc_spans = 0;
+}
+
+static void agc_block(int16_t *x, int n)
+{
+    uint8_t agc = settings.dmr_rx_agc;
+    bool on = (agc != 0) && (agc <= AGC_SETTINGS);
+
+    if (on) { // the attack, before the block is played
+        int32_t top = 0;
+        for (int i = 0; i < n; i++) {
+            int32_t m = (x[i] < 0) ? -(int32_t)x[i] : x[i];
+            top = (m > top) ? m : top;
+        }
+        if ((top > 0) && (((top * agc_gain) / AGC_GAIN_ONE) > AGC_CLIP)) {
+            agc_gain = (AGC_CLIP * AGC_GAIN_ONE) / top;
+        }
+    }
+    for (int i = 0; i < n; i++) {
+        int32_t s = x[i];
+        int32_t m = (s < 0) ? -s : s;
+        if (m > agc_peak) {
+            agc_peak = m;
+        }
+        if (on) {
+            s = (s * agc_gain) / AGC_GAIN_ONE;
+            x[i] = (int16_t)((s > 32767) ? 32767 : ((s < -32768) ? -32768 : s));
+        }
+    }
+    agc_samples += (uint32_t)n;
+    if (agc_samples < AGC_SPAN) {
+        return;
+    }
+    agc_samples = 0;
+    if (agc_peak > AGC_KERCHUNK) {
+        agc_average += agc_peak - (agc_average / AGC_WINDOW);
+    }
+    agc_peak = 0;
+    agc_spans++;
+    if (on && ((agc_spans % AGC_EVERY) == 0) && (agc_average > 0)) {
+        agc_gain = agc_gain_of(agc);
+    }
+}
 
 static StaticTask_t feed_tcb;
 static StackType_t feed_stack[192];
@@ -167,6 +246,9 @@ static bool voice_block(int16_t *x)
     if (cfg.tap) {
         cfg.tap(frame, BLOCK);
     }
+    if (cfg.agc) {
+        agc_block(x, BLOCK); // after the tap: what it records stays as decoded
+    }
     count(cfg.writes);
     pcm_pos += BLOCK;
     if (pcm_pos >= frame_samples) {
@@ -248,6 +330,7 @@ static void feed_task(void *arg)
             } else if (wanted && !voice_out) { // the voice begins (the amplifier on already)
                 voice_out = true;
                 first_block = true;
+                agc_reset();
             }
             amps(want_voice, want_beep);
             write_block(true);

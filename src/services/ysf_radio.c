@@ -307,6 +307,7 @@ static const voice_play_cfg_t play_cfg = {
     .start = PLAY_START,
     .start_ms = PLAY_START_MS,
     .underruns = &ysf_radio_stats.underruns,
+    .agc = true,
 };
 
 /* ---- transmit ---- */

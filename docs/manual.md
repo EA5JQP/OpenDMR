@@ -537,7 +537,7 @@ RAS 中继台要把「DMR校验」设为「关」：它的 LC CRC 用密钥计�
 | DMR话筒 / FM话筒 | 两种模式各自的话筒增益 |
 | 声控门限 / 声控拖尾 | VOX：0 = 关，数字越小越灵敏；说完后再发多久 |
 | 提示 | 静音（按键音和提示音都不响）/ 提示音 / 无按键音（只关按键音，提示音照响）；还没有语音提示 |
-| DMR接收AGC | DMR 接收的自动增益（关 / 0 ~ 21 dB） |
+| 接收AGC (Rx AGC) | 数字语音接收的自动增益：DMR、P25、YSF、D-STAR、M17、NXDN（关 / Very soft / Soft / Medium / Loud / Max：语音被调平到的响度；多数情况用 Loud，Max 接近削波）；FM 不处理 |
 
 <img src="manual/zh/fm-tx-tones.png" alt="FM 发射提示音">
 
