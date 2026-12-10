@@ -192,6 +192,7 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_PREDICTING] = "Predicting",
     [TEXT_MAXIMUM] = "Max",
     [TEXT_SATELLITE_SHORT] = "Sat",
+    [TEXT_SAT_FILTER_ELEVATION] = "Sat filter elevation",
     [TEXT_LOCAL] = "Local",
     [TEXT_UTC] = "UTC",
     [TEXT_SYMBOLS] = "NSEW",
