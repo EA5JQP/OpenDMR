@@ -264,8 +264,8 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
   the status bar).
 - **GPS**: a DN / V-D1 call that carries a position shows the distance and direction in the middle of the call panel,
   under the callsign (its coordinates when ours is not known), and in Last heard. On transmit, with `YSF` on in the
-  APRS options and the APRS beaconing on (SK1 + 1), a DN call carries our position; without a position or with the
-  option off it is as before. VW carries no GPS.
+  APRS options, the APRS beaconing on (SK1 + 1) and an APRS configuration on the channel, a DN call carries our
+  position; without a position, without the configuration, or with the option off it is as before. VW carries no GPS.
 - Received by software demodulation as P25; transmitted with our own AMBE+2 encoder at YSF's +-2.7 kHz deviation. Tested
   with an MMDVM hotspot (it decodes our transmissions at 0.1 - 0.2 % BER) and with real Yaesu FTM-400D recordings.
 - The CPS does not support YSF channels yet: use the VFO, or set a channel's mode to YSF in its details on the radio.
@@ -755,8 +755,8 @@ Once the stock sector is back (a backup written back, for example), it is used a
   position goes to an APRS gateway as an LRRP data report, without retuning, on the channel's own timeslot and colour
   code; it waits for a free channel first (2 s at most), and a PTT pressed while it is sent waits for it, then the
   voice goes out. The radio needs its DMR ID. YSF: on a YSF channel a short position burst without voice (DN, FT=7),
-  which an MMDVM/YSFGateway uploads per its APRS settings; independent of the `YSF` option above (the position in
-  voice calls). Both: AFSK and DMR, as before YSF came. All: AFSK plus the channel's own digital path (DMR LRRP on a DMR channel, the YSF burst on a YSF
+  which an MMDVM/YSFGateway uploads per its APRS settings; a PTT pressed while it goes out cuts it short and the voice
+  goes out. Independent of the `YSF` option above (the position in voice calls). Both: AFSK and DMR, as before YSF came. All: AFSK plus the channel's own digital path (DMR LRRP on a DMR channel, the YSF burst on a YSF
   channel); a channel sends only its own digital mode, not DMR and YSF at once. On a DMR channel with a beacon
   frequency the AFSK beacon goes first, then the LRRP report; on a YSF channel the AFSK beacon (when it has a
   frequency) and then the YSF burst.

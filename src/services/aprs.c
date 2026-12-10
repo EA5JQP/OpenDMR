@@ -1221,6 +1221,17 @@ bool aprs_is_active(void)
     return (aprs.s.mode != MODE_OFF) && aprs.enabled;
 }
 
+// The selected channel names an APRS configuration: the same opt-in the beacon uses. Read from the channel, so a
+// voice transmission just after a channel change sees it even before aprs_tick() has reset the configuration.
+bool aprs_channel_has_config(void)
+{
+    codeplug_channel_t channel;
+    codeplug_aprs_config_t config;
+
+    return radio_get_channel(&channel) && (channel.aprs_config_index != 0) &&
+           codeplug_get_aprs_config(channel.aprs_config_index, &config);
+}
+
 void aprs_toggle(void)
 {
     toggle_asked = true;

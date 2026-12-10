@@ -463,12 +463,15 @@ static void transmit(void)
 static const afrx_ops_t ops;
 static uint8_t dtmf_seq[CODEPLUG_DTMF_CODE_LENGTH];
 static uint8_t dtmf_len;
-static volatile bool dtmf_pending;
+
+// The one-shot transmission pending, if any: DTMF or GPS. One value, claimed in a critical section, so two tasks
+// asking at once cannot both pass the check and leave one of the two pending forever.
+enum { DATA_NONE, DATA_DTMF, DATA_GPS };
+static volatile uint8_t data_pending = DATA_NONE;
 
 // A YSF position beacon: one short DN transmission (no voice) with the DT1/DT2 fields. The
 // position is encoded when asked for, so it is the one the operator saw.
 static uint8_t gps_dt[YSF_GPS_DT_LEN];
-static volatile bool gps_pending;
 static volatile bool gps_ok;
 
 // The gateway needs the same symbol in at least three consecutive slices (CDTMF::decodeVDMode2Slice()) and a
@@ -502,12 +505,27 @@ static void dtmf_put_frame(const uint8_t *dibits)
 
 static void gps_data(void);
 
+// The pending transmission claimed, or false: DTMF or GPS already pending (the check and the set under one lock).
+// The receiver is checked here too: a request that raced with ysf_radio_stop() must not leave a claim behind.
+static bool data_claim(uint8_t what)
+{
+    bool claimed = false;
+
+    taskENTER_CRITICAL();
+    if ((data_pending == DATA_NONE) && afrx_running(&ops)) {
+        data_pending = what;
+        claimed = true;
+    }
+    taskEXIT_CRITICAL();
+    return claimed;
+}
+
 static void dtmf_data(void)
 {
     uint8_t length = dtmf_len;
 
     if (length == 0) {
-        dtmf_pending = false;
+        data_pending = DATA_NONE;
         return;
     }
     afrx_fifo_prepare(ysf_tx_dev);
@@ -584,20 +602,25 @@ static void dtmf_data(void)
 
 done:
     afrx_fifo_finish(dtmf_keyed);
-    dtmf_pending = false;
+    data_pending = DATA_NONE;
 }
 
 /* A position beacon: two DN cycles of silence with DT1/DT2 in FN6/FN7, so a receiver that joins
    late still gets one, then the terminator. Sent through the afrx task like the DTMF room command
-   (the receiver is stopped first, the transmitter keyed when the FIFO is full). */
+   (the receiver is stopped first, the transmitter keyed when the FIFO is full). A PTT pressed while
+   it goes out cuts it short: the operator talks, the beacon stops being sent. */
 static void gps_data(void)
 {
     static const uint8_t silence[5][9] = {{0}};
 
+    gps_ok = false;
+    if (afrx_ptt_held()) { // the operator's PTT came in before the beacon started: it is not sent
+        data_pending = DATA_NONE;
+        return;
+    }
     afrx_fifo_prepare(ysf_tx_dev);
     dtmf_keyed = false;
     dtmf_abort = false;
-    gps_ok = false;
 
     char src[16];
     codeplug_get_radio_name(src);
@@ -607,8 +630,13 @@ static void gps_data(void)
                     .sc = (uint8_t)(tx_dgid & 0x7F)};
 
     uint32_t lead = (ysf_tx_lead > TX_LEAD_MAX) ? TX_LEAD_MAX : ysf_tx_lead;
-    while (lead > 0) {
+    while ((lead > 0) && !dtmf_abort) {
         uint32_t k = (lead > YSF_FRAME_DIBITS) ? YSF_FRAME_DIBITS : lead;
+
+        if (afrx_ptt_held()) {
+            dtmf_abort = true; // the PTT cut in before the beacon was keyed
+            break;
+        }
         while (p25_phy_tx_room() < YSF_FRAME_DIBITS + 144) {
             vTaskDelay(pdMS_TO_TICKS(2));
         }
@@ -616,15 +644,18 @@ static void gps_data(void)
         p25_phy_tx_put(tx_dibits, (int)k);
         lead -= k;
     }
-    ysf_tx_hc_tc(&f, YSF_FI_HC, dst, src, tx_dibits);
-    dtmf_put_frame(tx_dibits);
-    bool started = dtmf_keyed;
-    if (!started) {
-        started = afrx_fifo_key(ysf_tx_low_power != 0);
-        if (started) {
-            dtmf_keyed = true;
-        } else {
-            dtmf_abort = true;
+    bool started = false;
+    if (!dtmf_abort) {
+        ysf_tx_hc_tc(&f, YSF_FI_HC, dst, src, tx_dibits);
+        dtmf_put_frame(tx_dibits);
+        started = dtmf_keyed;
+        if (!started) {
+            started = afrx_fifo_key(ysf_tx_low_power != 0);
+            if (started) {
+                dtmf_keyed = true;
+            } else {
+                dtmf_abort = true;
+            }
         }
     }
 
@@ -632,6 +663,10 @@ static void gps_data(void)
         for (int fn = 0; (fn < 8) && !dtmf_abort; fn++) {
             uint8_t dch[10];
 
+            if (afrx_ptt_held()) { // the operator talks: stop the beacon at once
+                dtmf_abort = true;
+                break;
+            }
             f.fn = (uint8_t)fn;
             ysf_vd2_dch_data(fn, dst, src, YSF_RADIO_ID, (fn == 6) ? gps_dt : NULL, (fn == 7) ? gps_dt + 10 : NULL,
                              dch);
@@ -645,17 +680,17 @@ static void gps_data(void)
     }
     afrx_fifo_finish(started);
     gps_ok = started && !dtmf_abort;
-    gps_pending = false;
+    data_pending = DATA_NONE;
 }
 
 // The afrx data callback: one of the one-shot transmissions.
 static void data(void)
 {
-    if (gps_pending) {
+    if (data_pending == DATA_GPS) {
         gps_data();
-        return;
+    } else if (data_pending == DATA_DTMF) {
+        dtmf_data();
     }
-    dtmf_data();
 }
 
 bool ysf_radio_send_dtmf(const uint8_t *code)
@@ -668,7 +703,7 @@ bool ysf_radio_send_dtmf(const uint8_t *code)
     while ((length < CODEPLUG_DTMF_CODE_LENGTH) && (code[length] != 0xFF)) {
         length++;
     }
-    if ((length == 0) || dtmf_pending || gps_pending || afrx_transmitting() || !afrx_running(&ops)) {
+    if ((length == 0) || afrx_transmitting() || !afrx_running(&ops)) {
         return false;
     }
     char name[9];
@@ -676,27 +711,22 @@ bool ysf_radio_send_dtmf(const uint8_t *code)
     if (!codeplug_name_is_callsign(name)) {
         return false; // sent from the radio name: none to send from
     }
+    if (!data_claim(DATA_DTMF)) {
+        return false; // a DTMF or GPS transmission is already pending
+    }
     for (uint8_t i = 0; i < length; i++) {
-        dtmf_seq[i] = (uint8_t)(code[i] & 0x0F);
+        dtmf_seq[i] = (uint8_t)(code[i] & 0x0F); // after the claim: a second request must not change this command
     }
     dtmf_len = length;
-    dtmf_pending = true;
     afrx_data();
     return true;
-}
-
-bool ysf_radio_gps_available(void)
-{
-    int32_t lat;
-    int32_t lon;
-    uint8_t encoded[YSF_GPS_DT_LEN];
-
-    return position_own(&lat, &lon) && ((lat != 0) || (lon != 0)) && ysf_gps_encode(lat, lon, encoded);
 }
 
 bool ysf_radio_send_gps_position(int32_t latitude_e5, int32_t longitude_e5)
 {
-    if (gps_pending || dtmf_pending || afrx_transmitting() || !afrx_running(&ops)) {
+    uint8_t encoded[YSF_GPS_DT_LEN];
+
+    if (afrx_transmitting() || !afrx_running(&ops)) {
         return false;
     }
     char name[9];
@@ -704,26 +734,21 @@ bool ysf_radio_send_gps_position(int32_t latitude_e5, int32_t longitude_e5)
     if (!codeplug_name_is_callsign(name)) {
         return false; // sent from the radio name: none to send from
     }
-    if (((latitude_e5 == 0) && (longitude_e5 == 0)) || !ysf_gps_encode(latitude_e5, longitude_e5, gps_dt)) {
+    if (((latitude_e5 == 0) && (longitude_e5 == 0)) || !ysf_gps_encode(latitude_e5, longitude_e5, encoded)) {
         return false;
     }
+    if (!data_claim(DATA_GPS)) {
+        return false; // a DTMF or GPS transmission is already pending
+    }
+    memcpy(gps_dt, encoded, sizeof(gps_dt)); // after the claim: a second request must not change this beacon
     gps_ok = false;
-    gps_pending = true;
     afrx_data();
     return true;
 }
 
-bool ysf_radio_send_gps(void)
-{
-    int32_t lat;
-    int32_t lon;
-
-    return position_own(&lat, &lon) && ysf_radio_send_gps_position(lat, lon);
-}
-
 bool ysf_radio_gps_busy(void)
 {
-    return gps_pending;
+    return data_pending == DATA_GPS;
 }
 
 bool ysf_radio_gps_ok(void)
@@ -793,6 +818,9 @@ static const afrx_ops_t ops = {
 void ysf_radio_start(void)
 {
     if (afrx_start(&ops)) {
+        taskENTER_CRITICAL();
+        data_pending = DATA_NONE;
+        taskEXIT_CRITICAL();
         heard = false;
     }
 }
@@ -803,8 +831,9 @@ void ysf_radio_stop(void)
         return;
     }
     afrx_stop();
-    dtmf_pending = false; // asked, not sent: dropped
-    gps_pending = false;
+    taskENTER_CRITICAL();
+    data_pending = DATA_NONE; // asked, not sent: dropped
+    taskEXIT_CRITICAL();
     gps_ok = false;
     call.active = false;
     call_publish();
