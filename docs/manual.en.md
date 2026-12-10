@@ -220,7 +220,9 @@ end of the call (a terminator, or about 0.4 s without voice) it goes back to the
 transmitting on the system. Standard messages only (vendor grants such as Motorola's are not followed), no Phase 2
 (TDMA). Not while scanning or changing channels. Channels and the VFO both work. **\*** during a followed call locks its talk group out of trunk following
 (the call ends): short until power off, held for good (up to 32 each, on every P25 system); they are listed in
-Scan lockouts. While the control channel is heard (control data decoded within the last
+Scan lockouts. **P25 TG hold** (a key action, no keys by default: set it in Key settings) during a followed call holds
+its talk group: only its calls are followed, the other talk groups' grants are ignored, and `HOLD` shows in place of
+`CC`. The same key again releases it; it also ends on another channel. While the control channel is heard (control data decoded within the last
 second) `CC` shows before the NAC on the talk group line; no `CC`: the frequency or the NAC is wrong, or the signal is
 too weak. During a call followed, the status bar shows the voice channel's frequency (e.g. `432.5000`).
 

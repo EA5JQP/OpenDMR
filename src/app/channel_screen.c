@@ -754,6 +754,9 @@ static bool do_action(keymap_action_t action)
         case KEYMAP_LOCK:
             lock_screen_lock(true, lock_screen_is_ptt_locked());
             return true;
+        case KEYMAP_P25_HOLD:
+            (void)lockouts_hold_followed_group();
+            return true;
         case KEYMAP_MONITOR:
         case KEYMAP_MONITOR_HOLD: {
             bool on = (action == KEYMAP_MONITOR) ? !radio_monitoring() : keymap_held();
@@ -1015,7 +1018,7 @@ static void draw(void)
     char freq[24];
     char tx_freq[24];
     char line[24];
-    char cc_text[16];
+    char cc_text[20];
     char detail[24];
     char squelch[24];
     scan_card_t scan_card;
@@ -1125,8 +1128,9 @@ static void draw(void)
         char nac[12];
 
         codeplug_text_nac(codeplug_p25_nac(&channel), nac, sizeof(nac));
-        // "CC": trunk following, the control channel heard (p25_radio_control_heard())
-        snprintf(cc_text, sizeof(cc_text), "%s%s", p25_radio_control_heard() ? "CC  " : "", nac);
+        // "CC": trunk following, the control channel heard (p25_radio_control_heard()); "HOLD": a talk group held
+        snprintf(cc_text, sizeof(cc_text), "%s%s",
+                 (p25_radio_held_group() != 0) ? "HOLD  " : (p25_radio_control_heard() ? "CC  " : ""), nac);
         panel.line_icon = ICONS_TALKGROUP;
         panel.line_right = cc_text;
         if (target.id != 0) {
