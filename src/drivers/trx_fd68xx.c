@@ -94,14 +94,16 @@ static struct {
 
 // The demodulator (BK4819: 0x47 bits 11:8 the AF output), as RADIO_SetModulation() of the UV-K5 firmware (egzumer):
 // FM 1, AM 7, USB 5 ("baseband 2") with the IF at 0, the chip then a product detector. LSB is the same setting: with
-// the IF at 0 both sidebands come through, the tuning picks one (fagci's firmware does the same). The AFC off in every
-// mode (fd68xx_set_demod()).
+// the IF at 0 both sidebands come through, the tuning picks one (fagci's firmware does the same). The AFC: on in FM, off
+// in AM and SSB (fd68xx_set_demod()).
 #define AF_FM     0x1
 #define AF_AM     0x7
 #define AF_SSB    0x5
 #define REG_IF    0x3D
 #define REG_AFC   0x73
 #define AFC_OFF   0x0010
+#define AFC_RANGE 0x3800 // bits 13:11: 000 2.2 kHz .. 111 188 Hz (FD6818 manual "AFC 设置")
+#define AFC_550   0x2000 // 100
 
 #define CTCSS_SCALE 20649 // register = Hz * 20.64888 (the DCS bit rate 134.4 Hz is 0x0AD7)
 #define DCS_TONE    0x0AD7
@@ -209,13 +211,15 @@ void fd68xx_set_demod(trx_demod_t new_demod)
     af_on = (uint16_t)(AF_MUTED | ((am ? AF_AM : ((new_demod == TRX_DEMOD_SSB) ? AF_SSB : AF_FM)) << 8));
     trx_spi_write(REG_AF, AF_MUTED);
     trx_spi_write(REG_IF, (new_demod == TRX_DEMOD_SSB) ? 0 : if_default);
-    // The AFC off in every mode, as the FD6818 manual says with a TCXO ("AFC 设置"; the radio's is calibrated). On, with
-    // the transmitter a little off frequency, its loop hunted at 15 - 30 Hz (0x0C bit 8 afc_rail stayed 0), heard in FM
-    // as a low "du du du" (the discriminator: that tone and its harmonics 20 - 34 dB over the noise; none with it off).
-    // Its speed can't be set, only its range (bits 13:11, 2.2 kHz here); a weak M17 signal 800 Hz off lost whole
-    // transmissions with it on. Off, DMR, P25, NXDN and M17 at -116 dBm and 0 / +-300 Hz received as well or better
-    // (2026-11-21).
-    trx_spi_write(REG_AFC, (uint16_t)(trx_spi_read(REG_AFC) | AFC_OFF));
+    // The AFC: on, its range (bits 13:11) at 550 Hz, for FM and every digital mode; off in AM and SSB (no carrier to
+    // follow: it would chase the voice). The chip starts at 2.2 kHz (0x4682 here, the stock firmware and RadioFoundry
+    // keep it), whose loop runs away with a strong signal 2 kHz or more off: the discriminator x100, a 100 Hz buzz
+    // heard in FM as "du du du" (#115: that is why it was off). At 550 Hz (the stock FD6818B firmware's 0x6681) it
+    // stays still up to 3.5 kHz off, and DMR / M17 at -114 dBm 1.5 - 2 kHz off decode, where off they don't (#399,
+    // 2026-12-09: a repeater 2.5 kHz off). The bits read act more as the loop's step than as a limit.
+    uint16_t afc = (uint16_t)(trx_spi_read(REG_AFC) & ~(AFC_RANGE | AFC_OFF));
+
+    trx_spi_write(REG_AFC, (uint16_t)(afc | ((new_demod == TRX_DEMOD_FM) ? AFC_550 : AFC_OFF)));
     trx_spi_write(0x31, (uint16_t)(trx_spi_read(0x31) & ~1u));
     trx_spi_write(0x2B, 0xC000);
     trx_spi_write(0x2F, reg_2f_default);
