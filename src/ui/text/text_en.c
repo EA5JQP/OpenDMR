@@ -440,6 +440,7 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_APRS_SEND_NOW] = "Send beacon now",
     [TEXT_APRS_SEND_VIA] = "Send via",
     [TEXT_APRS_GATEWAY] = "Gateway",
+    [TEXT_YSF_GPS] = "YSF",
     [TEXT_NXDN_ID] = "NXDN ID",
     [TEXT_BOOT_PIN] = "Power-on PIN",
     [TEXT_LOCK_PIN] = "Lock PIN",
