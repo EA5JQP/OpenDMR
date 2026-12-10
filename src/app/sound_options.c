@@ -40,8 +40,7 @@
 #include "options.h"
 #include "sound.h"
 
-#define TIMEOUT_BEEP_MAX     4 // 5 s units
-#define TIMEOUT_BEEP_UNIT_S  5
+#define TIMEOUT_BEEP_ON 2 // the value kept for on (settings.c default)
 #define BEEP_VOLUME_ZERO     2 // divider: (2 - divider) x 3 dB, from +6 dB (0) to -24 dB (10)
 #define BEEP_VOLUME_MAX      10
 #define BEEP_VOLUME_DB_STEP  3
@@ -83,29 +82,30 @@ static void format_text(text_id_t id, char *buffer, size_t size)
     snprintf(buffer, size, "%s", text(id));
 }
 
-/* Timeout beep: 5 s units before the end of the transmit timeout; 0: none */
+/* Timeout beep: on / off (the last seconds of the transmit timeout beep); the byte is kept, 0: off */
 
 static void timeout_beep_format(char *buffer, size_t size)
 {
-    if (silent() || (settings.tx_timeout_beep_x5_secs == 0)) {
+    if (silent()) {
         format_text(TEXT_N_A, buffer, size);
     } else {
-        snprintf(buffer, size, "%ds", settings.tx_timeout_beep_x5_secs * TIMEOUT_BEEP_UNIT_S);
+        format_text((settings.tx_timeout_beep_x5_secs != 0) ? TEXT_ON : TEXT_OFF, buffer, size);
     }
 }
 
 static void timeout_beep_change(int direction, uint8_t modifiers)
 {
+    (void)direction;
     (void)modifiers;
     if (!silent()) {
-        settings.tx_timeout_beep_x5_secs =
-            (uint8_t)CLAMP(settings.tx_timeout_beep_x5_secs + direction, 0, TIMEOUT_BEEP_MAX);
+        settings.tx_timeout_beep_x5_secs = (settings.tx_timeout_beep_x5_secs != 0) ? 0 : TIMEOUT_BEEP_ON;
     }
 }
 
 static const ui_custom_t timeout_beep = {
     .format = timeout_beep_format,
     .change = timeout_beep_change,
+    .is_bool = true,
 };
 
 /* Beep volume: a divider, so up is a smaller one */
