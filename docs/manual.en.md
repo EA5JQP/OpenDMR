@@ -106,6 +106,9 @@ Colours mean something: green = receive, red = transmit, the highlight colour = 
 (low battery, scan, timeout near). The colours themselves come from the theme (Display options → Theme); the
 screenshots here are in Deep sea.
 
+The low battery warning starts at 6.7 V (it clears at 6.9 V), before the battery runs out: a "LOW BATTERY !!!"
+notice and a beep every 2 minutes.
+
 ---
 
 ## 3. Channel mode
@@ -189,8 +192,9 @@ the 2nd to 4th decimals, 25 kHz the 2nd and 3rd, 6.25 kHz the 3rd to 5th, 5 and 
 **AM, USB and LSB are receive only** (the RF chip can only transmit FM): the bottom bar shows `Rx Only`, and the PTT
 shows "Switch to FM or DMR". AM's squelch goes by the noise, as FM's, and its gain follows the signal, so a strong
 station doesn't overdrive it; USB's and LSB's by the signal strength (0 %: always open), closing after the signal stayed
-under it for 0.5 s, so the pauses in speech don't cut the audio. In USB and LSB the knob
-tunes 100 Hz a click; tune to the suppressed carrier (e.g. 144.300 MHz), then a little either way until the voice sounds
+under it for 0.5 s, so the pauses in speech don't cut the audio. In USB and LSB the step
+(Channel details, Step) has its own choices, 0.1 / 0.5 / 1 / 2.5 / 5 / 6.25 / 9 / 10 kHz, 100 Hz after the mode was switched to
+USB or LSB; tune to the suppressed carrier (e.g. 144.300 MHz), then a little either way until the voice sounds
 right. The mode is kept with the channel and the VFO; the CPS sees such a channel as analog.
 
 **108 – 137 MHz (aviation) is receive only**, in any mode: set AM (SK1 + \*) to listen. The radio's front end is made for
@@ -261,6 +265,10 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
   received shows the caller's callsign in large letters (joining a call late: the callsign after about half a second).
 - **Receive**: DN (V/D mode 2) and V/D mode 1 are played. VW (full rate voice, IMBE) is shown but not played (`VW` on
   the status bar).
+- **GPS**: a DN / V-D1 call that carries a position shows the distance and direction in the middle of the call panel,
+  under the callsign (its coordinates when ours is not known), and in Last heard. On transmit, with `YSF` on in the
+  APRS options, the APRS beaconing on (SK1 + 1) and an APRS configuration on the channel, a DN call carries our
+  position; without a position, without the configuration, or with the option off it is as before. VW carries no GPS.
 - Received by software demodulation as P25; transmitted with our own AMBE+2 encoder at YSF's +-2.7 kHz deviation. Tested
   with an MMDVM hotspot (it decodes our transmissions at 0.1 - 0.2 % BER) and with real Yaesu FTM-400D recordings.
 - The CPS does not support YSF channels yet: use the VFO, or set a channel's mode to YSF in its details on the radio.
@@ -354,6 +362,8 @@ While transmitting:
 - **PTT latch** (Radio options): the transmission goes on after the PTT is released; another press of the PTT (or
   RED) ends it. Only on a channel with a TX timeout (TOT), so it never transmits without end, and the timeout ends it;
   not for VOX.
+- With a transmit timeout (TOT), the last 5 seconds beep once a second (Sound options → Timeout beep; not muted by
+  No Keys).
 
 ---
 
@@ -631,7 +641,7 @@ these settings.**
 | Filter time | After a DMR talk group is heard, only that one is heard for this long |
 | Scan delay, Scan dwell, Scan mode, Scan On Boot | See [7](#7-scanning) |
 | Boot screen | Boot screen and boot melody at power on (off by default: straight to the main screen) |
-| VHF / 220 / UHF Squelch | Default squelch of the channels of each band |
+| VHF / 220 / UHF Squelch | Default squelch of the channels of each band (50 % on a new radio; 0 % always open, 10 % opens on a very weak signal, 60 % and above hold strong signals only, 65 to 100 % are the same tightest level) |
 | PTT latch | One press of the PTT starts transmitting, another one stops; needs the channel's TOT |
 | Allow PC | Off / On / PTT (a private call heard: the PTT calls back) |
 | Default Power | Power of a new channel and of a VFO used the first time (each keeps its own after), and of old channels set to "radio" |
@@ -639,6 +649,7 @@ these settings.**
 | User Power | PA drive of the "user" power level (+W-), 0 - 4100 (steps of 10 with SK2 held) |
 | DMR crc | Off: DMR data CRC errors are ignored |
 | DMR SMS format | The format DMR messages are sent in, see [Messages](#messages) |
+| SSB TX | On: USB / LSB channels transmit (a test: the other sideband is not suppressed far enough yet). Off again at every power on |
 
 RAS repeaters need `DMR crc = Off`: their LC CRC is computed with a secret key, so the standard check fails on purpose.
 The FEC still runs; only the final CRC check is skipped.
@@ -687,7 +698,7 @@ each in the source (`src/graphics/themes/`).
 
 | Row | |
 |---|---|
-| Timeout beep | Seconds before the transmit timeout when the warning starts |
+| Timeout beep | On: the last 5 seconds of a transmit timeout (TOT) beep once a second, not muted by No Keys |
 | Beep vol | Volume of the key beeps and other beeps |
 | DMR beep | DMR transmit start / stop beeps |
 | RX beep | Beeps on receive: None / Carrier (when it ends) / Talker (when a DMR talker ends) / Talker+start (when it starts too) / Both (carrier and talker) / All |
@@ -695,7 +706,7 @@ each in the source (`src/graphics/themes/`).
 | DMR mic / FM mic | Microphone gain of each mode |
 | VOX Thres. / VOX Tail | VOX: 0 = off, smaller is more sensitive; how long it keeps transmitting after you stop |
 | Prompt | Silent (no key beeps, no prompt beeps) / Beep / No Keys (key beeps off, prompts still beep); no voice prompts yet |
-| DMR Rx AGC | Automatic gain of DMR receive (off / 0 – 21 dB) |
+| Rx AGC | Automatic gain of digital voice receive: DMR, P25, YSF, D-STAR, M17, NXDN (Off / Very soft / Soft / Medium / Loud / Max: how loud it levels the voice; Loud suits most, Max is at the edge of clipping); FM is not processed |
 
 <img src="manual/en/fm-tx-tones.png" alt="FM Tx tones">
 
@@ -752,11 +763,15 @@ Once the stock sector is back (a backup written back, for example), it is used a
 - "Transmit QSY" (in the APRS configuration, in the CPS): the beacon's comment begins with the channel's voice
   frequency, its Tx tone and offset, e.g. "146.520MHz T100 +000" (Toff: no tone; lower case on a narrow channel),
   which aprs.fi and APRS radios read as the frequency to call you on.
-- Send via: **AFSK** (the default: the FM beacon above) / **DMR** / **Both**. DMR: on a DMR channel the position goes
-  to an APRS gateway as an LRRP data report, without retuning, on the channel's own timeslot and colour code; it waits
-  for a free channel first (2 s at most), and a PTT pressed while it is sent waits for it, then the voice goes out. The
-  radio needs its DMR ID. Both: each path the channel can take; on a DMR channel with a beacon frequency the AFSK
-  beacon goes first, then the LRRP report.
+- Send via: **AFSK** (the default: the FM beacon above) / **DMR** / **Both** / **YSF** / **All**. DMR: on a DMR channel the
+  position goes to an APRS gateway as an LRRP data report, without retuning, on the channel's own timeslot and colour
+  code; it waits for a free channel first (2 s at most), and a PTT pressed while it is sent waits for it, then the
+  voice goes out. The radio needs its DMR ID. YSF: on a YSF channel a short position burst without voice (DN, FT=7),
+  which an MMDVM/YSFGateway uploads per its APRS settings; a PTT pressed while it goes out cuts it short and the voice
+  goes out. Independent of the `YSF` option above (the position in voice calls). Both: AFSK and DMR, as before YSF came. All: AFSK plus the channel's own digital path (DMR LRRP on a DMR channel, the YSF burst on a YSF
+  channel); a channel sends only its own digital mode, not DMR and YSF at once. On a DMR channel with a beacon
+  frequency the AFSK beacon goes first, then the LRRP report; on a YSF channel the AFSK beacon (when it has a
+  frequency) and then the YSF burst.
 - Gateway: the DMR ID of the gateway that receives the LRRP reports, 222999 by default (BrandMeister's APRS gateway);
   the menu key opens the number entry.
 - Send via and the gateway are kept in the radio, not in the CPS's settings. Sending over DMR is still experimental: a
@@ -872,6 +887,7 @@ firmware: see the README.
 - NXDN: NXDN48 simplex in clear only (no NXDN96, trunking or encryption); a caller shows as its ID, there is no NXDN
   ID to callsign database yet.
 - M17: simplex voice and text messages only (no other packet data, no encryption), always to ALL; the voice is duller than DMR / NXDN (Codec 2 3200).
-- YSF: DN (V/D mode 2) simplex voice only, always to ALL; VW (full rate) is shown, not played; no Wires-X, GPS, pictures or other data.
+- YSF: DN (V/D mode 2) simplex voice only, always to ALL; VW (full rate) is shown, not played; no Wires-X, pictures or
+  other data. GPS rides in DN / V-D1 calls only (VW has none); the transmit side has not been tested with a Yaesu radio.
 - D-STAR: voice and the message (no GPS / D-PRS, fast data); one repeater (the CPS's General page); YOUR set in the CPS only; tone frames are not played.
 - Not fully tested on the air yet: the hotspot's CW ID, satellite passes, talkaround, distance sort.
