@@ -493,9 +493,15 @@ void aprs_rx_update(void)
     gate_reset(); // started: the switch high until a signal comes
 }
 
+// The speaker's amplifier off first, silent before the recording stops and the switch goes high: both under it were a
+// click with the squelch open, at the PTT (#394), as the gate never moves the switch under it
 void aprs_rx_stop(void)
 {
     if (rs.aprs_running) {
+        if (rs.audio_needs_amp) {
+            audio_amp(false); // the squelch's: closed by the callers after (transmit_on(), the channel's set up)
+            vTaskDelay(pdMS_TO_TICKS(APRS_GATE_AMP_STOP_MS));
+        }
         aprs_radio_stop();
         rs.aprs_running = false;
         gate_reset();
