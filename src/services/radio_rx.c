@@ -311,7 +311,9 @@ void vApplicationIdleHook(void)
 // Started or stopped as the channel and the requests want it (the radio task: set up, each receive tick)
 void aprs_rx_update(void)
 {
-    bool want = is_fm() && !rs.is_transmitting && !rs.is_scanning && !aprs_tuned_away() &&
+    // Not in a scan, but in the dual watch when it stays on the path (the 135 ms between paths too short for it)
+    bool watched = !rs.is_scanning || (rs.dual_watch && rs.dual_watch_held);
+    bool want = is_fm() && !rs.is_transmitting && watched && !aprs_tuned_away() &&
                 (aprs_rx_asked || aprs_rx_channel);
 
     if (rs.aprs_running && aprs_radio_denoise_changed()) { // the option changed: again with it
@@ -732,6 +734,11 @@ bool radio_is_scanning(void)
 void radio_set_dual_watch(bool on)
 {
     rs.dual_watch = on;
+}
+
+void radio_set_dual_watch_held(bool held)
+{
+    rs.dual_watch_held = held;
 }
 
 static bool rx_beeps(void)
