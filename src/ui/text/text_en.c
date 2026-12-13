@@ -201,6 +201,7 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_RADIO_OPTIONS] = "Radio options",
     [TEXT_AUTO_NIGHT] = "Auto night",
     [TEXT_DMR_RX_AGC] = "Rx AGC",
+    [TEXT_APRS_DENOISE] = "APRS denoise",
     [TEXT_AGC_VERY_SOFT] = "Very soft",
     [TEXT_AGC_SOFT] = "Soft",
     [TEXT_AGC_MEDIUM] = "Medium",

@@ -61,7 +61,15 @@ typedef struct {
 } aprs_radio_stats_t;
 extern volatile aprs_radio_stats_t aprs_radio_stats;
 
-bool aprs_radio_start(void); // the radio task (radio_rx.c aprs_rx_update()); false: the recording is busy
+// The radio task (radio_rx.c aprs_rx_update()); false: the recording is busy. speaker: the FM played from here
+// (aprs_radio_denoise), the whine out
+bool aprs_radio_start(bool speaker);
 void aprs_radio_stop(void);
+// The speaker's FM played from here or not (the broadcast receiver has the speaker); off: returns with the audio path
+// back. Only while running with aprs_radio_denoise
+void aprs_radio_play(bool on);
+bool aprs_radio_playing(void); // the speaker's FM from here: the modem's own FM audio left off
+bool aprs_radio_denoise_wanted(void);  // the option (Sound options' APRS denoise)
+bool aprs_radio_denoise_changed(void); // running with the option as it was: to be restarted
 
 #endif
