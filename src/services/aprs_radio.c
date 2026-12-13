@@ -27,8 +27,8 @@
  */
 
 /*
- * OpenDMR, service: the APRS receiver (#366), aprs_radio.h. The recording comes in halves of 256 samples (8 kHz,
- * every 32 ms) from afrx.c, aprs_demod.c finds the frames in it; the prototype keeps them for tools over the cable.
+ * OpenDMR, service: the APRS receiver (#366), aprs_radio.h. The recording comes from afrx.c a few samples
+ * every 1 ms (8 kHz), aprs_demod.c finds the frames in it; the prototype keeps them for tools over the cable.
  */
 
 #include <string.h>
@@ -49,13 +49,6 @@ volatile uint16_t aprs_radio_heard_len[APRS_RADIO_HEARD];
 volatile uint32_t aprs_radio_heard_n;
 
 static aprs_demod demod OVERLAY_BSS;
-static volatile uint32_t loud_halves; // halves over aprs_radio_loud
-// A half's level (its mean distance from its mean) that is audio: a quiet carrier 13 to 45, a voice 350 to 600, AFSK
-// 2400 to 3300, noise 1500 to 2700 (COM22, 2026-12-09)
-volatile uint16_t aprs_radio_loud = 150;
-volatile uint16_t aprs_radio_levels[APRS_RADIO_LEVELS]; // the last halves' levels (tests), the next at levels_n % 64
-volatile uint32_t aprs_radio_levels_n;
-
 static void heard(void *ctx, const uint8_t *frame, int length)
 {
     uint32_t k = aprs_radio_heard_n % APRS_RADIO_HEARD;
@@ -72,38 +65,11 @@ static void rx_init(void)
     aprs_radio_heard_n = 0;
 }
 
-// The half's level: its mean distance from its mean (the DC out)
-static uint16_t level(const int16_t *x, int n)
-{
-    int32_t sum = 0;
-    uint32_t distance = 0;
-
-    for (int k = 0; k < n; k++) {
-        sum += x[k];
-    }
-    int32_t mean = sum / n;
-
-    for (int k = 0; k < n; k++) {
-        int32_t d = x[k] - mean;
-
-        distance += (uint32_t)((d < 0) ? -d : d);
-    }
-    distance /= (uint32_t)n;
-    return (uint16_t)((distance > UINT16_MAX) ? UINT16_MAX : distance);
-}
-
 static void samples(int16_t *x, int n)
 {
-    uint16_t l = level(x, n);
-
-    aprs_radio_levels[aprs_radio_levels_n % APRS_RADIO_LEVELS] = l;
-    aprs_radio_levels_n++;
-    if (l >= aprs_radio_loud) {
-        loud_halves++;
-    }
     aprs_demod_samples(&demod, x, n);
     aprs_radio_stats.crc_errors = demod.crc_errors;
-    if (aprs_radio_tap_arm == 1) { // armed: from this half on
+    if (aprs_radio_tap_arm == 1) { // armed: from these samples on
         aprs_radio_tap_n = 0;
         aprs_radio_tap_arm = 2;
     }
@@ -123,6 +89,7 @@ static void samples(int16_t *x, int n)
 static const afrx_ops_t ops = {
     .bw = AFREC_BW_FLAT,
     .overlay = OVERLAY_APRS,
+    .read_parts = true, // a few samples every 1 ms: the CPU's current even, its whine in the speaker low (radio_rx.c)
     .rx_init = rx_init,
     .samples = samples,
     .stats = {
@@ -136,16 +103,6 @@ bool aprs_radio_start(void)
 {
     aprs_radio_tap_arm = 0;
     return afrx_start(&ops);
-}
-
-uint32_t aprs_radio_loud_halves(void)
-{
-    return loud_halves;
-}
-
-uint32_t aprs_radio_flag_runs(void)
-{
-    return demod.flag_runs;
 }
 
 void aprs_radio_stop(void)
