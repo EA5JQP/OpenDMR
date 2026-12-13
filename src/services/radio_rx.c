@@ -225,8 +225,9 @@ static void RAM_CODE audio_amp(bool on)
    aprs_radio.c decoding it. On the channels radio.h names: the channel's rule worked out when it is set up.
    The switch low the whole time it runs, the speaker's FM audio through the baseband too: a switch moved only when a
    signal came cut the sound of an open squelch each time (#394, a satellite's SSTV lost). The CPU's whine on that
-   line kept low by the recording read every 1 ms and the idle task's flash reads (vApplicationIdleHook()). The
-   broadcast receiver playing has the switch high (radio_broadcast_amp()): no packets meanwhile */
+   line kept low by the recording read every 1 ms and the idle task's flash reads (vApplicationIdleHook()); the speaker
+   plays the receiver's samples, what whine is left taken out (aprs_radio.c). The broadcast receiver playing has the
+   switch high (radio_broadcast_amp()): no packets meanwhile */
 
 static volatile uint8_t aprs_rx_asked; // RADIO_APRS_RX_* bits
 static bool aprs_rx_channel;           // the channel's APRS configuration beacons on it
@@ -313,6 +314,10 @@ void aprs_rx_update(void)
     bool want = is_fm() && !rs.is_transmitting && !rs.is_scanning && !aprs_tuned_away() &&
                 (aprs_rx_asked || aprs_rx_channel);
 
+    if (rs.aprs_running && aprs_radio_denoise_changed()) { // the option changed: again with it
+        aprs_rx_stop();
+    }
+
     if (want == rs.aprs_running) {
         return;
     }
@@ -320,7 +325,7 @@ void aprs_rx_update(void)
         aprs_rx_stop();
         return;
     }
-    rs.aprs_running = aprs_radio_start();
+    rs.aprs_running = aprs_radio_start(!rs.broadcast_needs_amp && !audio_sw_broadcast);
     if (rs.aprs_running) {
         bool amp = rs.audio_needs_amp; // the squelch open: its sound stops while the switch moves
 
@@ -987,7 +992,9 @@ void squelch_check(void)
     if (!rs.speaker_open && tone_ok) {
         rs.speaker_open = true;
         css_missing = 0;
-        modem_fm_audio(true);
+        if (!aprs_radio_playing()) { // else the speaker plays the APRS receiver's samples (the whine out)
+            modem_fm_audio(true);
+        }
         audio_amp(true);
         rx_beep_begin();
         post_signal();
@@ -1067,6 +1074,7 @@ void radio_beep_amp(bool on)
 void radio_broadcast_amp(bool on)
 {
     if (on && rs.has_channel && (!is_analog() || aprs_low) && !audio_sw_broadcast) {
+        aprs_radio_play(false); // the playback's path off: it holds the switch low
         if (is_analog()) {
             trx_af_out(false);
         } else {
@@ -1092,6 +1100,7 @@ void radio_broadcast_amp(bool on)
             trx_dmr_af(true);
         } else if (aprs_low && is_fm()) {
             trx_af_out(rs.has_carrier || af_out_closed());
+            aprs_radio_play(true);
         }
     }
 }
