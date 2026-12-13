@@ -236,9 +236,12 @@ static void set_dmr_id(uint32_t id)
 
 /* Values */
 
-// Tx = Rx + the next repeater shift (applyShiftOffset())
+static void find_shift(void);
+
+// Tx = Rx + the next repeater shift (applyShiftOffset()), from the offset Tx has now (a frequency typed changes it)
 static void apply_shift(int direction)
 {
+    find_shift();
     int next = shift_index + direction;
 
     if ((next < -SHIFT_MAX) || (next > SHIFT_MAX)) {
@@ -779,11 +782,12 @@ static bool handle_entry(const ui_event_t *ev)
 
 static void power_off_save(void);
 
-// The repeater shift Tx has now, when it is one of them (the next LEFT / RIGHT from there)
+// The repeater shift Tx has now, when it is one of them, else none (the next LEFT / RIGHT from there)
 static void find_shift(void)
 {
     int32_t offset = (int32_t)(edit->tx_freq - edit->rx_freq);
 
+    shift_index = 0;
     for (int i = -SHIFT_MAX; i <= SHIFT_MAX; i++) {
         if (((int32_t)shifts[(i < 0) ? -i : i] * ((i < 0) ? -10000 : 10000)) == offset) {
             shift_index = i;
@@ -804,7 +808,6 @@ void channel_details_open(void)
     ref = channel_details_current_ref();
     digit_entry_stop(&entry);
     entry_open = false;
-    shift_index = 0;
     edit = (ref < 0) ? vfo_screen_vfo(-1 - ref) : ((ref > 0) ? channel_screen_edit() : NULL);
     if (edit == NULL) {
         ref = 0;
@@ -813,7 +816,6 @@ void channel_details_open(void)
         return;
     }
     memcpy(&original, edit, sizeof(original));
-    find_shift();
 
     codeplug_name_to_string(edit->name, name, NAME_LENGTH);
     name_editable = !is_vfo();
