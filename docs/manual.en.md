@@ -240,7 +240,8 @@ comes the talk group, with the NAC on the right of its line (e.g. `NAC 293`).
 system's control channel, its talk group to the one to listen to and its NAC to the system's (`F7E` if unknown). On the control channel the radio reads the band plan and the voice channel
 grants; a grant takes it to the voice channel, by the **DMR filt** tile of the editing screen: None any talk group in clear
 (encrypted calls are skipped), TGL that talk group or one of the channel's TG list, TG and Ct that talk group. At the
-end of the call (a terminator, or about 0.4 s without voice) it goes back to the control channel. No registration, no affiliation and no
+end of the call (a terminator, or about 0.4 s without voice) it goes back to the control channel; with **P25 VC hang**
+(Options → Radio options) longer it first stays on the voice channel that long, and a reply there is played. No registration, no affiliation and no
 transmitting on the system. Standard messages only (vendor grants such as Motorola's are not followed), no Phase 2
 (TDMA). Not while scanning or changing channels. Channels and the VFO both work. **\*** during a followed call locks its talk group out of trunk following
 (the call ends): short until power off, held for good (up to 32 each, on every P25 system); they are listed in
@@ -685,6 +686,7 @@ then 2: the 12th row), slower the digit is a number of its own; else ▲ ▼.
 | User Power | PA drive of the "user" power level (+W-), 0 - 4100 (steps of 10 with SK2 held) |
 | DMR crc | Off: DMR data CRC errors are ignored |
 | DMR SMS format | The format DMR messages are sent in, see [Messages](#messages) |
+| P25 VC hang | P25 trunk following: how long the radio stays on the voice channel after a call, a reply there played (0.4 s, the default: back to the control channel at once; 1, 2, 3, 5, 10 s) |
 | SSB TX | On: USB / LSB channels transmit (a test: the other sideband is not suppressed far enough yet). Off again at every power on |
 
 RAS repeaters need `DMR crc = Off`: their LC CRC is computed with a secret key, so the standard check fails on purpose.
