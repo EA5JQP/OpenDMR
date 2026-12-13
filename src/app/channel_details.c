@@ -800,7 +800,7 @@ void channel_details_open(void)
         registered = true;
         power_off_save_register(power_off_save);
     }
-    active = true;
+    active = false; // true last: the power off's save (input task) never sees edit without its original
     ref = channel_details_current_ref();
     digit_entry_stop(&entry);
     entry_open = false;
@@ -818,6 +818,7 @@ void channel_details_open(void)
     codeplug_name_to_string(edit->name, name, NAME_LENGTH);
     name_editable = !is_vfo();
     text_entry_start(&name_entry, name, NAME_LENGTH, false);
+    active = true;
 }
 
 // Pushed: on the item arg - 1 (the grid's), else the first; back on top: where it was
@@ -914,10 +915,13 @@ void channel_details_format(int item, char *label, size_t label_size, char *valu
     format_item(item, label, label_size, value, value_size);
 }
 
+static void follow_vfo(void);
+
 void channel_details_change(int item, int direction)
 {
     if (channel_actions_owns(item)) {
         channel_actions_change(item, direction);
+        follow_vfo();
         return;
     }
     change(item, direction, false, 0);
@@ -944,6 +948,18 @@ void channel_details_preview(int item, int steps, char *value, size_t value_size
 }
 
 static codeplug_channel_t marked; // channel_details_mark()
+
+// VFO A / B changed on the grid: the VFO left written, the other one edited from now on (Undo puts back the VFO in
+// use, channel_actions_back_to_mark(), not this one's values)
+static void follow_vfo(void)
+{
+    if ((ref < 0) && (channel_details_current_ref() != ref)) {
+        active = false; // as channel_details_close(): the power off's save not run with this one
+        save();
+        channel_details_open();
+        marked = *edit;
+    }
+}
 
 void channel_details_mark(void)
 {
