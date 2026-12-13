@@ -985,7 +985,7 @@ static bool handle(const ui_event_t *ev)
                 return true; // a test's values (cli_ui.c): this channel's until it is loaded again, not written
             }
             if ((ev->what & UI_DATA_AUTOLOCK) && !lock_screen_is_keypad_locked()) {
-                lock_screen_lock(true, true); // the auto lock (keypad and PTT, as the main firmware)
+                lock_screen_auto_lock();
                 return false;
             }
             if ((ev->what & UI_DATA_DUAL_WATCH) && dual_watch_show()) {

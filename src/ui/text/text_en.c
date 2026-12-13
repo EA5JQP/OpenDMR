@@ -286,6 +286,7 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_APRS_TURN_SLOPE] = "T. Slope",
     [TEXT_APRS_TURN_TIME] = "T. Time",
     [TEXT_AUTO_LOCK] = "Auto lock",
+    [TEXT_AUTO_LOCK_PTT] = "Auto lock PTT",
     [TEXT_TRACKBALL] = "Trackball",
     [TEXT_DMR_FORCE_DMO] = "Force DMO",
     [TEXT_BOOT_SCREEN] = "Boot screen",
