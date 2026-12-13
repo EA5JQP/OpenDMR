@@ -1176,7 +1176,7 @@ static void draw(void)
         } else if (v->mode == CODEPLUG_MODE_P25) {
             char nac[12];
 
-            codeplug_text_nac(codeplug_p25_nac(v), nac, sizeof(nac));
+            codeplug_text_nac(p25_radio_shown_nac(codeplug_p25_nac(v)), nac, sizeof(nac));
             // "CC": trunk following, the control channel heard (p25_radio_control_heard()); "HOLD": a talk group held
             snprintf(buffer, sizeof(buffer), "%s%s",
                      (p25_radio_held_group() != 0) ? "HOLD  " : (p25_radio_control_heard() ? "CC  " : ""), nac);
