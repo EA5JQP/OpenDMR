@@ -776,6 +776,24 @@ The first row says where the calibration comes from:
 
 Once the stock sector is back (a backup written back, for example), it is used again from the next start.
 
+### Freq calibration
+
+Corrects this radio's frequency to another station that you take as right (a radio with a GPS-locked or recently
+calibrated reference). The correction is in ppm, so it holds on every band, receive and transmit alike; the factory
+calibration is not changed.
+
+1. Put the VFO or a channel on the other station's frequency, then open Options -> Freq calibration.
+2. Ask the other station to transmit FM with the PTT held (no need to talk; a CTCSS or DCS tone is fine). The radio
+   only listens here: it receives USB 1.5 kHz below and measures the carrier twice a second, up to +-1.2 kHz.
+3. Station: the frequency measured on. Offset: how far the other station is from ours, in Hz and ppm (the median of
+   the last 10 readings); Readings: how many so far; Spread: the largest minus the smallest; Correction: the one in use.
+   "No carrier": nothing strong enough yet.
+4. With 10 readings, **Save** adds the offset to the correction. The readings start over on the corrected frequency
+   and show what is left: within 5 Hz (the radio tunes in 10 Hz steps).
+
+With a correction saved and no new result, the left key **Clears** it (after a question). A strong signal is needed;
+with a weak one the readings spread. The correction is kept when the CPS writes a codeplug (it belongs to this radio).
+
 ### APRS options
 
 <img src="manual/en/aprs-options.png" alt="APRS options"> <img src="manual/en/aprs-options-2.png" alt="APRS options 2">
@@ -918,7 +936,8 @@ firmware: see the README.
 ## 14. Current limits
 
 - No voice prompts (the radio has no voice data).
-- The calibration is read only: power and oscillator can't be changed.
+- The factory calibration is read only: power can't be changed; the frequency can be corrected against another
+  station (Freq calibration).
 - Safe Pwr-On and Sat (Manual / Auto) have no effect yet.
 - P25: simplex group calls in clear only; trunked systems can only be followed and listened to (Phase 1, see P25
   trunk following); known issues in [docs/p25.md](p25.md), section 6.
