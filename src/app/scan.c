@@ -473,6 +473,16 @@ bool scan_skip_has(uint32_t frequency)
     return false;
 }
 
+// Written first: the list in RAM changes only when the write succeeds
+static bool store_skip_list(const skip_list_t *next)
+{
+    if (!custom_data_write(CUSTOM_DATA_TYPE_SKIP_LIST, (const uint8_t *)next, sizeof(*next))) {
+        return false;
+    }
+    skip_list = *next;
+    return true;
+}
+
 bool scan_skip_add(uint32_t frequency)
 {
     if (scan_skip_has(frequency)) {
@@ -481,8 +491,10 @@ bool scan_skip_add(uint32_t frequency)
     if (skip_list.count >= SCAN_SKIP_MAX) {
         return false;
     }
-    skip_list.frequency[skip_list.count++] = frequency;
-    return custom_data_write(CUSTOM_DATA_TYPE_SKIP_LIST, (const uint8_t *)&skip_list, sizeof(skip_list));
+    skip_list_t next = skip_list;
+
+    next.frequency[next.count++] = frequency;
+    return store_skip_list(&next);
 }
 
 int scan_skip_count(void)
@@ -497,23 +509,25 @@ uint32_t scan_skip_frequency(int index)
     return ((index >= 0) && ((uint32_t)index < skip_list.count)) ? skip_list.frequency[index] : 0;
 }
 
-void scan_skip_remove(int index)
+bool scan_skip_remove(int index)
 {
     load_skip_list();
-    if ((index >= 0) && ((uint32_t)index < skip_list.count)) {
-        for (uint32_t i = (uint32_t)index + 1; i < skip_list.count; i++) {
-            skip_list.frequency[i - 1] = skip_list.frequency[i];
-        }
-        skip_list.frequency[--skip_list.count] = 0;
-        (void)custom_data_write(CUSTOM_DATA_TYPE_SKIP_LIST, (const uint8_t *)&skip_list, sizeof(skip_list));
+    if ((index < 0) || ((uint32_t)index >= skip_list.count)) {
+        return true;
     }
+    skip_list_t next = skip_list;
+
+    for (uint32_t i = (uint32_t)index + 1; i < next.count; i++) {
+        next.frequency[i - 1] = next.frequency[i];
+    }
+    next.frequency[--next.count] = 0;
+    return store_skip_list(&next);
 }
 
-void scan_skip_clear(void)
+bool scan_skip_clear(void)
 {
+    skip_list_t none = {0};
+
     load_skip_list();
-    if (skip_list.count) {
-        memset(&skip_list, 0, sizeof(skip_list));
-        (void)custom_data_write(CUSTOM_DATA_TYPE_SKIP_LIST, (const uint8_t *)&skip_list, sizeof(skip_list));
-    }
+    return (skip_list.count == 0) || store_skip_list(&none);
 }

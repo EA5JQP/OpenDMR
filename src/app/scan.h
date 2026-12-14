@@ -92,8 +92,8 @@ bool scan_skip_has(uint32_t frequency);
 bool scan_skip_add(uint32_t frequency); // false: full, or not written
 int scan_skip_count(void);
 uint32_t scan_skip_frequency(int index);
-void scan_skip_remove(int index);
-void scan_skip_clear(void);
+bool scan_skip_remove(int index); // false: not written, the list unchanged
+bool scan_skip_clear(void);       // false: not written, the list unchanged
 
 // The time on a channel or frequency before moving on: the step time, DMR and P25 at least DIGITAL_STEP_MS
 uint32_t scan_dwell_ms(scan_kind_t kind);
