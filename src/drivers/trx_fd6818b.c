@@ -50,6 +50,14 @@
 #define REG_50_TX     0x3B20
 #define AF_DMR        0x6943 // REG_AF in DMR receive: the raw audio out to the baseband
 #define AGC_3         0x03DF // the AGC index 3's gains as at power on, FM's and DMR's
+// The chip's GPIO 5 as function 1, as the stock firmware sets it on this RF section and RadioFoundry does (its
+// hardware-dm32.md 8.10, boards/dm32/radio_dm32.c rf_detect()): 0x33 bits 9 and 1 clear, 0x34 bits 7:4 = 1. What the
+// pin drives isn't known; the last stock difference left for the muffled FM transmit audio (#403)
+#define REG_GPIO_DIR  0x33
+#define REG_GPIO_FN   0x34
+#define GPIO5_DIR     0x0202
+#define GPIO5_FN_MASK 0x00F0
+#define GPIO5_FN      0x0010
 
 static const fd68xx_setting_t init_settings[] = {
     {0x00, 0x8000}, {0x00, 0x0000}, {0x37, 0x9D1F}, {0x13, AGC_3}, {0x12, 0x03DB}, {0x11, 0x033A}, {0x10, 0x0318},
@@ -89,6 +97,8 @@ static void init(void)
 static void post_init(void)
 {
     FD68XX_WRITE_TABLE(post_init_settings);
+    trx_spi_write(REG_GPIO_DIR, (uint16_t)(trx_spi_read(REG_GPIO_DIR) & (uint16_t)~GPIO5_DIR));
+    trx_spi_write(REG_GPIO_FN, (uint16_t)((trx_spi_read(REG_GPIO_FN) & (uint16_t)~GPIO5_FN_MASK) | GPIO5_FN));
     fd68xx_note_defaults();
 }
 
