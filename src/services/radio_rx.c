@@ -539,6 +539,7 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
     if (rs.p25_running) {
         p25_radio_stop();
         rs.p25_running = false;
+        rs.p25_follow_pending = false; // the stopped receiver's request: it would move the new channel
     }
     if (rs.nxdn_running) {
         nxdn_radio_stop();
