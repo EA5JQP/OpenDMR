@@ -111,7 +111,7 @@ void freq_cal_keep_block(uint32_t sector_address, uint8_t *sector)
 
 /* The estimate */
 
-#define OVERLAY_BSS __attribute__((section(".ssbr_bss"))) // the SSB receiver's RAM (ckcpu.ld): only used while it runs
+#define OVERLAY_BSS __attribute__((section(".fcal_bss"))) // in ssb_radio_tap_in (ckcpu.ld): between recordings only
 #define SEGMENT     512
 #define HALF_N      (SEGMENT / 2) // the complex FFT's size: a real segment as z[m] = x[2m] + j x[2m + 1]
 #define HOP         (SEGMENT / 2)

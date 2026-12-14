@@ -33,9 +33,10 @@
  * The speaker's FM on these channels played from the same samples (aprs_radio_denoise), its noise reduced: the
  * CPU's whine (lines every 10, 25 and 32 ms, the GPS module's 1250 Hz) and the hiss under it. Frames of 8 ms every
  * 4 ms (sqrt Hann windows), 33 bands of 125 Hz; each band's noise the least of its smoothed power (rising ~2 dB a
- * second, so a changed noise is followed); its gain Wiener's from the decision directed SNR estimate (Ephraim and
- * Malah: the gain moves smoothly, little musical noise), at least nr_floor. A band the voice fills keeps its sound, a
- * band of noise only is turned down; no gate (one gain for the whole sound was heard going up and down). Tried offline
+ * second, so a changed noise is followed; ~33 dB the first 0.6 s after a start); its gain Wiener's from the decision
+ * directed SNR estimate (Ephraim and Malah: the gain moves smoothly, little musical noise), at least nr_floor. A band
+ * the voice fills keeps its sound, a band of noise only is turned down; no gate (one gain for the whole sound was heard
+ * going up and down). Tried offline
  * first on a recording of a quiet carrier with a voice added (2026-12-13): the pauses' 300 - 3400 Hz -68.6 to -78 dBFS,
  * the voice's level the same (frames of 16 ms: heard no better, 4 ms more delay). The sound 4 ms (a hop) after the
  * recording, the queue after it ~4 ms (trim_queue()). The playback as SSB's (4 ms frames), its amplifier the
@@ -74,6 +75,10 @@ static aprs_demod demod OVERLAY_BSS;
 #define SNR_MAX    65535u // Q8: 24 dB
 #define DD_KEEP    251    // the decision directed estimate: 0.98 of the last frame's (Q8)
 #define DD_NEW     5      // 0.02 of this one's
+// After a start the noise followed up fast for a while: its first frames' least, often under the noise (the path
+// still settling), left a band's noise taken for sound, a noise loud and "running water" for seconds (#394)
+#define NR_FAST_FRAMES 150 // 0.6 s
+#define NR_FAST_RISE   5   // 1/2^5 a frame: ~33 dB a second
 
 volatile uint8_t aprs_radio_denoise = 1;      // 0: never through the CPU (tests; the option is Sound options')
 volatile uint16_t aprs_radio_nr_floor = 5827; // the least gain of a band, Q15: -15 dB (32767: no reduction)
@@ -115,6 +120,7 @@ static struct {
     uint16_t gain[NR_BINS];   // the last frame's gains, Q15
     uint16_t snr[NR_BINS];    // the last frame's power over the noise, Q8
     bool started;
+    uint16_t frames;          // since the start, up to NR_FAST_FRAMES
     int16_t *frame;
     uint16_t fill_out;
     uint16_t low;             // the queue's least before a frame, this window
@@ -226,7 +232,7 @@ static uint16_t band_gain(int k, int64_t power)
     if (*sm < *no) {
         *no = *sm;
     } else {
-        *no += (*no >> aprs_radio_nr_rise) + 1;
+        *no += (*no >> ((pl.frames < NR_FAST_FRAMES) ? NR_FAST_RISE : aprs_radio_nr_rise)) + 1;
     }
     uint32_t snr = ratio_q8((uint64_t)power, (uint64_t)(*no + (*no >> 1))); // the noise's least biased up: x1.5
     uint32_t g2 = ((uint32_t)pl.gain[k] * pl.gain[k]) >> 15;
@@ -339,6 +345,9 @@ static void reduce(void)
         }
     }
     pl.started = true;
+    if (pl.frames < NR_FAST_FRAMES) {
+        pl.frames++;
+    }
     int oe = ex + fft(pl.re, pl.im) - 6; // the real part: NR_N (2^6) times the frame, times 2^-oe
     for (int n = 0; n < NR_HOP; n++) {
         play_sample(pl.ola[n] + scale((pl.re[n] * WINDOW[n]) >> 15, oe));
