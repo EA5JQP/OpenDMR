@@ -89,13 +89,16 @@ static void temp_remove(scan_skipped_t *skipped, uint32_t value)
     }
 }
 
-static void saved_remove(uint32_t f)
+static bool saved_remove(uint32_t f)
 {
+    bool done = true;
+
     for (int i = scan_skip_count() - 1; i >= 0; i--) {
         if (scan_skip_frequency(i) == f) {
-            scan_skip_remove(i);
+            done = scan_skip_remove(i) && done;
         }
     }
+    return done;
 }
 
 lockout_t lockouts_current(void)
@@ -121,16 +124,14 @@ bool lockouts_set_current(lockout_t state)
     if (vfo_screen_is_home()) {
         uint32_t f = vfo_screen_vfo(vfo_screen_current())->rx_freq;
 
-        // one kind at a time: the other one taken off
+        // one kind at a time, the saved list written first: nothing changes when that fails
+        if (!((state == LOCKOUT_PERMANENT) ? scan_skip_add(f) : saved_remove(f))) {
+            return false;
+        }
         if (state != LOCKOUT_TEMP) {
             temp_remove(&scan_skipped_frequencies, f);
         }
-        if (state != LOCKOUT_PERMANENT) {
-            saved_remove(f);
-        }
-        return (state == LOCKOUT_TEMP)        ? scan_skipped_add(&scan_skipped_frequencies, f)
-               : (state == LOCKOUT_PERMANENT) ? scan_skip_add(f)
-                                              : true;
+        return (state != LOCKOUT_TEMP) || scan_skipped_add(&scan_skipped_frequencies, f);
     }
 
     int number = channel_screen_channel;
@@ -342,7 +343,7 @@ static void pick(int index)
             scan_skipped_remove(&scan_skipped_frequencies, at);
             break;
         case KIND_SAVED:
-            scan_skip_remove(at);
+            done = scan_skip_remove(at);
             break;
         case KIND_FLAGGED:
             channel_unflag(flagged[at]);
@@ -355,14 +356,14 @@ static void pick(int index)
             done = p25_lockouts_clear();
             scan_skipped_channels.count = 0;
             scan_skipped_frequencies.count = 0;
-            scan_skip_clear();
+            done = scan_skip_clear() && done;
             for (int i = 0; i < flagged_count; i++) {
                 channel_unflag(flagged[i]);
             }
             break;
     }
     if (!done) {
-        ui_key_beep(SOUND_ERROR); // the saved talk groups not written
+        ui_key_beep(SOUND_ERROR); // a saved one not written
     }
     find_flagged();
     if (*ui_state() >= count()) {
