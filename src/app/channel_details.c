@@ -60,6 +60,7 @@
 #include "power.h"
 #include "channel_details.h"
 #include "channel_actions.h"
+#include "lockouts.h"
 
 enum {
     ITEM_NAME = 0,
@@ -951,6 +952,37 @@ void channel_details_mark(void)
 {
     marked = *edit;
     channel_actions_mark();
+}
+
+// A memory channel's skip flags as stored; -1: not one, or not read
+static int stored_skips(void)
+{
+    codeplug_channel_t stored;
+
+    return ((ref > 0) && codeplug_get_channel(ref, &stored)) ? (stored.flag4 & (FLAG4_ZONE_SKIP | FLAG4_ALL_SKIP)) : -1;
+}
+
+static void take_skips(codeplug_channel_t *c, uint8_t moved, uint8_t now)
+{
+    c->flag4 = (uint8_t)((c->flag4 & ~moved) | (now & moved));
+}
+
+// The Lockout tile writes a memory channel's skip flags itself: the ones it changed are taken into the edit (and into
+// what it is compared with and Undo's mark), else leaving after another change writes the old ones back
+bool channel_details_set_lockout(lockout_t state)
+{
+    int before = stored_skips();
+    bool done = lockouts_set_current(state);
+    int after = stored_skips();
+
+    if ((before >= 0) && (after >= 0) && (before != after)) {
+        uint8_t moved = (uint8_t)(before ^ after);
+
+        take_skips(edit, moved, (uint8_t)after);
+        take_skips(&original, moved, (uint8_t)after);
+        take_skips(&marked, moved, (uint8_t)after);
+    }
+    return done;
 }
 
 void channel_details_back_to_mark(void)
