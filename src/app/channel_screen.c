@@ -297,7 +297,11 @@ static void compute_radio_channel(void)
 static const codeplug_channel_t *radio_channel(void)
 {
     compute_radio_channel();
-    return has_channel ? &radio_ch : NULL;
+
+    const codeplug_channel_t *shown = has_channel ? &radio_ch : NULL;
+
+    lockouts_home_channel(shown);
+    return shown;
 }
 
 void channel_screen_forget_changes(void)
