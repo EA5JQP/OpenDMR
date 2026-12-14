@@ -194,7 +194,11 @@ SECTIONS
 	.dmrs_rx __vocoder_ram_end (NOLOAD) : { *(.dmrs_bss*) }
 	.ysf_rx __vocoder_ram_end (NOLOAD) : { *(.ysf_bss*) }
 	.dstar_rx __vocoder_ram_end (NOLOAD) : { *(.dstar_bss*) }
-	.ssb_rx __vocoder_ram_end (NOLOAD) : { *(.ssbr_bss*) }
+	.ssb_rx __vocoder_ram_end (NOLOAD) : { *(.ssbr_tap_bss*) __ssb_tap_in_end = . ; *(.ssbr_bss*) }
+	/* Freq calibration's FFT (services/freq_cal.c) shares ssb_radio_tap_in, the first thing in .ssb_rx: the SSB
+	   receiver writes it only while recording, and freq_cal_screen.c runs the estimate between recordings */
+	.fcal_rx __vocoder_ram_end (NOLOAD) : { *(.fcal_bss*) }
+	ASSERT(ADDR(.fcal_rx) + SIZEOF(.fcal_rx) <= __ssb_tap_in_end, "freq calibration's FFT runs past ssb_radio_tap_in")
 	ASSERT(ADDR(.nxdn_rx) + SIZEOF(.nxdn_rx) <= 0x00057000, "the NXDN receiver's RAM runs into the start stack")
 	ASSERT(ADDR(.dmrs_rx) + SIZEOF(.dmrs_rx) <= 0x00057000, "the DMR receiver's RAM runs into the start stack")
 	ASSERT(ADDR(.ysf_rx) + SIZEOF(.ysf_rx) <= 0x00057000, "the YSF receiver's RAM runs into the start stack")
