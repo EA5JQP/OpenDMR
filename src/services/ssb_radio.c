@@ -99,7 +99,7 @@ volatile uint16_t ssb_radio_queue_max = 64; // samples: 8 ms
 volatile uint32_t ssb_radio_stats[4];
 volatile uint32_t ssb_radio_dropped;
 volatile uint32_t ssb_radio_tap_left;
-int16_t ssb_radio_tap_in[SSB_RADIO_TAP] OVERLAY_BSS;
+int16_t ssb_radio_tap_in[SSB_RADIO_TAP] __attribute__((section(".ssbr_tap_bss"))); // freq_cal.c shares it (ckcpu.ld)
 int16_t ssb_radio_tap_out[SSB_RADIO_TAP] OVERLAY_BSS;
 
 // e^(-j 2 pi 3 n / 8), Q15: the real part of z times it is re cos + im sin
