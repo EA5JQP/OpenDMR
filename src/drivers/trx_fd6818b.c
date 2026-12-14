@@ -32,8 +32,8 @@
  * values (0x0C bit 9 stays clear: no receive, transmit far off frequency).
  *
  * The values after RadioFoundry (MIT; its docs/spec/hardware-dm32.md 8.10, drivers/rf/fd6818/fd6818_setup_b.c), who
- * checked them on two such radios (FM and DMR both ways). FM both ways checked on dev2vv's radio (#174). AM: not
- * worked out, the FM values.
+ * checked them on two such radios (FM and DMR both ways). FM both ways checked on dev2vv's radio (#174). AM: the
+ * BK4829's way (set_demod()), not checked on this chip yet.
  */
 
 #include "codeplug.h"
@@ -104,13 +104,38 @@ static void dmr_settings_write(void)
     fd68xx_afc_digital();
 }
 
-// FM and AM alike (AM not worked out on this chip)
+// AM as the firmwares for the BK4829 (this chip's ID) have it, armel's UV-K1 / UV-K5 V3 (App/radio.c
+// RADIO_SetModulation(), its "stock" AM profile): the AM demodulator on (0x31 bit 0) with the FM audio out, these words
+// and the IF at 0x2AAB (this chip reads 0x3D as 0). The BK4819's way, the audio out type 7 alone (the FD6818's), was
+// heard as FM here (#552). Not checked on this chip by us (no such radio)
+static const fd68xx_setting_t am_settings[] = {
+    {0x2A, 0x7434}, {0x42, 0x6F5C}, {0x2B, 0x0500}, {0x2F, 0x9990}, {0x54, 0x9009}, {0x55, 0x31A9}, {0x3D, 0x2AAB},
+};
+static bool am_on;
+static uint16_t am_42_before, am_54_before, am_55_before; // the chip's own, back when AM ends
+
 static void set_demod(trx_demod_t demod)
 {
-    fd68xx_set_demod(demod);
+    bool am = (demod == TRX_DEMOD_AM);
+
+    fd68xx_set_demod(demod); // 0x2B, 0x2F and 0x3D back to FM's, 0x31 bit 0 clear
     trx_spi_write(0x2A, 0x6600);
     trx_spi_write(REG_AGC_TOP, 0x0210);
     trx_spi_write(REG_AGC_THR, 0x2A32);
+    if (am && !am_on) {
+        am_42_before = trx_spi_read(0x42);
+        am_54_before = trx_spi_read(0x54);
+        am_55_before = trx_spi_read(0x55);
+    } else if (!am && am_on) {
+        trx_spi_write(0x42, am_42_before);
+        trx_spi_write(0x54, am_54_before);
+        trx_spi_write(0x55, am_55_before);
+    }
+    if (am) {
+        FD68XX_WRITE_TABLE(am_settings);
+        fd68xx_am_demod_on();
+    }
+    am_on = am;
 }
 
 static void set_band(uint32_t frequency)

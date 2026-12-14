@@ -241,6 +241,14 @@ void fd68xx_set_demod(trx_demod_t new_demod)
     fd68xx_am_gain_reset();
 }
 
+// After fd68xx_set_demod(AM), the BK4829's AM (trx_fd6818b.c): the AM demodulator on (0x31 bit 0), the audio out FM's
+// instead of type 7
+void fd68xx_am_demod_on(void)
+{
+    af_on = (uint16_t)(AF_MUTED | (AF_FM << 8));
+    trx_spi_write(0x31, (uint16_t)(trx_spi_read(0x31) | 1u));
+}
+
 // AM: the gain from the top again (a new channel or frequency); else nothing
 void fd68xx_am_gain_reset(void)
 {
