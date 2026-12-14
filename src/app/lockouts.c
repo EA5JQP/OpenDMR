@@ -51,6 +51,7 @@
 #include "p25_lockouts.h"
 #include "p25_radio.h"
 #include "sound.h"
+#include "dual_watch.h"
 
 #define FLAG4_ZONE_SKIP 0x20 // channel_details.c
 #define FLAG4_ALL_SKIP  0x10
@@ -165,6 +166,14 @@ bool lockouts_followed_group(bool saved)
 }
 
 /* The P25 talk group held (#402) */
+
+void lockouts_home_channel(const codeplug_channel_t *channel)
+{
+    // the dual watch's paths alternate: its hold stays until it's off (another P25 channel: p25_radio_start())
+    if (!dual_watch_is_on() && (!channel || (channel->mode != CODEPLUG_MODE_P25))) {
+        p25_radio_hold(0);
+    }
+}
 
 bool lockouts_hold_followed_group(void)
 {
