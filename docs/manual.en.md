@@ -471,8 +471,8 @@ screen with one more path watched: the **selected path** is the home screen's ch
 - A path with a signal: framed in green, its card faintly tinted green, the other faded, its S meter's bar lit. A DMR
   call: the caller's callsign replaces the name (its ID when not known), the ID goes to the header's right and the
   path's name to its left.
-- **Transmit**: on the selected path; within 10 s after a signal on the other path, the PTT answers on that path (the
-  red transmit tag is there then; it keeps its place, nothing jumps when it moves).
+- **Transmit**: always on the selected path (the one with the red transmit tag); a signal on the other path doesn't
+  change it. To answer on the other path, select it with ▲ / ▼ first, also while it receives.
 - Bottom bar: Menu on the left; on the right where the back key goes (VFO or Channel), Close while SK2 is held.
 - **Switch it off**: **SK2 + back key**, or the Dual tile of the selected path's editing screen (hold the menu
   key); starting a scan (SK1 + ▲ ▼) switches it off too. Off: back on the selected path's home screen. Menu key
