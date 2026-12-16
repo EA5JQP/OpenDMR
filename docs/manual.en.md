@@ -928,7 +928,7 @@ py tools\ids\id_db.py write COM6             (the radio on, the cable in)
 about 3 minutes (the cable goes up to 750 000 baud; `--baud 250000` or so for a cable that isn't reliable); writing a newer list again only sends the parts that changed.
 While it is there it is used instead of the CPS's database; RadioID's list has no surnames.
 
-### DMR hotspot (MMDVM)
+### DMR and YSF hotspot (MMDVM)
 
 1. General options → Hotspot: **MMDVM** or **BlueDV**;
 2. Plug in the programming cable and run MMDVMHost (or BlueDV) on the computer with the cable's serial port;
@@ -937,6 +937,12 @@ While it is there it is used instead of the CPS's database; RadioID's list has n
 
 Simplex (DMO); the frequency, colour code and power are set by the host. The hotspot ends when MMDVMHost is silent for
 20 s; with BlueDV, with the back key. The CPS works while the hotspot runs.
+
+For YSF, select **MMDVM** on the radio and enable **System Fusion** as the only mode in MMDVMHost. Configure the
+same RX and TX frequency, use the cable's serial port at 115200 baud, and disable the host's CW ID for the YSF
+profile. Enable **System Fusion Network** to connect to a YSF gateway. The radio forwards raw YSF frames in
+both directions and shows YSF activity on the hotspot screen. Switch the host back to the DMR profile to use
+DMR. BlueDV still uses the DMR hotspot.
 
 ### Firmware update
 
