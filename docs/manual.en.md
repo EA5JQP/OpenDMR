@@ -285,7 +285,7 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
 - The **CAN** (channel access number, 0 - 15) is set in the channel details (on an M17 channel the colour code row
   becomes the CAN). It is transmitted with each call; received calls are not filtered by CAN, all are played.
 - **Transmit**: always to ALL (broadcast), from the callsign under General in the CPS. A received call shows the
-  caller's callsign in large letters.
+  caller's callsign in large letters, the country under it (from the callsign, as on YSF).
 - Receive: demodulated and decoded in software, as NXDN; transmit: our own Codec 2 3200 encoder, checked against the
   reference libcodec2 (nearly the same frames).
 - **The voice quality is not yet what we want**: Codec 2 3200 itself sounds duller than the AMBE+2 of DMR and NXDN,
@@ -297,6 +297,9 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
 
 - The **DG-ID** (0 - 99) is set in the channel details (on a YSF channel the colour code row becomes the DG-ID), 0 by
   default. It is transmitted; received calls are not filtered by it, all are played, the call screen shows theirs.
+- The call screen shows the caller's country under the callsign, from the callsign by the ITU's call sign series (the
+  country that issued it, not where the caller is; nothing for a name that isn't a callsign), without the ID database.
+  M17 and D-STAR too.
 - **#** on a main screen changes the DG-ID: the current one is shown, type the digits (the first one replaces it) or
   ▲ ▼ +/- 1, the menu key sets it. On a channel it is for now (another channel or power off: the channel's own again),
   on a VFO it is kept.
@@ -304,8 +307,8 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
   received shows the caller's callsign in large letters (joining a call late: the callsign after about half a second).
 - **Receive**: DN (V/D mode 2) and V/D mode 1 are played. VW (full rate voice, IMBE) is shown but not played (`VW` on
   the status bar).
-- **GPS**: a DN / V-D1 call that carries a position shows the distance and direction in the middle of the call panel,
-  under the callsign (its coordinates when ours is not known), and in Last heard. On transmit, with `YSF` on in the
+- **GPS**: a DN / V-D1 call that carries a position shows the distance and direction on the line under the callsign
+  (its coordinates when ours is not known; right of the country when there is one), and in Last heard. On transmit, with `YSF` on in the
   APRS options, the APRS beaconing on (SK1 + 1) and an APRS configuration on the channel, a DN call carries our
   position; without a position, without the configuration, or with the option off it is as before. VW carries no GPS.
 - Received by software demodulation as P25; transmitted with our own AMBE+2 encoder at YSF's +-2.7 kHz deviation. Tested
@@ -315,7 +318,8 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
 **D-STAR** (JARL standard, GMSK 4800 bit/s, 12.5 kHz, simplex voice, AMBE 3600x2400): the bottom bar shows `D-STAR` and `12.5K`; below the frequency `All` (every call received is
 played, there is no callsign filter).
 
-- A call received shows the caller's MY1/MY2 in large letters, their YOUR below (`CQCQCQ` as a group call), RPT1 on the
+- A call received shows the caller's MY1/MY2 in large letters, the country under it (from the callsign, as on YSF),
+  their YOUR below (`CQCQCQ` as a group call), RPT1 on the
   right when via a repeater; a 20-character message in the caller's slow data is shown in the channel name's place.
 - Joining a call late: played once a second data sync (one every 420 ms) confirms it; the callsigns only if the caller
   resends its header in the slow data.
