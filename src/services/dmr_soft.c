@@ -714,7 +714,12 @@ static void soft_transmit(bool rmo, uint32_t reset_at)
             }
             halves = 0;
             uint32_t enc_t0 = systime_get_us();
+            // The encoder takes nearly all of the CPU: at the UI task's priority (2) the two take turns. Above it the
+            // PTT's release could wait in the UI's queue for seconds, transmitting on (#575)
+            UBaseType_t priority = uxTaskPriorityGet(NULL);
+            vTaskPrioritySet(NULL, tskIDLE_PRIORITY + 2);
             vocoderEncodeFrame(pcm, ambe[nf]);
+            vTaskPrioritySet(NULL, priority);
             if (dmr_soft_tx_stats[2] < 4) {
                 p25_ev_log(37, (uint16_t)((systime_get_us() - enc_t0) / 100)); // the delay log: a frame encoded (arg
             }                                                                   // its time, 0.1 ms)
