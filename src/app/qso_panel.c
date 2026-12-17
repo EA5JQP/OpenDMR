@@ -476,3 +476,74 @@ void qso_panel_draw_nxdn(const nxdn_call_t *call, const char *channel_name, cons
     snprintf(ran_text, sizeof(ran_text), "RAN %u", (unsigned)call->ran);
     draw(&shown, "NXDN", NULL, NULL, channel_name, power, ran_text, dmr_ids_lookup_for(CODEPLUG_MODE_NXDN));
 }
+
+// A DMR-ID caller (DMR, P25, NXDN): the callsign (the ID when not known) and the rest ("ID name ...")
+static void id_summary(uint32_t id, qso_summary_t *out)
+{
+    char caller[LAST_HEARD_TEXT_SIZE];
+    char rest[LAST_HEARD_TEXT_SIZE];
+
+    caller_text(id, caller, sizeof(caller));
+    if (caller[0]) {
+        split_callsign(caller, out->title, sizeof(out->title), rest, sizeof(rest));
+        snprintf(out->text, sizeof(out->text), "%lu %s", (unsigned long)id, rest);
+    } else {
+        snprintf(out->title, sizeof(out->title), "%lu", (unsigned long)id);
+    }
+}
+
+// "TG 46001" or "PC 4600123" (last_heard.h: a private call's flag in the top byte)
+static int talk_group(uint32_t tg_or_pc, char *out, size_t size)
+{
+    bool private_call = ((tg_or_pc >> 24) == LAST_HEARD_PC_FLAG);
+
+    return snprintf(out, size, "%s %lu", private_call ? "PC" : "TG", (unsigned long)(tg_or_pc & 0xFFFFFF));
+}
+
+bool qso_panel_summary(uint8_t mode, uint8_t colour_code, qso_summary_t *out)
+{
+    dmr_call_t dmr;
+    p25_call_t p25;
+    nxdn_call_t nxdn;
+    m17_call_t m17;
+    ysf_call_t ysf;
+    dstar_call_t dstar;
+    int n;
+
+    memset(out, 0, sizeof(*out));
+    if ((mode == CODEPLUG_MODE_DMR) && frame_dmr_call(&dmr)) {
+        id_summary(dmr.source, out);
+        n = talk_group(dmr.tg_or_pc, out->line, sizeof(out->line));
+        snprintf(out->line + n, sizeof(out->line) - (size_t)n, "   TS%u   CC%u", dmr.timeslot + 1U, colour_code);
+        return true;
+    }
+    if ((mode == CODEPLUG_MODE_P25) && frame_p25_call(&p25) && p25.src_known) {
+        id_summary(p25.src, out);
+        n = talk_group(p25_call_tg_or_pc(&p25), out->line, sizeof(out->line));
+        snprintf(out->line + n, sizeof(out->line) - (size_t)n, "   NAC %03X", p25.nac);
+        return true;
+    }
+    if ((mode == CODEPLUG_MODE_NXDN) && frame_nxdn_call(&nxdn) && (nxdn.src != 0)) {
+        id_summary(nxdn.src, out);
+        n = talk_group(nxdn_call_tg_or_pc(&nxdn), out->line, sizeof(out->line));
+        snprintf(out->line + n, sizeof(out->line) - (size_t)n, "   RAN %u", nxdn.ran);
+        return true;
+    }
+    if ((mode == CODEPLUG_MODE_M17) && frame_m17_call(&m17) && m17.src[0]) {
+        snprintf(out->title, sizeof(out->title), "%s", m17.src);
+        snprintf(out->line, sizeof(out->line), "> %s", m17.dst[0] ? m17.dst : "ALL");
+        return true;
+    }
+    if ((mode == CODEPLUG_MODE_YSF) && frame_ysf_call(&ysf) && ysf.src[0]) {
+        snprintf(out->title, sizeof(out->title), "%s", ysf.src);
+        snprintf(out->line, sizeof(out->line), "> %s   DG-ID %u", ysf.dst, ysf.dgid);
+        return true;
+    }
+    if ((mode == CODEPLUG_MODE_DSTAR) && frame_dstar_call(&dstar) && dstar.header) {
+        snprintf(out->title, sizeof(out->title), "%s", dstar.my1);
+        snprintf(out->text, sizeof(out->text), "%s", dstar.my2);
+        snprintf(out->line, sizeof(out->line), "UR %s   %s", dstar.ur, dstar.rpt1);
+        return true;
+    }
+    return false;
+}
