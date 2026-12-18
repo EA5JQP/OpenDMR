@@ -141,7 +141,8 @@ void vfo_screen_step_mode_changed(codeplug_channel_t *v, uint8_t old_mode)
 
 // The bands of the radio (codeplug_frequency_is_valid()), to go from the end of one to the next with the knob
 static const uint32_t band_edges[][2] = {
-    {10800000, 13699750}, {13700000, 18000000}, {20000000, 27997500}, {28000000, 52000000}};
+    {1600000, 13699750},  {13700000, 18000000}, {18000250, 19999750},
+    {20000000, 27997500}, {28000000, 52000000}, {52000250, 62800000}};
 
 static codeplug_channel_t vfos[2];  // 2 x 64 bytes
 static codeplug_channel_t radio_ch; // the channel for the radio: the VFO with its TG (tx_target_apply())
@@ -447,7 +448,7 @@ static bool handle_entry(const ui_event_t *ev)
     uint8_t sides = (UI_MODIFIER_SK1 | UI_MODIFIER_SK2);
 
     if (!digit_entry_active(&entry)) {
-        if ((ev->type != UI_EVENT_KEY_PRESS) || (digit <= 0) || (held & sides)) { // nothing under 100 MHz
+        if ((ev->type != UI_EVENT_KEY_PRESS) || (digit < 0) || (held & sides)) { // 0 first: under 100 MHz
             return false;
         }
     } else if ((digit >= 0) && (held & sides)) {
