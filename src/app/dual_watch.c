@@ -44,8 +44,9 @@
  * A / B).
  * A scan started there pauses the dual watch (the radio has one receiver): the home screen scans, the dual watch is
  * back when the scan stops (dual_watch_scan_ended(), on the channel it stopped on). The pause is in RAM only: the
- * option stays on, also over a power off during the scan (#198, #204). SK2 + the right key turns it off ("Close" on
- * its soft key while SK2 is held). Off: the home screen is the selected path.
+ * option stays on, also over a power off during the scan (#198, #204). The dual watch key (KEYMAP_DUAL_WATCH, SK2 +
+ * the right key unless set otherwise) turns it off ("Close" on its soft key while SK2 is held), and on from the home
+ * screens. Off: the home screen is the selected path.
  *
  * The PTT: always on the selected path, the one chosen with UP / DOWN; a signal on the other path never moves it
  * (#574: the user's choice, not what is heard).
@@ -598,12 +599,12 @@ static bool handle(const ui_event_t *ev)
         }
         return false;
     }
-    // SK2 + the right key: the dual watch off, back to the home screen on the selected path. The keymap sees the key
-    // (SK2 then was combined: not its own action on release); the rest of the key goes to the home screen, which
-    // takes no release without its press
-    if ((ev->type != UI_EVENT_ROTARY) && (ev->key == UI_KEY_RED) && (ev->modifiers & UI_MODIFIER_SK2)) {
-        (void)keymap_action(ev, vfo_screen_is_home() ? KEYMAP_SCREEN_VFO : KEYMAP_SCREEN_CHANNEL);
-        if ((ev->type == UI_EVENT_KEY_PRESS) && !lock_screen_filter(ev)) {
+    // The dual watch key (KEYMAP_DUAL_WATCH, SK2 + the right key unless set otherwise): off, back to the home screen
+    // on the selected path. The keymap sees the key (a side key then was combined: not its own action on release);
+    // the rest of the key goes to the home screen, which takes no release without its press
+    if ((ev->type != UI_EVENT_ROTARY) &&
+        (keymap_action(ev, vfo_screen_is_home() ? KEYMAP_SCREEN_VFO : KEYMAP_SCREEN_CHANNEL) == KEYMAP_DUAL_WATCH)) {
+        if (!lock_screen_filter(ev)) {
             dual_watch_set(false);
             ui_pop();
         }
@@ -911,8 +912,11 @@ static void draw(void)
     if (typing) {
         bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_DELETE)); // as on the home screens
     } else {
-        // The right key: where it goes (the selected path to the VFO or back to its channel); SK2 held: Close
-        const char *right = sk2_held ? text(TEXT_UI_CLOSE) : (vfo_screen_is_home() ? text(TEXT_APRS_CHANNEL) : "VFO");
+        // The right key: where it goes (the selected path to the VFO or back to its channel); SK2 held, when SK2 +
+        // the right key is the dual watch key: Close
+        keymap_binding_t close = keymap_binding(KEYMAP_DUAL_WATCH);
+        bool closes = sk2_held && (close.key == UI_KEY_RED) && (close.modifiers == UI_MODIFIER_SK2) && !close.long_press;
+        const char *right = closes ? text(TEXT_UI_CLOSE) : (vfo_screen_is_home() ? text(TEXT_APRS_CHANNEL) : "VFO");
 
         bars_draw_keys(text(TEXT_MENU), right);
     }
