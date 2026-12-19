@@ -657,7 +657,7 @@ bool dmr_ids_lookup(uint32_t id, char *text, size_t size)
 }
 
 // contactIDLookup() of a private call: the contact's name
-static bool contact_name(uint32_t id, char *text, size_t size)
+bool dmr_ids_contact_name(uint32_t id, char *text, size_t size)
 {
     codeplug_contact_t contact;
     char name[CODEPLUG_NAME_LENGTH + 1];
@@ -679,9 +679,9 @@ void dmr_ids_caller_text(uint32_t id, char *text, size_t size)
     text[0] = '\0';
     if (database_first) {
         if (!dmr_ids_lookup(id, text, size)) {
-            (void)contact_name(id, text, size);
+            (void)dmr_ids_contact_name(id, text, size);
         }
-    } else if (!contact_name(id, text, size)) {
+    } else if (!dmr_ids_contact_name(id, text, size)) {
         (void)dmr_ids_lookup(id, text, size);
     }
 }
