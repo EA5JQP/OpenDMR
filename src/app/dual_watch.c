@@ -654,6 +654,18 @@ static void tone_text(const codeplug_channel_t *ch, char *out, size_t size)
     }
 }
 
+// A caller not looked up in the ID list: the callsign of its private contact (*id the ID, shown too), else the ID
+static bool contact_caller(uint32_t number, char *who, size_t size, uint32_t *id)
+{
+    if (dmr_ids_contact_name(number, who, size) && (who[0] != '\0')) {
+        who[strcspn(who, " ")] = '\0';
+        *id = number;
+    } else {
+        snprintf(who, size, "%lu", (unsigned long)number);
+    }
+    return true;
+}
+
 // Who is calling on a path being received, for its panel: the callsign of an ID found in the ID list (*id the ID, shown
 // too), or the ID itself (*id 0); a callsign mode's callsign (M17, YSF, D-STAR); a P25 call with no identity: Unknown.
 // false: not known yet (DMR before its LC, P25 before its LDU1, a late entry ...)
@@ -683,18 +695,16 @@ static bool path_caller(const codeplug_channel_t *ch, char *who, size_t size, ui
                 snprintf(who, size, "%s", text(TEXT_UNKNOWN)); // as the call panel (#324)
                 return true;
             }
-            if (!dmr_ids_lookup_for(CODEPLUG_MODE_P25)) { // its ID only (#126)
-                snprintf(who, size, "%lu", (unsigned long)p25.src);
-                return true;
-            }
             number = p25.src;
+            if (!dmr_ids_lookup_for(CODEPLUG_MODE_P25)) { // not in the ID list (#126): a contact, else the ID
+                return contact_caller(number, who, size, id);
+            }
             break;
-        case CODEPLUG_MODE_NXDN: // its own IDs: not looked up in the DMR ID list
+        case CODEPLUG_MODE_NXDN: // its own IDs: not in the DMR ID list, a contact else the ID (#401)
             if (!frame_nxdn_call(&nxdn) || (nxdn.src == 0)) {
                 return false;
             }
-            snprintf(who, size, "%u", (unsigned)nxdn.src);
-            return true;
+            return contact_caller(nxdn.src, who, size, id);
         case CODEPLUG_MODE_M17:
             if (!frame_m17_call(&m17) || (m17.src[0] == '\0')) {
                 return false;

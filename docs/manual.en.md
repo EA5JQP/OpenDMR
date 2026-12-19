@@ -962,7 +962,7 @@ firmware: see the README.
 - P25: simplex group calls in clear only; trunked systems can only be followed and listened to (Phase 1, see P25
   trunk following); known issues in [docs/p25.md](p25.md), section 6.
 - NXDN: NXDN48 simplex in clear; NXDN96 received only (EHR voice, clear; no EFR); no trunking or encryption; a caller
-  shows as its ID, there is no NXDN ID to callsign database yet.
+  shows as its ID, or as the name of a private contact with that number (there is no NXDN ID to callsign database yet).
 - M17: simplex voice and text messages only (no other packet data, no encryption), always to ALL; the voice is duller than DMR / NXDN (Codec 2 3200).
 - YSF: DN (V/D mode 2) simplex voice only, always to ALL; VW (full rate) is shown, not played; no Wires-X, pictures or
   other data. GPS rides in DN / V-D1 calls only (VW has none); the transmit side has not been tested with a Yaesu radio.

@@ -247,6 +247,8 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
     caller[0] = '\0';
     if (lookup) {
         caller_text(call->source, caller, sizeof(caller));
+    } else {
+        (void)dmr_ids_contact_name(call->source, caller, sizeof(caller)); // NXDN ...: a private contact only (#401)
     }
     // no identity: source 0 or the all-call address (only P25 draws such a call: an LDU1 without a source, #324;
     // the DMR and NXDN screens draw none with source 0)
