@@ -64,6 +64,7 @@ All of these can be changed in Options → Key settings (see [12](#12-lock-quick
 | SK2 alone | Call back the talk group just heard | — |
 | SK1 alone | FM broadcast radio | Same |
 | SK1 + # | Lock the keypad; again while locked: unlock | Same |
+| SK2 + back key | Dual watch on; again: off (see [8](#8-dual-watch)) | Same |
 | SK1 + ▲ / ▼ | Scan up / down | Same |
 | SK1 + 1 | APRS on / off | Same |
 | SK1 + 3 | Send an APRS beacon now | Same |
@@ -451,8 +452,8 @@ While transmitting:
 Two paths watched at once, each **any channel or VFO A / B** (both may be the same). The dual watch is the home
 screen with one more path watched: the **selected path** is the home screen's channel or VFO, and the keys work as there.
 
-- **Switch it on**: the Dual tile of the channel's or VFO's editing screen (hold the menu key): the knob to
-  On, then the back key. The channel / VFO in use becomes
+- **Switch it on**: **SK2 + back key** on the channel or VFO screen, or the Dual tile of the channel's or VFO's
+  editing screen (hold the menu key): the knob to On, then the back key. The channel / VFO in use becomes
   the selected path, on top; the other path is the other one of the last time (the first time VFO A, or VFO B when
   VFO A is in use).
 - **Select**: ▲ / ▼ select the upper / lower path, framed in the highlight colour, with the red transmit tag at its
@@ -478,7 +479,7 @@ screen with one more path watched: the **selected path** is the home screen's ch
 - **Transmit**: always on the selected path (the one with the red transmit tag); a signal on the other path doesn't
   change it. To answer on the other path, select it with ▲ / ▼ first, also while it receives.
 - Bottom bar: Menu on the left; on the right where the back key goes (VFO or Channel), Close while SK2 is held.
-- **Switch it off**: **SK2 + back key**, or the Dual tile of the selected path's editing screen (hold the menu
+- **Switch it off**: **SK2 + back key** again, or the Dual tile of the selected path's editing screen (hold the menu
   key); starting a scan (SK1 + ▲ ▼) switches it off too. Off: back on the selected path's home screen. Menu key
   (short): the main menu. Kept over power off.
 
