@@ -506,6 +506,66 @@ void fd68xx_tx_fsk(const uint8_t *data, uint32_t length, bool wide)
     trx_spi_write(REG_CONTROL, CONTROL_TX);
 }
 
+/* FFSK receive (MDC1200, #472): the FSK modem as the UV-K5 firmware's MDC1200 receiver (OneOfEleven,
+   BK4819_enable_mdc1200_rx()): Tone2's frequency the FSK's base (1200 Hz), it looks for the 4 sync bytes in either
+   polarity and gives the length bytes after them as they came (inverted with the sync: mdc_rx.c tries both).
+   fd68xx_tx_fsk() leaves the modem off: armed again after a transmission (receive_on()) */
+
+#define FSK_MODE_RX         0x3F03          // FFSK 1200 / 1800 Hz, its Rx gain and bandwidth, on
+#define REG_FSK_THRESHOLDS  0x5E
+#define FSK_FIFO_THRESHOLDS ((64 << 3) | 1) // almost full, almost empty
+#define FSK_RX_ON           0x1000
+#define IRQ_FSK_RX_DONE     0x2000
+#define IRQ_FSK_RX_SYNC     0x0002
+
+static void fsk_rx_restart(void)
+{
+    trx_spi_write(REG_FSK, FSK_CLEAR_FIFOS | FSK_SYNC_4);
+    trx_spi_write(REG_FSK, FSK_RX_ON | FSK_SYNC_4);
+}
+
+void fd68xx_fsk_rx(const uint8_t sync[4], uint8_t length, bool on)
+{
+    if (!on) {
+        trx_spi_write(REG_IRQ_ENABLE, 0x0000);
+        trx_spi_write(REG_FSK, 0x0000);
+        trx_spi_write(REG_FSK_MODE, 0x0000);
+        return;
+    }
+    trx_spi_write(REG_TONES, 0x0000);
+    trx_spi_write(REG_TONE2_HZ, tone_word(1200));
+    trx_spi_write(REG_FSK_MODE, FSK_MODE_RX);
+    trx_spi_write(REG_FSK_SYNC01, (uint16_t)((sync[0] << 8) | sync[1]));
+    trx_spi_write(REG_FSK_SYNC23, (uint16_t)((sync[2] << 8) | sync[3]));
+    trx_spi_write(REG_FSK_CRC, FSK_CRC_OFF);
+    trx_spi_write(REG_FSK_THRESHOLDS, FSK_FIFO_THRESHOLDS);
+    trx_spi_write(REG_FSK_LENGTH, (uint16_t)((length - 1) << 8));
+    fsk_rx_restart();
+    trx_spi_write(REG_IRQ_ENABLE, IRQ_FSK_RX_SYNC | IRQ_FSK_RX_DONE);
+    trx_spi_write(REG_IRQ, 0);
+}
+
+bool fd68xx_fsk_rx_poll(uint8_t *data, uint8_t length)
+{
+    if (!(trx_spi_read(REG_FLAGS) & IRQ_PENDING)) {
+        return false;
+    }
+    trx_spi_write(REG_IRQ, 0);
+    if (!(trx_spi_read(REG_IRQ) & IRQ_FSK_RX_DONE)) {
+        return false; // the sync: the rest comes
+    }
+    for (uint8_t i = 0; i < length; i += 2) { // 16 bits at a time, the first byte low
+        uint16_t word = trx_spi_read(REG_FSK_FIFO);
+
+        data[i] = (uint8_t)word;
+        if ((i + 1) < length) {
+            data[i + 1] = (uint8_t)(word >> 8);
+        }
+    }
+    fsk_rx_restart(); // the next packet
+    return true;
+}
+
 void fd68xx_af_out(bool on)
 {
     trx_spi_write(REG_AF, on ? af_on : AF_MUTED);

@@ -389,6 +389,10 @@ As the channel's editing screen (see [3](#editing-hold-the-menu-key)); after the
   (the noise is heard); a receive tone still applies. The squelch changed on a channel is for now (back to the
   channel's own after another channel, the VFO or power off); on a VFO it is kept. A channel without its own squelch
   uses the band's default squelch of Radio options.
+- FM, MDC1200: a caller's MDC1200 PTT ID (or another MDC1200 packet) shows as a caller card: its unit ID large (4 hex
+  digits; a private contact's name when a contact has that number, the ID then under it), `MDC1200` under it, `EMERG`
+  in the status bar for an emergency. The card stays while the carrier is heard and 5 s after (a PTT ID sent at the
+  end of a transmission), and the ID goes into Last heard. It is decoded under a closed squelch as well.
 
 ---
 

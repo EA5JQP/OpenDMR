@@ -336,3 +336,13 @@ bool trx_rx_tone_detected(uint16_t tone)
 {
     return drv->rx_tone_detected(tone);
 }
+
+void trx_fsk_rx(const uint8_t sync[4], uint8_t length, bool on)
+{
+    drv->fsk_rx(sync, length, on);
+}
+
+bool trx_fsk_rx_poll(uint8_t *data, uint8_t length)
+{
+    return drv->fsk_rx_poll(data, length);
+}
