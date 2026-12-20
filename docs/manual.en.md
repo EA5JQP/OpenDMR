@@ -257,16 +257,16 @@ its talk group: only its calls are followed, the other talk groups' grants are i
 second) `CC` shows before the NAC on the talk group line; no `CC`: the frequency or the NAC is wrong, or the signal is
 too weak. During a call followed, the status bar shows the voice channel's frequency (e.g. `432.5000`).
 
-**NXDN** (NXDN48, 6.25 kHz, conventional simplex voice, clear; NXDN96 receive only): the bottom bar shows `NXDN` and
+**NXDN** (NXDN48, 6.25 kHz, or NXDN96, 12.5 kHz; conventional simplex voice, clear): the bottom bar shows `NXDN` and
 `6.25K` (NXDN96: `12.5K`); below the frequency comes the target transmitted to (a group or an individual call), with
 the RAN on the right of its line (e.g. `RAN 1`).
 
 - **NXDN48 or NXDN96**: the **Rate** row of the channel details (on an NXDN channel or VFO; N/A in the other modes),
   ◀ NXDN48, ▶ NXDN96. A new NXDN channel is NXDN48. The bandwidth row then shows 6.25 kHz or 12.5 kHz; it doesn't
   change the rate.
-- **NXDN96 is received only**: conventional voice with EHR (the half-rate AMBE+2, as NXDN48), clear, e.g. a
-  commercial NXDN96 repeater's output. The PTT is refused on an NXDN96 channel ("Rx Only"). EFR voice (full rate),
-  which some NXDN96 systems use, is not decoded.
+- **NXDN96**: conventional voice with EHR (the half-rate AMBE+2, as NXDN48), clear, received and transmitted (9600
+  EHR, as Kenwood and Icom NXDN96 radios: each voice frame followed by one with the call in its FACCH1). EFR voice
+  (full rate), which some NXDN96 systems use, is neither decoded nor sent.
 
 - The **RAN** (radio access number, 0 - 63, 1 by default) works like DMR's colour code: only calls with the same RAN
   are received; 0 receives them all (and transmits 0). It is set in the channel details (on an NXDN channel the
@@ -961,7 +961,7 @@ firmware: see the README.
 - Safe Pwr-On and Sat (Manual / Auto) have no effect yet.
 - P25: simplex group calls in clear only; trunked systems can only be followed and listened to (Phase 1, see P25
   trunk following); known issues in [docs/p25.md](p25.md), section 6.
-- NXDN: NXDN48 simplex in clear; NXDN96 received only (EHR voice, clear; no EFR); no trunking or encryption; a caller
+- NXDN: NXDN48 and NXDN96 simplex in clear (EHR voice; no EFR); no trunking or encryption; a caller
   shows as its ID, or as the name of a private contact with that number (there is no NXDN ID to callsign database yet).
 - M17: simplex voice and text messages only (no other packet data, no encryption), always to ALL; the voice is duller than DMR / NXDN (Codec 2 3200).
 - YSF: DN (V/D mode 2) simplex voice only, always to ALL; VW (full rate) is shown, not played; no Wires-X, pictures or

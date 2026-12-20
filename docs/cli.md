@@ -131,7 +131,7 @@ set mode=FM rx_tone=88.5 tx_tone=D023N power=1 sql=5 bw=12.5
 | `cc` | DMR colour code 0 .. 15 |
 | `nac` | P25 NAC, hex, 0 .. FFF |
 | `ran` | NXDN RAN 0 .. 63 |
-| `rate` | NXDN only: `48` (NXDN48), `96` (NXDN96, received only) |
+| `rate` | NXDN only: `48` (NXDN48), `96` (NXDN96) |
 | `can` | M17 CAN 0 .. 15 |
 | `dgid` | YSF DG-ID 0 .. 99 |
 
