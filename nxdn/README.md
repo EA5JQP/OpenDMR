@@ -280,7 +280,7 @@ COM22 用 `tap_grab.py` 抓 40 段 256 ms 录音，电脑上 `tap_ber.py`（`nxd
 - 固件：`nxdn_core.c` 加了速率参数（`nxdn_rx_init(..., nxdn96)`）：每符号 5/3 个采样，输入滤波用 DMR / P25 同速率的
   根升余弦（`fsk4_rrc_4800`），其余（找同步、定时、解帧）是同一份代码。NXDN48 不变：生成的 NXDN48 信号上新旧代码的输出
   逐比特相同。信道：信道详情的“速率”一项（flag3 0x02，`codeplug_channel_nxdn96()`，#509）；
-  NXDN96 只收（`codeplug_channel_rx_only()`），发射还是 NXDN48 的。
+  NXDN96 当时只收（`codeplug_channel_rx_only()`），发射还是 NXDN48 的（发射见下一节）。
 - 4 段中继录音（−103 dBm，FD6818 用数字模式的 12.5 kHz 带宽），`sym_errors.py` 量 SACCH / FACCH1 的符号误码：
 
   | 接收选项（`nxdn_rx_opt96`） | 符号误码 |
@@ -308,3 +308,20 @@ COM22 用 `tap_grab.py` 抓 40 段 256 ms 录音，电脑上 `tap_ber.py`（`nxd
   `bandwidth()` 数字模式下 wide 就是 25 kHz；NXDN96 不发射，DMR 等其他数字模式不变）。
 - 25 kHz 带宽的 3 段录音上再比接收选项：1 是 1.09 %，1 + 2 是 0.05 %，**1 + 2 + 4 是 0.02 %**（9174 个符号错 2 个），
   NXDN96 用 1 + 2 + 4（`nxdn_rx_opt96` 7）。
+
+## 固件里的 NXDN96 发射（2026-12-19，#372）
+
+- 帧格式照 TS 1-A（9600 EHR 和 4800 EHR 同一种帧：FSW、LICH、SACCH、4 个 VCH）和 sigidwiki 的 NXDN96 直通录音：
+  一帧 40 ms，所以每个语音帧（LICH 0x56）后面跟一个两半都是 VCALL 的 FACCH1 帧（LICH 0x50，超帧 SACCH），SACCH 的 4 段
+  在两种帧里连着数（3、2、1、0）；VCALL / TX_REL 的模式字段是 2（9600 EHR）。开头的 VCALL 帧和结尾的 TX_REL 帧各发两次
+  （录音里也是两次 TX_REL），时长和 NXDN48 的一帧一样，都是 80 ms。
+- 物理层：P25 的发射 FIFO 本来就是 4800 符号/秒，NXDN96 的符号直接放进去（NXDN48 每个发两次）；频偏用 M17 的
+  `nxdn_tx_dev96` 1365（±2400 Hz，同样 4800 符号/秒的 4FSK）。前导按 NXDN48 的长度发（60 ms）。
+- PC：`nxdn/c/test_tx.c ... 96` 用录音的 704 个 AMBE 帧生成一次通话，`tx.py` 的调制（20 dB 信噪比）+ `demod.py 4800` +
+  `frames.py` 解出：语音帧 176、FACCH1 帧 176、非超帧 FACCH1 4；SACCH 356/357、FACCH1 360/362 CRC 对；VCALL 9600 EHR；
+  704 个语音帧 0 纠错。NXDN48 的输出和以前逐符号相同（`check_tx.py`）。
+- 电台对电台（COM10 50 mW 发，COM23 收，433.5 MHz，−107 dBm，6 秒）：153 帧 LICH 全对，SACCH 152、FACCH1 156，
+  语音 VCH 296（发出 74 帧 × 4）全收到。
+- 接收端顺带改了一处：第二个 TX_REL 帧的 SACCH 是对的，通话已经结束，它又开始了一次新通话（喇叭打开、马上关上，
+  `calls` 多一次）。现在带 TX_REL 的帧不再开始通话（`nxdn_radio.c` `release()`）；真 NXDN96 电台也是发两次 TX_REL。
+- 还没做：和真的建伍 / 艾可慕 NXDN96 电台对通；用频谱仪量频偏。
