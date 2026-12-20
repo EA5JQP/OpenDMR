@@ -474,10 +474,12 @@ screen with one more path watched: the **selected path** is the home screen's ch
   answer).
 - A P25 path can be a trunked system's control channel ([P25 trunk following](#p25-trunk-following)): a grant it
   follows keeps the radio on the call; the control channel alone doesn't hold the
-  path. There is one receiver: calls can be missed while it is on the other path.
+  path. There is one receiver: calls can be missed while it is on the other path. Its card shows **CC** while its
+  control channel is heard (HOLD while a talk group is held) and the control channel's signal on its S meter's bar,
+  as measured the last time the radio was on it, also while the other path is listened to.
 - Each path on a card: channel number or VFO, mode and power; the name large; the receive and transmit frequencies
-  (receive white, transmit red); DMR the timeslot, colour code and talk group, FM the tone and the squelch; the S
-  meter's bar at the bottom.
+  (receive white, transmit red); DMR the timeslot, colour code and talk group, P25 the talk group (its contact's
+  name; during a call the call's), FM the tone and the squelch; the S meter's bar at the bottom.
 - A path with a signal: framed in green, its card faintly tinted green, the other faded, its S meter's bar lit. A DMR
   call: the caller's callsign replaces the name (its ID when not known), the ID goes to the header's right and the
   path's name to its left.
