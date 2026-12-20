@@ -209,7 +209,7 @@ void tx_target_apply(codeplug_channel_t *channel, tx_target_t *target)
         return;
     }
     if (channel->mode == CODEPLUG_MODE_YSF) {
-        ysf_radio_set_dgid(codeplug_ysf_dgid(channel)); // to ALL (ysf_radio.h)
+        ysf_radio_set_channel(codeplug_ysf_dgid(channel), codeplug_channel_ysf_vw(channel)); // to ALL (ysf_radio.h)
         return;
     }
     if (channel->mode == CODEPLUG_MODE_DSTAR) {

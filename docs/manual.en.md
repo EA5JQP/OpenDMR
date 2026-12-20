@@ -187,7 +187,7 @@ it; the knob or ◀ ▶ change it (at once, as on the tiles); the menu key (OK) 
 <img src="manual/en/channel-details.png" alt="Channel details 1"> <img src="manual/en/channel-details-2.png" alt="Channel details 2"> <img src="manual/en/channel-details-3.png" alt="Channel details 3"> <img src="manual/en/channel-details-4.png" alt="Channel details 4">
 
 Name, receive and transmit frequencies, mode, DMR ID, colour code (the NAC on a P25 channel, the RAN on an NXDN channel, the CAN on an M17 channel, the DG-ID on a YSF channel), timeslot, TG list, contact, receive and transmit
-CTCSS/DCS, bandwidth, step, transmit timeout, Rx only, Trunking (P25 trunk following: a P25 control channel), Rate (NXDN48 / NXDN96, NXDN only), zone skip, all skip, VOX, power, squelch, beep, eco,
+CTCSS/DCS, bandwidth, step, transmit timeout, Rx only, Trunking (P25 trunk following: a P25 control channel), Rate (NXDN48 / NXDN96; YSF: DN / VW), zone skip, all skip, VOX, power, squelch, beep, eco,
 talker alias transmit on TS1 / TS2, APRS configuration.
 
 - ▲ ▼ choose, ◀ ▶ or the knob change;
@@ -300,7 +300,7 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
   with less treble.
 - CPS 0.10.0 and later support M17 channels (mode, CAN).
 
-**YSF** (Yaesu System Fusion, C4FM 4FSK, 12.5 kHz, simplex voice in DN mode, AMBE+2): the bottom bar shows `YSF` and
+**YSF** (Yaesu System Fusion, C4FM 4FSK, 12.5 kHz, simplex voice, DN (AMBE+2) or VW (IMBE)): the bottom bar shows `YSF` and
 `12.5K`; below the frequency the transmit target `All` (ALL), the DG-ID on the right of that line (e.g. `DG-ID 0`).
 
 - The **DG-ID** (0 - 99) is set in the channel details (on a YSF channel the colour code row becomes the DG-ID), 0 by
@@ -313,8 +313,11 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
   on a VFO it is kept.
 - **Transmit**: V/D mode 2 (DN on Yaesu radios), always to ALL, from the callsign in the CPS's General settings. A call
   received shows the caller's callsign in large letters (joining a call late: the callsign after about half a second).
-- **Receive**: DN (V/D mode 2) and V/D mode 1 are played. VW (full rate voice, IMBE) is shown but not played (`VW` on
-  the status bar).
+- **DN or VW**: the **Rate** row of the channel details (on a YSF channel or VFO), ◀ DN, ▶ VW (full rate voice, IMBE:
+  better sound, no GPS or data). It chooses what is sent; both are played when received. A new YSF channel is DN.
+  Choose VW for a repeater fixed in VW.
+- **Receive**: DN (V/D mode 2), V/D mode 1 and VW (full rate voice) are played; a VW call shows `VW` on the call
+  screen. Joining a VW call late plays it, without the caller's callsign (VW sends it in the header only).
 - **GPS**: a DN / V-D1 call that carries a position shows the distance and direction on the line under the callsign
   (its coordinates when ours is not known; right of the country when there is one), and in Last heard. On transmit, with `YSF` on in the
   APRS options, the APRS beaconing on (SK1 + 1) and an APRS configuration on the channel, a DN call carries our
@@ -975,7 +978,6 @@ firmware: see the README.
 - NXDN: NXDN48 and NXDN96 simplex in clear (EHR voice; no EFR); no trunking or encryption; a caller
   shows as its ID, or as the name of a private contact with that number (there is no NXDN ID to callsign database yet).
 - M17: simplex voice and text messages only (no other packet data, no encryption), always to ALL; the voice is duller than DMR / NXDN (Codec 2 3200).
-- YSF: DN (V/D mode 2) simplex voice only, always to ALL; VW (full rate) is shown, not played; no Wires-X, pictures or
-  other data. GPS rides in DN / V-D1 calls only (VW has none); the transmit side has not been tested with a Yaesu radio.
+- YSF: DN / VW simplex voice only, always to ALL; no Wires-X, pictures or other data. GPS rides in DN / V-D1 calls only (VW has none); the transmit side has not been tested with a Yaesu radio.
 - D-STAR: voice and the message (no GPS / D-PRS, fast data); one repeater (the CPS's General page); YOUR set in the CPS only; tone frames are not played.
 - Not fully tested on the air yet: the hotspot's CW ID, satellite passes, talkaround, distance sort.

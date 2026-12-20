@@ -43,6 +43,7 @@
 
 extern uint8_t __vocoder_ram_start[], __vocoder_load_end[], __vocoder_ram_end[], __vocoder_flash_start[];
 extern uint8_t __p25_ram_start[], __p25_load_end[], __p25_ram_end[], __p25_flash_start[];
+extern uint8_t __p25_codec_bss_end[];
 extern uint8_t __m17_ram_start[], __m17_load_end[], __m17_ram_end[], __m17_flash_start[];
 
 // An overlay into its RAM: the code and tables from the flash, the variables cleared (ckcpu.ld: not in the image)
@@ -132,21 +133,28 @@ void overlay_use(int which)
         vocoder_load();
     } else if (which == OVERLAY_APRS) {
         overlay = OVERLAY_APRS; // nothing to load: the RAM is the APRS receiver's (its state set up by itself)
+    } else if (which == OVERLAY_YSF_VW) {
+        overlay_load(__p25_ram_start, __p25_load_end, __p25_codec_bss_end, __p25_flash_start);
+        overlay = OVERLAY_YSF_VW;
     }
 }
 
+int overlay_loaded(void)
+{
+    return overlay;
+}
+
+
 void overlay_claim(int which)
 {
-    owner = OVERLAY_NONE; // (the last owner released it; a claim over another's is a mistake, the new one wins)
+    owner = OVERLAY_NONE; // (released, or the owner switching: YSF's DN / VW)
     overlay_use(which);
     owner = (uint8_t)which;
 }
 
-void overlay_release(int which)
+void overlay_release(void)
 {
-    if (owner == which) {
-        owner = OVERLAY_NONE;
-    }
+    owner = OVERLAY_NONE;
 }
 
 void vocoderDecodeFrame(const uint8_t *in9, int16_t *pcm)

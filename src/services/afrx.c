@@ -251,7 +251,7 @@ void afrx_stop(void)
     if (o->end_call) {
         o->end_call();
     }
-    overlay_release(o->overlay);
+    overlay_release(); // o->overlay, or another its receiver claimed since (YSF VW)
     current = NULL;
 }
 

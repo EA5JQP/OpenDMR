@@ -40,14 +40,19 @@ bool vocoder_sync(void);
 // The overlay RAM (ckcpu.ld): our AMBE vocoder (DMR) or the P25 receiver's IMBE decoder, one at a time. Loads the one
 // asked for (zeroing its variables) if the other one is there.
 // OVERLAY_APRS: no code, only the RAM (ckcpu.ld .aprs_rx) for the APRS receiver (aprs_radio.c)
-enum { OVERLAY_NONE, OVERLAY_AMBE, OVERLAY_P25, OVERLAY_M17, OVERLAY_APRS };
+// OVERLAY_YSF_VW: the P25 overlay's IMBE code for YSF VW calls, only the codec's variables cleared: the YSF receiver's
+// state (ckcpu.ld .ysf_rx, above them) kept
+enum { OVERLAY_NONE, OVERLAY_AMBE, OVERLAY_P25, OVERLAY_M17, OVERLAY_APRS, OVERLAY_YSF_VW };
 void overlay_use(int which);
+int overlay_loaded(void); // which one is in the RAM
 // The owner of the overlay RAM while a receiver or transmitter runs from it (P25, NXDN, M17: their code, state and
 // task stacks): until it releases it, no other overlay is loaded over it. The DMR engine may still call codecInit()
 // when it doesn't stand aside (p25_phy_active() false: the moments around a transmission's start and end); loading the
 // vocoder then pulled the RAM from under the running task. Refused loads are counted (overlay_refused, over the cable).
+// The owner may claim another one while it runs (YSF: AMBE for DN, OVERLAY_YSF_VW for VW); afrx.c, the only owner,
+// releases whichever it holds.
 void overlay_claim(int which);
-void overlay_release(int which);
+void overlay_release(void);
 extern volatile uint32_t overlay_refused;
 // Copies it into the RAM again (after a test overwrote it: vocoder/py/ram_test.py); its state starts afresh
 void vocoder_load(void);
