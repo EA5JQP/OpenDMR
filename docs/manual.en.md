@@ -254,7 +254,9 @@ grants; a grant takes it to the voice channel, by the **DMR filt** tile of the e
 end of the call (a terminator, or about 0.4 s without voice) it goes back to the control channel; with **P25 VC hang**
 (Options → Radio options) longer it first stays on the voice channel that long, and a reply there is played. No registration, no affiliation and no
 transmitting on the system. Standard messages only (vendor grants such as Motorola's are not followed), no Phase 2
-(TDMA). Not while scanning or changing channels. Channels and the VFO both work. **\*** during a followed call locks its talk group out of trunk following
+(TDMA). Not while scanning or changing channels. Channels and the VFO both work. With a TG list but no contact (and no
+talk group picked), the TG line shows the list's name and TG None, here and in dual watch: the list is followed, and the
+channel never transmits (so on every receive-only channel). **\*** during a followed call locks its talk group out of trunk following
 (the call ends): short until power off, held for good (up to 32 each, on every P25 system); they are listed in
 Scan lockouts. **P25 TG hold** (a key action, no keys by default: set it in Key settings) during a followed call holds
 its talk group: only its calls are followed, the other talk groups' grants are ignored, and `HOLD` shows in place of

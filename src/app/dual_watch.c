@@ -130,6 +130,8 @@ typedef struct {
     uint32_t talk_group; // DMR: the contact of the channel, or the first of its RX group; the selected: its target
     char name[((CODEPLUG_NAME_LENGTH / 2) * 3) + 1]; // UTF-8: 8 Chinese characters (16 bytes of GB2312) need 24
     bool vfo;
+    bool list_only; // receive only, on its TG list's first TG (tx_target_t list_only, #459): the list's name shown
+    char list[((CODEPLUG_NAME_LENGTH / 2) * 3) + 1];
 } path_t;
 
 static path_t paths[2];
@@ -291,6 +293,7 @@ static void load_path(int i)
         snprintf(p->name, sizeof(p->name), "VFO %c", (n == 1) ? 'B' : 'A');
     }
     p->talk_group = 0; // DMR: none, shown and sent as TG 9 (DMR_DEFAULT_TG)
+    p->list_only = false;
     if (p->channel.mode == CODEPLUG_MODE_NXDN) {
         p->talk_group = 1; // NXDN: TG 1 when nothing is set (tx_target_apply())
         nxdn_src = nxdn_id_get();
@@ -304,14 +307,27 @@ static void load_path(int i)
         if (target.id != 0) {
             p->talk_group = target.id;
         }
+        if (target.list_only) {
+            p->list_only = true;
+            // a codeplug name: fits (24 bytes of UTF-8 at most, codeplug_text_name())
+            snprintf(p->list, sizeof(p->list), "%.*s", (int)(sizeof(p->list) - 1), target.name);
+        }
     } else {
+        bool from_list = false;
+
         if ((p->channel.rx_group_list != 0) && codeplug_get_rx_group(p->channel.rx_group_list, &group) &&
             (group.contact_count > 0) && codeplug_get_contact(group.contacts[0], &contact)) {
             p->talk_group = contact.id;
+            from_list = true;
         }
         if ((p->channel.contact != 0) && codeplug_get_contact(p->channel.contact, &contact)) {
             p->talk_group = contact.id |
                             ((contact.call_type == CODEPLUG_CALL_PRIVATE) ? ((uint32_t)TX_TARGET_PC_FLAG << 24) : 0);
+            from_list = false;
+        }
+        if (from_list && codeplug_channel_rx_only(&p->channel)) {
+            p->list_only = true;
+            codeplug_text_name(group.name, CODEPLUG_NAME_LENGTH, p->list, sizeof(p->list));
         }
     }
     if ((p->channel.mode == CODEPLUG_MODE_P25) && ((p->talk_group == 0) || (p->talk_group > 0xFFFF))) {
@@ -816,7 +832,8 @@ static bool path_caller(const codeplug_channel_t *ch, char *who, size_t size, ui
 }
 
 // A P25 path's detail line: on a trunking path HOLD (a talk group held) or CC (its control channel heard), then the
-// talk group: of the call heard (its contact's name, else its number), else the one transmitted to (#459)
+// talk group: of the call heard (its contact's name, else its number), else the one transmitted to; receive only
+// on its TG list alone: TG None and the list's name (#459)
 static void p25_detail(int i, bool receiving, char *out, size_t size)
 {
     const char *tag = "";
@@ -833,6 +850,9 @@ static void p25_detail(int i, bool receiving, char *out, size_t size)
             return;
         }
         tg = call.tgid;
+    } else if (paths[i].list_only) { // receive only, its TG list followed with no TG of its own: TG None, the list
+        snprintf(out, size, "%s%s %s  %s", tag, text(TEXT_TG), text(TEXT_NONE), paths[i].list);
+        return;
     }
     group_name(tg, group, sizeof(group));
     if (group[0] != '\0') {
@@ -855,7 +875,7 @@ static void draw_panel(int i, int tx)
     int32_t right = IN_RIGHT;
     int power = (ch->libre_dmr_power != 0) ? (ch->libre_dmr_power - 1) : settings.tx_power_level;
     char buffer[48];
-    char detail[40]; // "HOLD  " and a talk group's name (p25_detail())
+    char detail[48]; // "HOLD  TG None  " and a TG list's name (p25_detail())
     static const font_t *const name_fonts[] = {&font_roboto32_bold, &font_roboto24_bold};
     layout_row_t rows[ROWS];
 
@@ -994,7 +1014,10 @@ static void draw_panel(int i, int tx)
             icons_draw(detail_end, baseline - 15, (monitor ? ICONS_SOUND : ICONS_SQUELCH), colour); // bars end on row 14
             detail_end -= 8;
         }
-        if (ch->mode == CODEPLUG_MODE_DMR) {
+        if ((ch->mode == CODEPLUG_MODE_DMR) && p->list_only) { // receive only on its TG list: the list's name
+            snprintf(detail, sizeof(detail), "TS%d  CC%u  %s", ((ch->flag2 & 0x40) ? 2 : 1),
+                     (unsigned)codeplug_colour_code(ch), p->list);
+        } else if (ch->mode == CODEPLUG_MODE_DMR) {
             // the timeslot, the colour code, the TG (no squelch on DMR: the line's room is theirs)
             snprintf(detail, sizeof(detail), "TS%d  CC%u  %s %lu", ((ch->flag2 & 0x40) ? 2 : 1),
                      (unsigned)codeplug_colour_code(ch),

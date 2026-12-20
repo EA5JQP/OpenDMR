@@ -661,6 +661,17 @@ static void set_group(uint8_t number)
     }
 }
 
+// The number on the TG line: TG / PC n; a receive-only channel on its TG list alone (tx_target_t list_only, #459):
+// TG None, the list's name before it
+static void target_number(char *out, size_t size, bool pc, uint32_t number)
+{
+    if (target.list_only) {
+        snprintf(out, size, "%s %s", text(TEXT_TG), text(TEXT_NONE));
+    } else {
+        snprintf(out, size, "%s %lu", text(pc ? TEXT_PC : TEXT_TG), (unsigned long)number);
+    }
+}
+
 // SK2 while a call is shown: transmit to its TG (a private call: to the caller) on its timeslot
 static void reply_to_call(void)
 {
@@ -1147,8 +1158,7 @@ static void draw(void)
 
             panel.line_icon = pc ? ICONS_CONTACT : ICONS_TALKGROUP;
             panel.line_text = target.name;
-            snprintf(detail, sizeof(detail), "%s %lu", text(pc ? TEXT_PC : TEXT_TG),
-                     (unsigned long)(target.id & CODEPLUG_CONTACT_ID_MAX));
+            target_number(detail, sizeof(detail), pc, target.id & CODEPLUG_CONTACT_ID_MAX);
             if (strcmp(detail, target.name) != 0) {
                 panel.line_detail = detail;
             }
@@ -1169,7 +1179,7 @@ static void draw(void)
         panel.line_right = cc_text;
         if (target.id != 0) {
             panel.line_text = target.name;
-            snprintf(detail, sizeof(detail), "%s %lu", text(TEXT_TG), (unsigned long)(target.id & 0xFFFF));
+            target_number(detail, sizeof(detail), false, target.id & 0xFFFF);
             if (strcmp(detail, target.name) != 0) {
                 panel.line_detail = detail;
             }
@@ -1185,7 +1195,7 @@ static void draw(void)
         panel.line_right = cc_text;
         if (target.id != 0) {
             panel.line_text = target.name;
-            snprintf(detail, sizeof(detail), "%s %lu", text(pc ? TEXT_PC : TEXT_TG), (unsigned long)(target.id & 0xFFFF));
+            target_number(detail, sizeof(detail), pc, target.id & 0xFFFF);
             if (strcmp(detail, target.name) != 0) {
                 panel.line_detail = detail;
             }
