@@ -50,6 +50,9 @@
  *
  * The PTT: always on the selected path, the one chosen with UP / DOWN; a signal on the other path never moves it
  * (#574: the user's choice, not what is heard).
+ *
+ * A P25 trunking path (#459): its control channel heard (CC, as the home screen's) and its signal, measured while the
+ * radio is on it and shown until it is watched again, so both stay on its card while the other path is listened to.
  */
 
 #include <stdio.h>
@@ -95,6 +98,7 @@
 #define DW_CHECK_DMR_MS   1500  // sync seen: time for the voice (1 superframe + 1 timeslot, 4 times)
 #define DW_HANG_MS        3000  // after the signal, on that path, for the answer
 #define DW_REDRAW_RX_MS   250
+#define DW_CC_SHOWN_MS    1500  // a trunking path's CC, after its control channel was last heard (2 dwells and more)
 #define SQUELCH_MIN          1 // codeplug sql: 0 the band default, 1 .. 21: 0 .. 100 % (as the channel screen)
 #define SQUELCH_PERCENT_STEP 5
 
@@ -148,6 +152,15 @@ static struct {
 // The zone each channel path was picked in, to go back to it when the path is selected (#457). In RAM only (the
 // settings keep the paths' channels): after a power off, the zone in use (channel_screen_select())
 static int16_t path_zone[2] = {-1, -1};
+// A P25 trunking path's control channel, measured while the radio is on it (#459): when it was last heard and its
+// signal; for the frequency it was measured on (0: none). What the cards show of it, to redraw when that changes
+static struct {
+    uint32_t freq;
+    uint32_t cc_ms; // 0: not heard
+    int16_t dbm;
+    bool cc_drawn;
+    int8_t s_drawn; // S units, then over S9 in 10 dB steps
+} trunk[2];
 
 bool dual_watch_is_on(void)
 {
@@ -383,11 +396,65 @@ static uint32_t dwell_ms(void)
     return p25() ? DW_DWELL_P25_MS : (dmr() ? DW_DWELL_DMR_MS : DW_DWELL_FM_MS);
 }
 
+static bool is_trunk(int i)
+{
+    return codeplug_channel_p25_trunk(&paths[i].channel);
+}
+
+static bool trunk_measured(int i)
+{
+    return is_trunk(i) && (trunk[i].freq != 0) && (trunk[i].freq == paths[i].channel.rx_freq);
+}
+
+// The CC tag on a trunking path's card: its control channel heard lately
+static bool trunk_cc(int i, uint32_t now)
+{
+    return trunk_measured(i) && (trunk[i].cc_ms != 0) && ((now - trunk[i].cc_ms) < DW_CC_SHOWN_MS);
+}
+
+static int8_t s_level(int dbm)
+{
+    s_meter_data_t meter;
+
+    s_meter_set_signal(&meter, dbm);
+    return (int8_t)(meter.s_units + (meter.over_s9 / 10));
+}
+
+// The path on the radio, a P25 trunking one: its control channel and signal measured (after the retune settled);
+// true: what its card shows of them changed (either path: a CC tag goes out by itself)
+static bool trunk_watch(uint32_t now, uint32_t elapsed)
+{
+    bool changed = false;
+
+    if (is_trunk(current) && (elapsed >= DW_SETTLE_MS)) {
+        if (trunk[current].freq != paths[current].channel.rx_freq) {
+            trunk[current].freq = paths[current].channel.rx_freq;
+            trunk[current].cc_ms = 0;
+        }
+        if (p25_radio_control_heard()) {
+            trunk[current].cc_ms = (now != 0) ? now : 1; // 0: not heard (not now | 1: after now)
+        }
+        trunk[current].dbm = (int16_t)frame_signal_dbm();
+    }
+    for (int i = 0; i < 2; i++) {
+        bool cc = trunk_cc(i, now);
+        int8_t s = trunk_measured(i) ? s_level(trunk[i].dbm) : -1;
+
+        if ((cc != trunk[i].cc_drawn) || (s != trunk[i].s_drawn)) {
+            trunk[i].cc_drawn = cc;
+            trunk[i].s_drawn = s;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 // Every DW_TICK_MS (uiDualWatch.c watch()); true: redraw
 static bool watch(uint32_t now)
 {
     uint32_t elapsed = now - state_ms;
     state_t was = state;
+    bool trunk_changed = trunk_watch(now, elapsed);
 
     switch (state) {
         case STATE_WATCHING:
@@ -432,7 +499,7 @@ static bool watch(uint32_t now)
             break;
     }
     radio_set_dual_watch_held((state == STATE_RECEIVING) || (state == STATE_HANG)); // the APRS receiver there
-    if ((state != was) || ((state == STATE_RECEIVING) && ((now - redraw_ms) >= DW_REDRAW_RX_MS))) {
+    if ((state != was) || trunk_changed || ((state == STATE_RECEIVING) && ((now - redraw_ms) >= DW_REDRAW_RX_MS))) {
         redraw_ms = now;
         return true;
     }
@@ -666,6 +733,18 @@ static bool contact_caller(uint32_t number, char *who, size_t size, uint32_t *id
     return true;
 }
 
+// A talk group's name: its group call contact's, else "" (as the call panel's)
+static void group_name(uint32_t tg, char *out, size_t size)
+{
+    codeplug_contact_t contact;
+    int index = codeplug_contact_find(tg, CODEPLUG_CALL_GROUP, 0);
+
+    out[0] = '\0';
+    if ((index > 0) && codeplug_get_contact(index, &contact)) {
+        codeplug_text_name(contact.name, CODEPLUG_NAME_LENGTH, out, size);
+    }
+}
+
 // Who is calling on a path being received, for its panel: the callsign of an ID found in the ID list (*id the ID, shown
 // too), or the ID itself (*id 0); a callsign mode's callsign (M17, YSF, D-STAR); a P25 call with no identity: Unknown.
 // false: not known yet (DMR before its LC, P25 before its LDU1, a late entry ...)
@@ -736,6 +815,33 @@ static bool path_caller(const codeplug_channel_t *ch, char *who, size_t size, ui
     return true;
 }
 
+// A P25 path's detail line: on a trunking path HOLD (a talk group held) or CC (its control channel heard), then the
+// talk group: of the call heard (its contact's name, else its number), else the one transmitted to (#459)
+static void p25_detail(int i, bool receiving, char *out, size_t size)
+{
+    const char *tag = "";
+    char group[LAST_HEARD_TEXT_SIZE];
+    uint32_t tg = paths[i].talk_group & 0xFFFF;
+    p25_call_t call;
+
+    if (is_trunk(i)) {
+        tag = (p25_radio_held_group() != 0) ? "HOLD  " : (trunk_cc(i, systime_get_ms()) ? "CC  " : "");
+    }
+    if (receiving && frame_p25_call(&call)) {
+        if (call.lco == P25_LCO_UNIT) {
+            snprintf(out, size, "%s%s %lu", tag, text(TEXT_PC), (unsigned long)(call.dst & 0xFFFFFF));
+            return;
+        }
+        tg = call.tgid;
+    }
+    group_name(tg, group, sizeof(group));
+    if (group[0] != '\0') {
+        snprintf(out, size, "%s%s", tag, group);
+    } else {
+        snprintf(out, size, "%s%s %lu", tag, text(TEXT_TG), (unsigned long)tg);
+    }
+}
+
 static void draw_panel(int i, int tx)
 {
     const path_t *p = &paths[i];
@@ -749,7 +855,7 @@ static void draw_panel(int i, int tx)
     int32_t right = IN_RIGHT;
     int power = (ch->libre_dmr_power != 0) ? (ch->libre_dmr_power - 1) : settings.tx_power_level;
     char buffer[48];
-    char detail[32];
+    char detail[40]; // "HOLD  " and a talk group's name (p25_detail())
     static const font_t *const name_fonts[] = {&font_roboto32_bold, &font_roboto24_bold};
     layout_row_t rows[ROWS];
 
@@ -895,6 +1001,8 @@ static void draw_panel(int i, int tx)
                      ((p->talk_group >> 24) == TX_TARGET_PC_FLAG) ? "PC" : "TG", // a private call (## on DMR, #344)
                      (unsigned long)((p->talk_group & CODEPLUG_CONTACT_ID_MAX) ? (p->talk_group & CODEPLUG_CONTACT_ID_MAX)
                                                                                 : DMR_DEFAULT_TG));
+        } else if (ch->mode == CODEPLUG_MODE_P25) {
+            p25_detail(i, receiving, detail, sizeof(detail));
         } else {
             tone_text(ch, detail, sizeof(detail));
         }
@@ -903,10 +1011,11 @@ static void draw_panel(int i, int tx)
         }
     }
 
-    // The S meter's bar: the signal while receiving; else unlit (its place kept: nothing moves)
+    // The S meter's bar: the signal while receiving; a trunking path's control channel as last measured (#459); else
+    // unlit (its place kept: nothing moves)
     s_meter_data_t meter = {.active = true, .open = receiving && frame_receiving()};
 
-    s_meter_set_signal(&meter, receiving ? frame_signal_dbm() : -200);
+    s_meter_set_signal(&meter, receiving ? frame_signal_dbm() : (trunk_measured(i) ? trunk[i].dbm : -200));
     s_meter_draw_bar(x, top + METER_Y, IN_RIGHT - x, METER_H, &meter);
 }
 
