@@ -44,7 +44,7 @@ MMDVM 命令 0x10 / 0x11 / 0x13，模式 1；帧头由调制器自己做 FEC，�
 - 接收（`dstar_radio.c`）：同 YSF，在 `afrx.c` 上，状态放在 AMBE overlay 后面（`ckcpu.ld .dstar_rx`，5.8 KB）。通话从 P_FCS
   正确的帧头开始；中途加入要等第二个数据同步确认（只凭一个同步，噪声里每十几秒会误认一次）。结束码或 300 ms 没有帧结束。
   通话画面：MY1/MY2 大字，YOUR（CQCQCQ 显示为全部呼叫），RPT1 不是 DIRECT 时在右边；短消息显示在信道名的位置。
-- 模式 D-STAR 在 YSF 后面（存为数字信道 + `opendmr_mode` 0xA8）；`codeplug_mode_can_transmit()` 不含 D-STAR：按 PTT 不发射。
+- 模式 D-STAR 在 YSF 后面（存为数字信道 + `opendmr_mode` 0xA8）；`codeplug_mode_can_transmit()` 含 D-STAR：按 PTT 发射（见下面的发射）。
 
 ## 测试结果（2026-12-03）
 
