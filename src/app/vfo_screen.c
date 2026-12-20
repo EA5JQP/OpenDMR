@@ -29,8 +29,9 @@
 /*
  * OpenDMR, screen: the VFO screen of the main firmware (uiVFOMode.c drawVfoScreen() and handleEvent(),
  * docs/ui-design.md 5.2): "VFO A", the frequency the keys change (RX or TX) and the step; that frequency large (being
- * entered: the next digit underlined); the other frequency (set on its own: no offset); the tone or the contact; the S meter
- * (compact); the bottom bar. The VFO shown is the one the radio receives (radio.c); the PTT transmits (tx_screen.c).
+ * entered: the next digit underlined); the other frequency (RX changed moves TX along, the offset kept; TX changed
+ * alone); the tone or the contact; the S meter (compact); the bottom bar. The VFO shown is the one the radio receives
+ * (radio.c); the PTT transmits (tx_screen.c).
  *
  * Keys (as the main firmware on the DM-32):
  *   UP / DOWN, rotary   the chosen frequency one step up / down (held: repeat); SK2 + UP / DOWN (keymap.c) chooses
@@ -388,23 +389,35 @@ void vfo_screen_leave(void)
     ui_replace(&channel_screen, NULL);
 }
 
-// stepFrequency(): past the end of a band, to the start of the next one (or the end of the one before). The RX and TX
-// frequencies are set each on its own (OpenGD77 moves TX with RX)
+// The RX frequency set: TX moves along, the offset kept (as the editing grid's, #633), unless that leaves the bands
+static void set_rx_keeping_offset(codeplug_channel_t *v, uint32_t rx)
+{
+    uint32_t tx = rx + (v->tx_freq - v->rx_freq);
+
+    if (codeplug_frequency_is_valid(tx)) {
+        v->tx_freq = tx;
+    }
+    v->rx_freq = rx;
+}
+
+// stepFrequency(): past the end of a band, to the start of the next one (or the end of the one before). TX stepped
+// alone; RX stepped moves TX along
 static void step_frequency(int steps, bool tx_frequency)
 {
     codeplug_channel_t *v = vfo();
     int32_t increment = steps * (int32_t)vfo_screen_step_of(v);
-    uint32_t rx = v->rx_freq;
-    uint32_t tx = v->tx_freq;
 
     editing_tx = tx_frequency;
     if (editing_tx) {
-        tx += increment;
+        uint32_t tx = v->tx_freq + increment;
+
         if (!codeplug_frequency_is_valid(tx)) {
             return;
         }
+        v->tx_freq = tx;
     } else {
-        rx += increment;
+        uint32_t rx = v->rx_freq + increment;
+
         if (!codeplug_frequency_is_valid(rx)) {
             int count = (int)(sizeof(band_edges) / sizeof(band_edges[0]));
             int band = -1;
@@ -419,13 +432,12 @@ static void step_frequency(int steps, bool tx_frequency)
             }
             rx = band_edges[band][(increment > 0) ? 0 : 1];
         }
+        set_rx_keeping_offset(v, rx);
     }
-    v->rx_freq = rx;
-    v->tx_freq = tx;
     changed();
 }
 
-// updateFrequency(): the entered frequency, RX or TX alone
+// updateFrequency(): the entered frequency; TX alone, RX with TX along
 static bool set_frequency(uint32_t frequency)
 {
     codeplug_channel_t *v = vfo();
@@ -436,7 +448,7 @@ static bool set_frequency(uint32_t frequency)
     if (editing_tx) {
         v->tx_freq = frequency;
     } else {
-        v->rx_freq = frequency;
+        set_rx_keeping_offset(v, frequency);
     }
     changed();
     return true;
