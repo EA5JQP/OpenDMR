@@ -58,6 +58,7 @@
 #include "channel_grid.h"
 #include "vfo_screen.h"
 #include "lockouts.h"
+#include "group_pick.h"
 #include "lock_screen.h"
 #include "radio.h"
 #include "tx_screen.h"
@@ -118,14 +119,15 @@ static uint32_t recent_frame; // the frame they were read for (ui_frame())
 static bool recent_valid = false;
 static uint8_t recent_found;
 
-// The squelch, power, mode, bandwidth and DG-ID changed with the keys on this screen: the channel's for now, never
-// written (only the channel details write a channel). Gone with another channel, the VFO, the channel details or power
-// off, as the TG and timeslot picked here (tx_target_channel_forget()).
+// The squelch, power, mode, bandwidth, DG-ID and TG list (#460) changed with the keys on this screen: the channel's for
+// now, never written (only the channel details write a channel). Gone with another channel, the VFO, the channel
+// details or power off, as the TG and timeslot picked here (tx_target_channel_forget()).
 #define TEMP_SQL   0x01
 #define TEMP_POWER 0x02
 #define TEMP_MODE  0x04
 #define TEMP_WIDE  0x08
 #define TEMP_DGID  0x10
+#define TEMP_GROUP 0x20
 static struct {
     int number; // the channel they belong to; 0: none
     uint8_t what; // TEMP_x
@@ -134,6 +136,7 @@ static struct {
     uint8_t mode;
     bool wide;
     uint8_t dgid;
+    uint8_t group; // rx_group_list
 } temp;
 
 /* The scan (scan.c; uiChannelMode.c scanSearchForNextChannel()): the zone's channels in turn, skipping the ones
@@ -326,6 +329,7 @@ static void keep(uint8_t what)
     temp.mode = channel.mode;
     temp.wide = ((channel.flag4 & FLAG4_BANDWIDTH_25K) != 0);
     temp.dgid = codeplug_ysf_dgid(&channel);
+    temp.group = channel.rx_group_list;
 }
 
 // The channel at the position read again (it may have been edited), with the changes made here for it (temp); another
@@ -363,6 +367,9 @@ static void load(void)
     }
     if (temp.what & TEMP_DGID) {
         codeplug_set_ysf_dgid(&channel, temp.dgid);
+    }
+    if (temp.what & TEMP_GROUP) {
+        channel.rx_group_list = temp.group;
     }
 }
 
@@ -643,6 +650,17 @@ static void squelch_step(int direction)
     }
 }
 
+// The TG list key (group_pick.c): the TG list for now, as the other key changes; the TG and timeslot picked on the
+// channel give way to it (its own contact again, as a VFO's after a TG list change, #516)
+static void set_group(uint8_t number)
+{
+    if (has_channel && (channel.rx_group_list != number)) {
+        channel.rx_group_list = number;
+        keep(TEMP_GROUP);
+        tx_target_channel_forget();
+    }
+}
+
 // SK2 while a call is shown: transmit to its TG (a private call: to the caller) on its timeslot
 static void reply_to_call(void)
 {
@@ -762,6 +780,11 @@ static bool do_action(keymap_action_t action)
         case KEYMAP_P25_HOLD:
             (void)lockouts_hold_followed_group();
             return true;
+        case KEYMAP_TG_LIST:
+            if (has_channel) {
+                (void)group_pick_open(channel.mode, channel.rx_group_list, set_group);
+            }
+            return false;
         case KEYMAP_DUAL_WATCH: // on: its screen over this one, this channel its selected path (off: dual_watch.c)
             dual_watch_set(true);
             (void)dual_watch_show();
