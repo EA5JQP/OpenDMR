@@ -939,7 +939,10 @@ py tools\ids\id_db.py build                  (downloads RadioID's list and packs
 py tools\ids\id_db.py write COM6             (the radio on, the cable in)
 ```
 
-`build --countries "Canada,United States"` keeps only those countries (smaller, written faster). The first write takes
+`build --countries "Canada,United States"` keeps only those countries (smaller, written faster). `build --nxdn` adds
+RadioID's NXDN list (nxdn.csv: about 20 000 IDs, 0.2 MB, all of them), so NXDN callers show with their callsign, name
+and place; an NXDN ID is looked up among those only, a DMR or P25 ID among the 7 digit DMR IDs only. The CPS's DMR IDs
+page can add the NXDN list too. The first write takes
 about 3 minutes (the cable goes up to 750 000 baud; `--baud 250000` or so for a cable that isn't reliable); writing a newer list again only sends the parts that changed.
 While it is there it is used instead of the CPS's database; RadioID's list has no surnames.
 
@@ -975,8 +978,9 @@ firmware: see the README.
 - Safe Pwr-On and Sat (Manual / Auto) have no effect yet.
 - P25: simplex group calls in clear only; trunked systems can only be followed and listened to (Phase 1, see P25
   trunk following); known issues in [docs/p25.md](p25.md), section 6.
-- NXDN: NXDN48 and NXDN96 simplex in clear (EHR voice; no EFR); no trunking or encryption; a caller
-  shows as its ID, or as the name of a private contact with that number (there is no NXDN ID to callsign database yet).
+- NXDN: NXDN48 and NXDN96 simplex in clear (EHR voice; no EFR); no trunking or encryption; a caller shows as the
+  name of a private contact with that number, or its callsign from the ID database (with RadioID's NXDN list written,
+  see [13](#13-cps-hotspot-firmware-update)), else as its ID.
 - M17: simplex voice and text messages only (no other packet data, no encryption), always to ALL; the voice is duller than DMR / NXDN (Codec 2 3200).
 - YSF: DN / VW simplex voice only, always to ALL; no Wires-X, pictures or other data. GPS rides in DN / V-D1 calls only (VW has none); the transmit side has not been tested with a Yaesu radio.
 - D-STAR: voice and the message (no GPS / D-PRS, fast data); one repeater (the CPS's General page); YOUR set in the CPS only; tone frames are not played.

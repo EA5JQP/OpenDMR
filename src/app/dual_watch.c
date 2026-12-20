@@ -795,11 +795,12 @@ static bool path_caller(const codeplug_channel_t *ch, char *who, size_t size, ui
                 return contact_caller(number, who, size, id);
             }
             break;
-        case CODEPLUG_MODE_NXDN: // its own IDs: not in the DMR ID list, a contact else the ID (#401)
+        case CODEPLUG_MODE_NXDN: // its own IDs: the database's NXDN IDs (#401)
             if (!frame_nxdn_call(&nxdn) || (nxdn.src == 0)) {
                 return false;
             }
-            return contact_caller(nxdn.src, who, size, id);
+            number = nxdn.src;
+            break;
         case CODEPLUG_MODE_M17:
             if (!frame_m17_call(&m17) || (m17.src[0] == '\0')) {
                 return false;
@@ -821,7 +822,7 @@ static bool path_caller(const codeplug_channel_t *ch, char *who, size_t size, ui
         default:
             return false;
     }
-    dmr_ids_caller_text(number, who, size); // "callsign name": the callsign only
+    dmr_ids_caller_text(dmr_ids_key(ch->mode, number), who, size); // "callsign name": the callsign only
     who[strcspn(who, " ")] = '\0';
     if (who[0] != '\0') {
         *id = number;

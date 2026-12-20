@@ -74,7 +74,7 @@ void last_heard_format_caller(const last_heard_entry_t *entry, char *out, size_t
         snprintf(out, size, "%s", entry->text);
         return;
     }
-    if (!dmr_ids_lookup_for(last_heard_mode(entry))) { // NXDN, P25 with its lookup off (#126): a contact, else the ID
+    if (!dmr_ids_lookup_for(last_heard_mode(entry))) { // P25 with its lookup off (#126): a contact, else the ID
         char name[CODEPLUG_NAME_LENGTH + 1];
 
         if (dmr_ids_contact_name(entry->id, name, sizeof(name))) {
