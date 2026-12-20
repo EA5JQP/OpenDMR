@@ -47,6 +47,7 @@
 #include "sound.h"
 #include "tones.h"
 #include "mdc1200.h"
+#include "mdc_rx.h"
 #include "codeplug.h"
 #include "dmr.h"
 #include "hotspot.h"
@@ -128,6 +129,7 @@ void transmit_on(void)
 
     aprs_rx_stop(); // its recording holds the modem's work mode, which the FM transmission changes
     squelch_close();
+    mdc_rx_arm(false); // the FSK receiver off while sending (receive_on() arms it again)
     rx_beep_cancel();
     leds_red(true);
     trx_set_tx_tone(rs.channel.tx_tone);

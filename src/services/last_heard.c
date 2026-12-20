@@ -60,7 +60,8 @@ static void changed(void)
 bool last_heard_is_callsign(const last_heard_entry_t *entry)
 {
     return (entry->timeslot == LAST_HEARD_TS_M17) || (entry->timeslot == LAST_HEARD_TS_YSF) ||
-           (entry->timeslot == LAST_HEARD_TS_DSTAR) || (entry->timeslot == LAST_HEARD_TS_APRS);
+           (entry->timeslot == LAST_HEARD_TS_DSTAR) || (entry->timeslot == LAST_HEARD_TS_APRS) ||
+           (entry->timeslot == LAST_HEARD_TS_MDC);
 }
 
 uint8_t last_heard_mode(const last_heard_entry_t *entry)
@@ -77,6 +78,7 @@ uint8_t last_heard_mode(const last_heard_entry_t *entry)
         case LAST_HEARD_TS_DSTAR:
             return CODEPLUG_MODE_DSTAR;
         case LAST_HEARD_TS_APRS:
+        case LAST_HEARD_TS_MDC:
             return CODEPLUG_MODE_FM;
         default:
             return CODEPLUG_MODE_DMR;

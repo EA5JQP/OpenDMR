@@ -48,6 +48,7 @@
 #define LAST_HEARD_TS_YSF     0xFC
 #define LAST_HEARD_TS_DSTAR   0xFB
 #define LAST_HEARD_TS_APRS    0xFA // an APRS station (aprs_heard.c) heard on FM: its status or comment in talker_alias
+#define LAST_HEARD_TS_MDC     0xF9 // an MDC1200 unit ID on FM (mdc_rx.c): its 4 hex digits (and a contact) in text
 
 typedef struct {
     uint32_t id;                             // the caller's DMR ID (P25 / NXDN: its unit ID); 0: a callsign mode

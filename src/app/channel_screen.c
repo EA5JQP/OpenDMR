@@ -1076,6 +1076,7 @@ static void draw(void)
     m17_call_t m17;
     ysf_call_t ysf;
     dstar_call_t dstar;
+    mdc_rx_call_t mdc;
 
     if ((channel.mode == CODEPLUG_MODE_DMR) && frame_dmr_call(&call)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
@@ -1105,6 +1106,11 @@ static void draw(void)
     if ((channel.mode == CODEPLUG_MODE_DSTAR) && frame_dstar_call(&dstar)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw_dstar(&dstar, name, power_text());
+        return;
+    }
+    if ((channel.mode == CODEPLUG_MODE_FM) && frame_mdc_call(&mdc)) {
+        format_names(zone_text, sizeof(zone_text), name, sizeof(name));
+        qso_panel_draw_mdc(&mdc, (channel.flag4 & FLAG4_BANDWIDTH_25K) != 0, name, power_text());
         return;
     }
     meter.active = true;

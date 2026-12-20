@@ -50,7 +50,9 @@
 #include "position.h"
 #include "extra_options.h"
 #include "systime.h"
+#include "ui.h"
 #include "vfo_screen.h"
+#include "mdc1200.h"
 #include "qso_panel.h"
 
 // Fixed lines, whatever is known (the position comes a second or two into a call: nothing moves when it does). The
@@ -378,17 +380,17 @@ void qso_panel_draw_p25(const p25_call_t *call, const char *channel_name, const 
          dmr_ids_lookup_for(CODEPLUG_MODE_P25));
 }
 
-// a call of a mode with callsigns (M17, YSF, D-STAR): src ("" not known yet: the mode's name shown dimmed), to,
-// status_item on the status bar (or NULL), to_right right of the destination (or NULL), position on the header's
-// right (or NULL: the caller's position when the call carries one)
+// a call of a mode with callsigns (M17, YSF, D-STAR; MDC1200 on FM): src ("" not known yet: the mode's name shown
+// dimmed), to, status_item on the status bar (or NULL), to_right right of the destination (or NULL), position on the
+// header's right (or NULL: the caller's position when the call carries one), the bandwidth in the bottom bar
 static void draw_callsign_call(const char *mode, const char *src, const char *to, const char *status_item,
                                const char *to_right, const char *country, const char *position,
-                               const char *channel_name, const char *power)
+                               const char *channel_name, const char *power, const char *bandwidth)
 {
     const font_t *call_font; // callsign_font()
     bars_status_t status = {.state = BARS_RECEIVING};
     s_meter_data_t meter = {.active = true, .open = true, .compact = true};
-    bars_mode_t bottom = {.mode = mode, .item1 = power, .item2 = "12.5K"};
+    bars_mode_t bottom = {.mode = mode, .item1 = power, .item2 = bandwidth};
     const char *callsign = src[0] ? src : mode;
 
     s_meter_set_signal(&meter, frame_signal_dbm());
@@ -440,7 +442,7 @@ void qso_panel_draw_m17(const m17_call_t *call, const char *channel_name, const 
     const char *to = (strcmp(call->dst, "ALL") == 0) ? text(TEXT_ALL_CALL) : call->dst;
 
     draw_callsign_call("M17", call->src, to, call->muted ? "DATA" : NULL, NULL, dmr_country_of_callsign(call->src),
-                       NULL, channel_name, power);
+                       NULL, channel_name, power, "12.5K");
 }
 
 void qso_panel_draw_ysf(const ysf_call_t *call, const char *channel_name, const char *power)
@@ -457,7 +459,7 @@ void qso_panel_draw_ysf(const ysf_call_t *call, const char *channel_name, const 
     }
     snprintf(dgid, sizeof(dgid), "DG-ID %u", (unsigned)call->dgid);
     draw_callsign_call("YSF", call->src, to, call->muted ? "DATA" : (call->vw ? "VW" : NULL), dgid,
-                       dmr_country_of_callsign(call->src), position, channel_name, power);
+                       dmr_country_of_callsign(call->src), position, channel_name, power, "12.5K");
 }
 
 void qso_panel_draw_dstar(const dstar_call_t *call, const char *channel_name, const char *power)
@@ -472,7 +474,28 @@ void qso_panel_draw_dstar(const dstar_call_t *call, const char *channel_name, co
         snprintf(src, sizeof(src), "%s", call->my1);
     }
     draw_callsign_call("D-STAR", src, to, NULL, rpt, dmr_country_of_callsign(call->my1), NULL,
-                       call->msg[0] ? call->msg : channel_name, power);
+                       call->msg[0] ? call->msg : channel_name, power, "12.5K");
+}
+
+void qso_panel_draw_mdc(const mdc_rx_call_t *call, bool wide, const char *channel_name, const char *power)
+{
+    static uint32_t frame = 0;
+    static char caller[LAST_HEARD_TEXT_SIZE]; // looked up once a frame (a contact from the SPI flash), not per strip
+    char id[8];
+    char line[24];
+
+    if ((frame != ui_frame()) || !caller[0]) {
+        frame = ui_frame();
+        mdc_rx_caller_text(call->unit_id, caller, sizeof(caller));
+    }
+    snprintf(id, sizeof(id), "%04X", call->unit_id);
+    if (strcmp(caller, id) != 0) {
+        snprintf(line, sizeof(line), "MDC1200  %s", id);
+    } else {
+        snprintf(line, sizeof(line), "MDC1200");
+    }
+    draw_callsign_call("FM", caller, NULL, (call->op == MDC1200_OP_EMERGENCY) ? "EMERG" : NULL, NULL, line, NULL,
+                       channel_name, power, wide ? "25K" : "12.5K");
 }
 
 void qso_panel_draw_nxdn(const nxdn_call_t *call, const char *channel_name, const char *power)
