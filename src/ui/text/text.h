@@ -549,6 +549,8 @@ typedef enum {
     TEXT_SCAN_TO,
     TEXT_NXDN_RATE,
     TEXT_APRS_SOUND,
+    TEXT_KEY_TG_LIST,
+    TEXT_TG_LIST_DIGITAL_ONLY,
     TEXT_COUNT
 } text_id_t;
 

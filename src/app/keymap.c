@@ -89,6 +89,7 @@ static const action_t actions[KEYMAP_ACTIONS] = {
     [KEYMAP_P25_HOLD] = {TEXT_KEY_P25_HOLD, BOTH, false, NO_KEY}, // no keys either: no new version (as the monitor)
     // the keys that already turned the dual watch off (dual_watch.c), now also on
     [KEYMAP_DUAL_WATCH] = {TEXT_DUAL_WATCH, BOTH, false, {UI_KEY_RED, SK2, 0, 0}},
+    [KEYMAP_TG_LIST] = {TEXT_KEY_TG_LIST, BOTH, false, NO_KEY}, // no keys: no new version (as the monitor)
 };
 
 static struct {

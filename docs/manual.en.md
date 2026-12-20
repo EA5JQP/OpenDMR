@@ -76,8 +76,13 @@ when released; for example SK1 + ▼ long). While it is open the squelch value s
 closes by itself on another channel or frequency, at the PTT, or when a scan starts; in dual watch it keeps the watch
 on the selected path. On a digital channel a bubble says "FM, AM, SSB only".
 
-**What the keys change on a channel is for now**: squelch, power, timeslot, mode, bandwidth, and a talk group or
-contact picked go back to the channel's own after another channel, the VFO, the channel details or power off; nothing
+**TG list** (no keys by default: set them in Key settings). On a DMR, P25 or NXDN channel or VFO it lists the
+codeplug's TG lists, "None" first, from the one in use; the left key picks one. On a channel it is for now, as the
+other key changes below; on a VFO it is kept. A talk group or timeslot picked before gives way to the channel's or
+VFO's own contact. In other modes a bubble says "DMR, P25, NXDN only".
+
+**What the keys change on a channel is for now**: squelch, power, timeslot, mode, bandwidth, TG list, and a talk group
+or contact picked go back to the channel's own after another channel, the VFO, the channel details or power off; nothing
 is written into the codeplug. To change a channel for good, use the channel details (SK2 + menu key). The timeslot is
 the channel's: its own contact doesn't change it; a contact picked for now (contacts, # entry, call back, stepping
 through the TG list) brings its own timeslot. On a VFO, what the keys change is kept; a contact, TG list or timeslot

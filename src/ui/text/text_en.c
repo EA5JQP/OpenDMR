@@ -545,4 +545,6 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_SCAN_TO] = "Scan to",
     [TEXT_NXDN_RATE] = "Rate",
     [TEXT_APRS_SOUND] = "APRS sound",
+    [TEXT_KEY_TG_LIST] = "TG list",
+    [TEXT_TG_LIST_DIGITAL_ONLY] = "DMR, P25, NXDN only",
 };

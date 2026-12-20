@@ -98,6 +98,7 @@
 #include "aprs.h"
 #include "options.h"
 #include "extra_options.h"
+#include "group_pick.h"
 
 #define FREQ_DIGITS     8 // xxx.xxxxx MHz: the frequency in 10 Hz
 #define FREQ_DOT_AFTER  3
@@ -740,6 +741,17 @@ static void change_power(int direction, bool to_user)
     }
 }
 
+// The TG list key (group_pick.c): the VFO's TG list, kept as its other key changes; the TG and timeslot picked on it
+// give way (its own contact again, as after a TG list change in its details, #516)
+static void set_group(uint8_t number)
+{
+    if (vfo()->rx_group_list != number) {
+        vfo()->rx_group_list = number;
+        tx_target_vfo_forget(vfo_screen_current());
+        changed();
+    }
+}
+
 // FM, AM, USB, LSB (the squelch, DTMF entry); else DMR
 static bool v_is_fm(void)
 {
@@ -886,6 +898,9 @@ static bool do_action(keymap_action_t action)
         case KEYMAP_P25_HOLD:
             (void)lockouts_hold_followed_group();
             return true;
+        case KEYMAP_TG_LIST:
+            (void)group_pick_open(vfo()->mode, vfo()->rx_group_list, set_group);
+            return false;
         case KEYMAP_DUAL_WATCH: // on: its screen over this one, this VFO its selected path (off: dual_watch.c)
             dual_watch_set(true);
             (void)dual_watch_show();
