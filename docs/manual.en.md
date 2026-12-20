@@ -216,6 +216,10 @@ and B): **hold the back key** to switch, or choose in the VFO menu.
 | Mode: FM → AM → USB → LSB → DMR → P25 → NXDN → M17 → YSF → D-STAR | SK1 + * |
 | Squelch (FM, AM, SSB) / talk group (DMR, P25, NXDN) | ▶ ◀ |
 
+Changing the receive frequency moves the transmit one along, the offset kept (e.g. −7.6 MHz for a repeater): set the
+receive frequency, then the transmit one; from then on the transmit one follows. Changing the transmit frequency
+leaves the receive one.
+
 Both frequencies are shown large, each on a card (a green / red edge on the left, `RX` / `TX` top left, `MHz` top
 right), the last two digits small.
 The one the keys change is white, with a ^ in its colour under each digit its step changes: a 12.5 kHz step marks
