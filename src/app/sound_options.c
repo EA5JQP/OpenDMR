@@ -347,6 +347,24 @@ static const ui_custom_t aprs_denoise = {
     .is_bool = true,
 };
 
+// The speaker on the APRS channels (radio_rx.c squelch_check(): off, it stays silent there, the packets decoded)
+static void aprs_sound_format(char *buffer, size_t size)
+{
+    snprintf(buffer, size, "%s", text(extra_option(EXTRA_OPTION_APRS_SOUND_OFF) ? TEXT_OFF : TEXT_ON));
+}
+
+static void aprs_sound_change(int direction, uint8_t modifiers)
+{
+    (void)modifiers;
+    extra_option_set(EXTRA_OPTION_APRS_SOUND_OFF, direction < 0);
+}
+
+static const ui_custom_t aprs_sound = {
+    .format = aprs_sound_format,
+    .change = aprs_sound_change,
+    .is_bool = true,
+};
+
 static const ui_custom_t dmr_rx_agc = {
     .format = dmr_rx_agc_format,
     .change = dmr_rx_agc_change,
@@ -523,6 +541,7 @@ static const ui_item_t sound_options_items[] = {
     {TEXT_AUDIO_PROMPT, ICONS_COUNT, UI_ITEM_CUSTOM, &prompt, NULL},
     {TEXT_DMR_RX_AGC, ICONS_COUNT, UI_ITEM_CUSTOM, &dmr_rx_agc, NULL},
     {TEXT_APRS_DENOISE, ICONS_COUNT, UI_ITEM_CUSTOM, &aprs_denoise, NULL},
+    {TEXT_APRS_SOUND, ICONS_COUNT, UI_ITEM_CUSTOM, &aprs_sound, NULL},
 };
 
 const ui_list_t sound_options = {

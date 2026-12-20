@@ -583,6 +583,7 @@ RAS 中继台要把「DMR校验」设为「关」：它的 LC CRC 用密钥计�
 | 提示 | 静音（按键音和提示音都不响）/ 提示音 / 无按键音（只关按键音，提示音照响）；还没有语音提示 |
 | 接收AGC (Rx AGC) | 数字语音接收的自动增益：DMR、P25、YSF、D-STAR、M17、NXDN（关 / Very soft / Soft / Medium / Loud / Max：语音被调平到的响度；多数情况用 Loud，Max 接近削波）；FM 不处理 |
 | APRS降噪 | 开（默认）：接收 APRS 的信道上，FM 声音（在这种信道上经 CPU 播放）的底噪和啸叫被降低；关：原样播放 |
+| APRS声音 | 开（默认）：接收 APRS 的信道和普通 FM 信道一样出声（听得到数据包）；关：这种信道上喇叭不响，数据包照样解码（最近收听、横幅），例如双守候时 B 放 APRS 频率。按监听键仍然能打开 |
 
 <img src="manual/zh/fm-tx-tones.png" alt="FM 发射提示音">
 

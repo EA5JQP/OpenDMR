@@ -544,4 +544,5 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_SCAN_FROM] = "Scan from",
     [TEXT_SCAN_TO] = "Scan to",
     [TEXT_NXDN_RATE] = "Rate",
+    [TEXT_APRS_SOUND] = "APRS sound",
 };

@@ -1010,7 +1010,10 @@ void squelch_check(void)
         return;
     }
 
-    bool tone_ok = !tone || trx_rx_tone_detected(rs.channel.rx_tone);
+    // the speaker may play: the receive tone there (if any), and not a channel that receives APRS with its sound off
+    // (#542: the packets decoded all the same, af_out_closed()), unless held open by the monitor
+    bool tone_ok = (!tone || trx_rx_tone_detected(rs.channel.rx_tone)) &&
+                   (monitor || !aprs_rx_channel || !extra_option(EXTRA_OPTION_APRS_SOUND_OFF));
 
     if (rs.speaker_open && !rs.audio_needs_amp) { // the APRS receiver's switch moved under it (aprs_rx_update())
         audio_amp(true);
