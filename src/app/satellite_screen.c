@@ -45,7 +45,7 @@
  * shown, the satellite's CTCSS, the receive frequency set again when it is 500 Hz off (not while an APRS beacon is on
  * its way); the PTT transmits on the transmit frequency of that moment; on the APRS frequencies it sends a beacon
  * instead, with the APRS configuration named as the satellite (#55, as OpenGD77). The knob and LEFT / RIGHT change the squelch, shown a moment. Leaving the screen,
- * the home screen tunes its channel again. Left: the pass alarm (SK2 + left key) and its beeps.
+ * the home screen tunes its channel again. No pass alarm (OpenGD77's SK2 + left key and its beeps).
  */
 
 #include <stdio.h>

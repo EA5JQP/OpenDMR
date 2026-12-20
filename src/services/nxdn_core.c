@@ -868,14 +868,14 @@ static void msg_call(uint8_t msg[10], uint8_t kind, uint8_t type, uint8_t mode, 
     msg[6] = (uint8_t)dst;
 }
 
-void nxdn_msg_vcall(uint8_t msg[10], uint8_t type, uint16_t src, uint16_t dst)
+void nxdn_msg_vcall(uint8_t msg[10], uint8_t type, uint8_t mode, uint16_t src, uint16_t dst)
 {
-    msg_call(msg, NXDN_MSG_VCALL, type, 0, src, dst);
+    msg_call(msg, NXDN_MSG_VCALL, type, mode, src, dst);
 }
 
-void nxdn_msg_tx_rel(uint8_t msg[10], uint8_t type, uint16_t src, uint16_t dst)
+void nxdn_msg_tx_rel(uint8_t msg[10], uint8_t type, uint8_t mode, uint16_t src, uint16_t dst)
 {
-    msg_call(msg, NXDN_MSG_TX_REL, type, 0, src, dst);
+    msg_call(msg, NXDN_MSG_TX_REL, type, mode, src, dst);
 }
 
 // the VCALL's 18 bits of SACCH part k (0 .. 3) of 72 (its 8 bytes and one of zeros)
@@ -898,33 +898,67 @@ static int tx_facch_frame(nxdn_tx *t, const uint8_t msg[10], uint8_t *out)
     return NXDN_FRAME_SYMS;
 }
 
-int nxdn_tx_begin(nxdn_tx *t, uint16_t src, uint16_t dst, uint8_t ran, uint8_t type, uint8_t *out)
+// the mode of the call's messages
+static uint8_t tx_mode(const nxdn_tx *t)
+{
+    return t->nxdn96 ? NXDN_MODE_9600_EHR : NXDN_MODE_4800_EHR;
+}
+
+// NXDN96: the frame again (its first and last: 80 ms, as NXDN48's one frame)
+static int tx_twice(const nxdn_tx *t, uint8_t *out)
+{
+    if (!t->nxdn96) {
+        return NXDN_FRAME_SYMS;
+    }
+    memcpy(&out[NXDN_FRAME_SYMS], out, NXDN_FRAME_SYMS);
+    return 2 * NXDN_FRAME_SYMS;
+}
+
+int nxdn_tx_begin(nxdn_tx *t, uint16_t src, uint16_t dst, uint8_t ran, uint8_t type, bool nxdn96, uint8_t *out)
 {
     memset(t, 0, sizeof(*t));
     t->src = src;
     t->dst = dst;
     t->ran = ran & 0x3F;
     t->type = type;
-    nxdn_msg_vcall(t->vcall, type, src, dst);
+    t->nxdn96 = nxdn96;
+    nxdn_msg_vcall(t->vcall, type, tx_mode(t), src, dst);
     nxdn_tx_preamble(out);
-    return NXDN_PREAMBLE_SYMS + tx_facch_frame(t, t->vcall, &out[NXDN_PREAMBLE_SYMS]);
+    (void)tx_facch_frame(t, t->vcall, &out[NXDN_PREAMBLE_SYMS]);
+    return NXDN_PREAMBLE_SYMS + tx_twice(t, &out[NXDN_PREAMBLE_SYMS]);
+}
+
+// the SR of the superframe's next frame (structure 3 .. 0, then the RAN) and the VCALL's part it carries
+static uint8_t next_part(nxdn_tx *t, uint32_t *sacch18)
+{
+    int part = (int)(t->frames++ % 4);
+    *sacch18 = vcall_part(t->vcall, part);
+    return (uint8_t)(((3 - part) << 6) | t->ran);
 }
 
 int nxdn_tx_voice(nxdn_tx *t, const uint8_t ambe[4][9], uint8_t *out)
 {
     uint8_t mid[144];
-    int part = (int)(t->frames % 4);
+    uint32_t sacch18;
     for (int i = 0; i < 4; i++) {
         nxdn_tx_vch(ambe[i], &mid[VCH_SYMS * i]);
     }
-    nxdn_tx_frame(NXDN_LICH_VOICE, (uint8_t)(((3 - part) << 6) | t->ran), vcall_part(t->vcall, part), mid, out);
-    t->frames++;
-    return NXDN_FRAME_SYMS;
+    uint8_t sr = next_part(t, &sacch18);
+    nxdn_tx_frame(NXDN_LICH_VOICE, sr, sacch18, mid, out);
+    if (!t->nxdn96) {
+        return NXDN_FRAME_SYMS;
+    }
+    nxdn_tx_facch1(t->vcall, mid);
+    memcpy(&mid[72], mid, 72);
+    sr = next_part(t, &sacch18);
+    nxdn_tx_frame(NXDN_LICH_FACCH, sr, sacch18, mid, &out[NXDN_FRAME_SYMS]);
+    return 2 * NXDN_FRAME_SYMS;
 }
 
 int nxdn_tx_end(nxdn_tx *t, uint8_t *out)
 {
     uint8_t rel[10];
-    nxdn_msg_tx_rel(rel, t->type, t->src, t->dst);
-    return tx_facch_frame(t, rel, out);
+    nxdn_msg_tx_rel(rel, t->type, tx_mode(t), t->src, t->dst);
+    (void)tx_facch_frame(t, rel, out);
+    return tx_twice(t, out);
 }

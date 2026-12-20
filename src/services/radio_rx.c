@@ -58,9 +58,11 @@
 #include "aprs.h"
 #include "m17_radio.h"
 #include "ysf_radio.h"
+#include "hotspot.h"
 #include "dstar_radio.h"
 #include "dmr_soft.h"
 #include "ssb_radio.h"
+#include "mdc_rx.h"
 #include "radio_internal.h"
 
 #define TUNE_SETTLE_MS 20 // after a channel change the FD6818 noise reading is low a moment: no squelch opening
@@ -445,6 +447,7 @@ void receive_on(void)
     trx_set_frequency(rs.channel.rx_freq, wide);
     trx_receive(wide);
     trx_set_rx_tone(is_fm() ? rs.channel.rx_tone : CODEPLUG_CSS_NONE);
+    mdc_rx_arm(is_fm()); // MDC1200 callers (#472); after a transmission as well (the FSK transmitter leaves it off)
 }
 
 // The channel asked for (radio_set_channel())
@@ -668,7 +671,11 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
         }
         // YSF: the same, C4FM as P25's (ysf_radio.c)
         if (rs.channel.mode == CODEPLUG_MODE_YSF) {
-            ysf_radio_start();
+            if (hotspot_active()) {
+                ysf_radio_hotspot_start();
+            } else {
+                ysf_radio_start();
+            }
             rs.ysf_running = true;
         }
         // D-STAR: the same, GMSK (dstar_radio.c)
@@ -960,6 +967,9 @@ void squelch_check(void)
     bool open;
     bool close;
 
+    if (fm) {
+        mdc_rx_pass(rs.has_carrier); // under the squelch as well: a weak caller's ID
+    }
     trx_read_signal(&signal, &noise);
     signal = (uint8_t)(((signal + am_cut) > 255) ? 255 : (signal + am_cut)); // the S meter: the AM gain added back
     signal_raw = signal;
@@ -1005,7 +1015,10 @@ void squelch_check(void)
         return;
     }
 
-    bool tone_ok = !tone || trx_rx_tone_detected(rs.channel.rx_tone);
+    // the speaker may play: the receive tone there (if any), and not a channel that receives APRS with its sound off
+    // (#542: the packets decoded all the same, af_out_closed()), unless held open by the monitor
+    bool tone_ok = (!tone || trx_rx_tone_detected(rs.channel.rx_tone)) &&
+                   (monitor || !aprs_rx_channel || !extra_option(EXTRA_OPTION_APRS_SOUND_OFF));
 
     if (rs.speaker_open && !rs.audio_needs_amp) { // the APRS receiver's switch moved under it (aprs_rx_update())
         audio_amp(true);

@@ -58,6 +58,7 @@
 #include "channel_grid.h"
 #include "vfo_screen.h"
 #include "lockouts.h"
+#include "group_pick.h"
 #include "lock_screen.h"
 #include "radio.h"
 #include "tx_screen.h"
@@ -118,14 +119,15 @@ static uint32_t recent_frame; // the frame they were read for (ui_frame())
 static bool recent_valid = false;
 static uint8_t recent_found;
 
-// The squelch, power, mode, bandwidth and DG-ID changed with the keys on this screen: the channel's for now, never
-// written (only the channel details write a channel). Gone with another channel, the VFO, the channel details or power
-// off, as the TG and timeslot picked here (tx_target_channel_forget()).
+// The squelch, power, mode, bandwidth, DG-ID and TG list (#460) changed with the keys on this screen: the channel's for
+// now, never written (only the channel details write a channel). Gone with another channel, the VFO, the channel
+// details or power off, as the TG and timeslot picked here (tx_target_channel_forget()).
 #define TEMP_SQL   0x01
 #define TEMP_POWER 0x02
 #define TEMP_MODE  0x04
 #define TEMP_WIDE  0x08
 #define TEMP_DGID  0x10
+#define TEMP_GROUP 0x20
 static struct {
     int number; // the channel they belong to; 0: none
     uint8_t what; // TEMP_x
@@ -134,6 +136,7 @@ static struct {
     uint8_t mode;
     bool wide;
     uint8_t dgid;
+    uint8_t group; // rx_group_list
 } temp;
 
 /* The scan (scan.c; uiChannelMode.c scanSearchForNextChannel()): the zone's channels in turn, skipping the ones
@@ -326,6 +329,7 @@ static void keep(uint8_t what)
     temp.mode = channel.mode;
     temp.wide = ((channel.flag4 & FLAG4_BANDWIDTH_25K) != 0);
     temp.dgid = codeplug_ysf_dgid(&channel);
+    temp.group = channel.rx_group_list;
 }
 
 // The channel at the position read again (it may have been edited), with the changes made here for it (temp); another
@@ -363,6 +367,9 @@ static void load(void)
     }
     if (temp.what & TEMP_DGID) {
         codeplug_set_ysf_dgid(&channel, temp.dgid);
+    }
+    if (temp.what & TEMP_GROUP) {
+        channel.rx_group_list = temp.group;
     }
 }
 
@@ -643,6 +650,28 @@ static void squelch_step(int direction)
     }
 }
 
+// The TG list key (group_pick.c): the TG list for now, as the other key changes; the TG and timeslot picked on the
+// channel give way to it (its own contact again, as a VFO's after a TG list change, #516)
+static void set_group(uint8_t number)
+{
+    if (has_channel && (channel.rx_group_list != number)) {
+        channel.rx_group_list = number;
+        keep(TEMP_GROUP);
+        tx_target_channel_forget();
+    }
+}
+
+// The number on the TG line: TG / PC n; a receive-only channel on its TG list alone (tx_target_t list_only, #459):
+// TG None, the list's name before it
+static void target_number(char *out, size_t size, bool pc, uint32_t number)
+{
+    if (target.list_only) {
+        snprintf(out, size, "%s %s", text(TEXT_TG), text(TEXT_NONE));
+    } else {
+        snprintf(out, size, "%s %lu", text(pc ? TEXT_PC : TEXT_TG), (unsigned long)number);
+    }
+}
+
 // SK2 while a call is shown: transmit to its TG (a private call: to the caller) on its timeslot
 static void reply_to_call(void)
 {
@@ -762,6 +791,15 @@ static bool do_action(keymap_action_t action)
         case KEYMAP_P25_HOLD:
             (void)lockouts_hold_followed_group();
             return true;
+        case KEYMAP_TG_LIST:
+            if (has_channel) {
+                (void)group_pick_open(channel.mode, channel.rx_group_list, set_group);
+            }
+            return false;
+        case KEYMAP_DUAL_WATCH: // on: its screen over this one, this channel its selected path (off: dual_watch.c)
+            dual_watch_set(true);
+            (void)dual_watch_show();
+            return false;
         case KEYMAP_MONITOR:
         case KEYMAP_MONITOR_HOLD: {
             bool on = (action == KEYMAP_MONITOR) ? !radio_monitoring() : keymap_held();
@@ -865,6 +903,8 @@ static bool handle_key(const ui_event_t *ev)
     }
     if (action != KEYMAP_NONE) {
         direct_channel = 0;
+        green_down = green_down && (ev->key != UI_KEY_GREEN); // the shortcut's key: not the menu or the VFO on its
+        red_down = red_down && (ev->key != UI_KEY_RED);       // release (SK2 + the right key)
         return do_action(action);
     }
     if (quick_keys_home(ev)) {
@@ -1036,6 +1076,7 @@ static void draw(void)
     m17_call_t m17;
     ysf_call_t ysf;
     dstar_call_t dstar;
+    mdc_rx_call_t mdc;
 
     if ((channel.mode == CODEPLUG_MODE_DMR) && frame_dmr_call(&call)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
@@ -1065,6 +1106,11 @@ static void draw(void)
     if ((channel.mode == CODEPLUG_MODE_DSTAR) && frame_dstar_call(&dstar)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw_dstar(&dstar, name, power_text());
+        return;
+    }
+    if ((channel.mode == CODEPLUG_MODE_FM) && frame_mdc_call(&mdc)) {
+        format_names(zone_text, sizeof(zone_text), name, sizeof(name));
+        qso_panel_draw_mdc(&mdc, (channel.flag4 & FLAG4_BANDWIDTH_25K) != 0, name, power_text());
         return;
     }
     meter.active = true;
@@ -1118,8 +1164,7 @@ static void draw(void)
 
             panel.line_icon = pc ? ICONS_CONTACT : ICONS_TALKGROUP;
             panel.line_text = target.name;
-            snprintf(detail, sizeof(detail), "%s %lu", text(pc ? TEXT_PC : TEXT_TG),
-                     (unsigned long)(target.id & CODEPLUG_CONTACT_ID_MAX));
+            target_number(detail, sizeof(detail), pc, target.id & CODEPLUG_CONTACT_ID_MAX);
             if (strcmp(detail, target.name) != 0) {
                 panel.line_detail = detail;
             }
@@ -1140,7 +1185,7 @@ static void draw(void)
         panel.line_right = cc_text;
         if (target.id != 0) {
             panel.line_text = target.name;
-            snprintf(detail, sizeof(detail), "%s %lu", text(TEXT_TG), (unsigned long)(target.id & 0xFFFF));
+            target_number(detail, sizeof(detail), false, target.id & 0xFFFF);
             if (strcmp(detail, target.name) != 0) {
                 panel.line_detail = detail;
             }
@@ -1156,7 +1201,7 @@ static void draw(void)
         panel.line_right = cc_text;
         if (target.id != 0) {
             panel.line_text = target.name;
-            snprintf(detail, sizeof(detail), "%s %lu", text(pc ? TEXT_PC : TEXT_TG), (unsigned long)(target.id & 0xFFFF));
+            target_number(detail, sizeof(detail), pc, target.id & 0xFFFF);
             if (strcmp(detail, target.name) != 0) {
                 panel.line_detail = detail;
             }

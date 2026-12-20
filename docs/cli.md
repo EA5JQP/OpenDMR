@@ -79,6 +79,7 @@ r.mode('vfo')                         # the home screen in VFO mode ('channel'),
 | `ssb wave usb\|lsb PEAK` | ok / `refused` | Test, while transmitting FM: two synthetic vowels (125 and 173.9 Hz) through the mic's path (FIR, AGC) as SSB, the envelope's peak PEAK % |
 | `ssb fm HZ AMP DRIVE` | ok / `refused` | Test of the FM path, while transmitting FM: the TX RAM a sine of AMP units at HZ plus 1000 and 1250 Hz at AMP / 4 (references), the PA drive fixed at DRIVE |
 | `ssb off` | ok | Back to FM (releasing the PTT does it too) |
+| `spectrum FIRST STEP COUNT SETTLE` / `spectrum read` / `spectrum off` | ok / `refused`; `passes`, `signal` | Test of the spectrum's sweep (`src/services/radio_sweep.c`), on the analog channel there is: the receiver steps over COUNT (2 - 160) frequencies from FIRST, STEP apart (10 Hz), SETTLE ms on each (1 - 200; the RSSI screen's spectrum: 10), over and over. `read`: the passes done and a hex byte per point (the raw signal, as `state radio` `signal`); `off`: back on the channel's frequency |
 
 Errors besides `WORD`, `args` and `hex` (not an even number of hex digits): `busy` (the UI queue full), `refused` (the radio task did not take it: busy, or not
 a channel of that mode), `screen` (`set`: the channel or VFO screen is not shown), `channel` (`set`: no channel).
@@ -130,7 +131,7 @@ set mode=FM rx_tone=88.5 tx_tone=D023N power=1 sql=5 bw=12.5
 | `cc` | DMR colour code 0 .. 15 |
 | `nac` | P25 NAC, hex, 0 .. FFF |
 | `ran` | NXDN RAN 0 .. 63 |
-| `rate` | NXDN only: `48` (NXDN48), `96` (NXDN96, received only) |
+| `rate` | NXDN only: `48` (NXDN48), `96` (NXDN96) |
 | `can` | M17 CAN 0 .. 15 |
 | `dgid` | YSF DG-ID 0 .. 99 |
 

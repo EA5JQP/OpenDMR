@@ -109,6 +109,8 @@ typedef struct {
     void (*set_rx_tone)(uint16_t tone);
     void (*set_tx_tone)(uint16_t tone);
     bool (*rx_tone_detected)(uint16_t tone);
+    void (*fsk_rx)(const uint8_t sync[4], uint8_t length, bool on);
+    bool (*fsk_rx_poll)(uint8_t *data, uint8_t length);
 } trx_driver_t;
 
 extern trx_driver_t trx_fd6818;  // trx_fd6818.c

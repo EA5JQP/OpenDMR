@@ -301,4 +301,6 @@ trx_driver_t trx_fd6818b = {
     .set_rx_tone = set_rx_tone,
     .set_tx_tone = set_tx_tone,
     .rx_tone_detected = fd68xx_rx_tone_detected,
+    .fsk_rx = fd68xx_fsk_rx,
+    .fsk_rx_poll = fd68xx_fsk_rx_poll,
 };

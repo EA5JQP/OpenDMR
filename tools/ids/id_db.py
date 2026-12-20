@@ -2,16 +2,19 @@
 """The DMR ID database with the callers' places (src/services/dmr_ids.c): built from RadioID's user list, written over
 the programming cable.
 
-  py tools/ids/id_db.py build [--csv user.csv] [--countries "Canada,United States"] [-o ids.bin]
-  py tools/ids/id_db.py check [ids.bin] [--csv user.csv]
+  py tools/ids/id_db.py build [--csv user.csv] [--countries "Canada,United States"] [--nxdn [nxdn.csv]] [-o ids.bin]
+  py tools/ids/id_db.py check [ids.bin] [--csv user.csv] [--nxdn [nxdn.csv]]
   py tools/ids/id_db.py write COM6 [ids.bin] [--baud auto|375000]
   py tools/ids/id_db.py countries [--csv user.csv]
 
 build downloads https://radioid.net/static/user.csv (or takes --csv) and packs it; --countries keeps those countries
-only (a smaller database, written faster). write sends it to the radio as the CPS writes a codeplug, a 4 KB sector at a
+only (a smaller database, written faster). --nxdn adds RadioID's NXDN IDs (1 - 65535, https://radioid.net/static/nxdn.csv
+or the file given; all of them, whatever --countries says: their numbers have no country) for the NXDN callers (#401):
+the firmware looks an NXDN caller up among them only, and a DMR or P25 one from 1000000 only. write sends it to the radio as the CPS writes a codeplug, a 4 KB sector at a
 time (about 8.5 KB/s: the whole list takes some 7 minutes); the header goes last, so the radio never reads half of it.
 countries makes src/services/dmr_countries.c: the country of each ID's first 3 digits, built into the firmware (a
-caller's country without any database).
+caller's country without any database), and of each callsign's first 3 characters from the ITU's call sign series
+(itu_series.txt, for YSF); one list of names, RadioID's countries and the ITU's.
 
 Layout, at the end of the firmware's flash window (as far from the OpenGD77 database as can be): the header in the last
 sector (HEADER_AT), the rest below it from its base (a 4 KB boundary). Little endian.
@@ -51,6 +54,7 @@ import urllib.request
 import zlib
 
 URL = 'https://radioid.net/static/user.csv'
+NXDN_URL = 'https://radioid.net/static/nxdn.csv'
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'common'))
 import cable_speed  # noqa: E402
@@ -88,19 +92,20 @@ def clip(text, limit=60):
     return text
 
 
-def load(path, countries):
+def load(path, countries, nxdn=False):
     if path:
         raw = open(path, 'rb').read()
     else:
-        print('downloading', URL)
-        req = urllib.request.Request(URL, headers={'User-Agent': 'Mozilla/5.0'})
+        url = NXDN_URL if nxdn else URL
+        print('downloading', url)
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
         raw = urllib.request.urlopen(req, timeout=120).read()
     rows = {}
     for row in csv.reader(io.StringIO(raw.decode('utf-8', errors='replace'))):
         if len(row) < 7 or not row[0].isdigit():
             continue
         rid = int(row[0])
-        if not 1000000 <= rid <= 9999999:
+        if not ((1 <= rid <= 65535) if nxdn else (1000000 <= rid <= 9999999)):
             continue
         call = row[1].strip().upper()
         name, city, state, country = (clip(ascii_fold(c.strip())) for c in (row[2], row[4], row[5], row[6]))
@@ -108,7 +113,7 @@ def load(path, countries):
             city = ''
         rows[rid] = (rid, call, name, city, state, country)
     rows = [rows[k] for k in sorted(rows)]
-    if countries:
+    if countries and not nxdn:
         keep = {c.strip() for c in countries.split(',')}
         rows = [x for x in rows if x[5] in keep]
     return rows
@@ -427,35 +432,105 @@ def prefix_countries(rows):
     return {p: c.most_common(1)[0][0] for p, c in votes.items()}
 
 
+# A callsign's first 3 characters as a number: '0' - '9', 'A' - 'Z' each (36), the first the most significant
+CALL_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+CALL_KEYS = 36 ** 3
+ITU_SERIES = os.path.join(HERE, 'itu_series.txt')
+
+
+def call_key(text):
+    text = (text + '000')[:3]
+    return sum(CALL_ALPHABET.index(c) * 36 ** (2 - i) for i, c in enumerate(text))
+
+
+def itu_countries(path=ITU_SERIES):
+    """The country of each of the CALL_KEYS (None: no country's)"""
+    series = []
+    for line in open(path, encoding='ascii'):
+        if line.strip() and not line.startswith('#'):
+            first, country = line.split(None, 1)
+            a, _, b = first.partition('-')
+            series.append((len(a), a, b or a, country.strip()))
+    owner = [None] * CALL_KEYS
+    for length, a, b, country in sorted(series, key=lambda s: s[0]):  # the longer series over the shorter
+        span = 36 ** (3 - length)
+        for k in range(call_key(a), call_key(b) + span):
+            owner[k] = country
+    # all of A-Z in a position: 0-9 there too, where no series has them (the third position, then the second)
+    for width in (1, 36):
+        for base in range(0, CALL_KEYS, 36 * width):
+            letters = {owner[k] for k in range(base + 10 * width, base + 36 * width)}
+            if len(letters) == 1 and None not in letters:
+                country = letters.pop()
+                for k in range(base, base + 10 * width):
+                    owner[k] = owner[k] or country
+    return owner
+
+
+def varint(value):
+    out = bytearray()
+    while value >= 0x80:
+        out.append((value & 0x7F) | 0x80)
+        value >>= 7
+    out.append(value)
+    return bytes(out)
+
+
+def c_bytes(f, data):
+    for i in range(0, len(data), 16):
+        f.write('    ' + ', '.join('%3d' % v for v in data[i:i + 16]) + ',\n')
+
+
 def write_countries(rows, path):
     countries = prefix_countries(rows)
-    names = sorted(set(countries.values()))
+    owner = itu_countries()
+    names = sorted(set(countries.values()) | {c for c in owner if c})
     assert len(names) < 255
     number = {n: i for i, n in enumerate(names)}
     first, last = min(countries), max(countries)
+    # the callsign keys in runs of one country: the start's distance from the one before (varint), the country (0xFF:
+    # none)
+    runs = bytearray()
+    run_count = 0
+    start = 0
+    for k in range(CALL_KEYS):
+        if (k == 0) or (owner[k] != owner[k - 1]):
+            runs += varint(k - start) + bytes([number[owner[k]] if owner[k] else 0xFF])
+            run_count += 1
+            start = k
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('/*\n * Generated by tools/ids/id_db.py countries from RadioID\'s user list. Do not edit.\n *\n'
-                ' * The country of a DMR ID\'s first 3 digits (dmr_ids.c dmr_ids_country()): the one most of its IDs '
-                'have.\n */\n\n#include <stdint.h>\n#include "hw.h"\n#include "dmr_countries.h"\n\n')
-        f.write('const char *const DMR_COUNTRY_NAMES[%d] FLASH_CONST = {\n' % len(names))
-        for n in names:
-            f.write('    "%s",\n' % n.replace('\\', '\\\\').replace('"', '\\"'))
-        f.write('};\n\n')
-        f.write('// From prefix %d: the number of its country in DMR_COUNTRY_NAMES, 0xFF: none\n' % first)
+        f.write('/*\n * Generated by tools/ids/id_db.py countries from RadioID\'s user list and the ITU\'s call sign '
+                'series\n * (tools/ids/itu_series.txt). Do not edit.\n *\n'
+                ' * The countries\' names, one after the other (dmr_country_name()); the country of a DMR ID\'s first 3 '
+                'digits (the\n * one most of its IDs have); the country of a callsign\'s first 3 characters '
+                '(dmr_country_of_callsign()).\n */\n\n'
+                '#include <stdint.h>\n#include "hw.h"\n#include "dmr_countries.h"\n\n')
+        f.write('const char DMR_COUNTRY_NAMES[%d] FLASH_CONST =\n' % (sum(len(n) + 1 for n in names) + 1))
+        for i, n in enumerate(names):
+            f.write('    "%s\\0"%s\n' % (n.replace('\\', '\\\\').replace('"', '\\"'), ';' if i == len(names) - 1 else ''))
+        f.write('\n// From prefix %d: the number of its country in DMR_COUNTRY_NAMES, 0xFF: none\n' % first)
         f.write('const uint8_t DMR_COUNTRY_OF_PREFIX[%d] FLASH_CONST = {\n' % (last - first + 1))
-        values = [number[countries[p]] if p in countries else 0xFF for p in range(first, last + 1)]
-        for i in range(0, len(values), 16):
-            f.write('    ' + ', '.join('%3d' % v for v in values[i:i + 16]) + ',\n')
+        c_bytes(f, [number[countries[p]] if p in countries else 0xFF for p in range(first, last + 1)])
+        f.write('};\n\n')
+        f.write('// The callsigns\' first 3 characters (\'0\' - \'9\', \'A\' - \'Z\': 36 ** 3 keys) in runs of one '
+                'country: the run\'s start\n// from the one before (7 bits a byte, the low ones first, bit 7: more), '
+                'its country (0xFF: none)\n')
+        f.write('const uint8_t DMR_CALLSIGN_RUNS[%d] FLASH_CONST = {\n' % len(runs))
+        c_bytes(f, runs)
         f.write('};\n')
     header = os.path.splitext(path)[0] + '.h'
     with open(header, 'w', encoding='utf-8', newline='\n') as f:
         f.write('/*\n * Generated by tools/ids/id_db.py countries. Do not edit.\n */\n\n'
                 '#ifndef DM32_DMR_COUNTRIES_H\n#define DM32_DMR_COUNTRIES_H\n\n#include <stdint.h>\n\n'
-                '#define DMR_COUNTRY_FIRST_PREFIX %d\n#define DMR_COUNTRY_PREFIXES     %d\n#define DMR_COUNTRIES            %d\n\n'
-                'extern const char *const DMR_COUNTRY_NAMES[DMR_COUNTRIES];\n'
-                'extern const uint8_t DMR_COUNTRY_OF_PREFIX[DMR_COUNTRY_PREFIXES];\n\n#endif\n'
-                % (first, last - first + 1, len(names)))
-    print('%d prefixes (%d - %d), %d countries: %s' % (len(countries), first, last, len(names), path))
+                '#define DMR_COUNTRY_FIRST_PREFIX %d\n#define DMR_COUNTRY_PREFIXES     %d\n#define DMR_COUNTRIES            %d\n'
+                '#define DMR_CALLSIGN_RUNS_SIZE   %d\n\n'
+                'extern const char DMR_COUNTRY_NAMES[]; // NUL ended, one after the other, the last followed by a second NUL\n'
+                'extern const uint8_t DMR_COUNTRY_OF_PREFIX[DMR_COUNTRY_PREFIXES];\n'
+                'extern const uint8_t DMR_CALLSIGN_RUNS[DMR_CALLSIGN_RUNS_SIZE];\n\n#endif\n'
+                % (first, last - first + 1, len(names), len(runs)))
+    print('%d prefixes (%d - %d), %d countries (%d from the ITU only), %d callsign runs (%d bytes): %s'
+          % (len(countries), first, last, len(names), len(set(names) - set(countries.values())),
+             run_count, len(runs), path))
 
 
 class Reader:
@@ -553,11 +628,13 @@ def main():
     b = sub.add_parser('build', help='download and pack the list')
     b.add_argument('--csv', help="RadioID's user.csv (default: download it)")
     b.add_argument('--countries', help='only these, comma separated, as RadioID names them')
+    b.add_argument('--nxdn', nargs='?', const='', help="add RadioID's NXDN IDs (nxdn.csv; default: download it)")
     b.add_argument('-o', '--output', default='ids.bin')
     c = sub.add_parser('check', help='read every record of a packed database back, as the firmware does')
     c.add_argument('file', nargs='?', default='ids.bin')
     c.add_argument('--csv', help="RadioID's user.csv it was built from (default: download it)")
     c.add_argument('--countries')
+    c.add_argument('--nxdn', nargs='?', const='', help='the NXDN list it was built with')
     c.add_argument('--sample', type=int, default=5000, help='records read at random (and the first and last of each block)')
     n = sub.add_parser('countries', help='make src/services/dmr_countries.c (the countries built into the firmware)')
     n.add_argument('--csv', help="RadioID's user.csv (default: download it)")
@@ -568,8 +645,14 @@ def main():
     cable_speed.add_argument(w)
     args = parser.parse_args()
 
-    if args.command == 'build':
+    def rows_of(args):
         rows = load(args.csv, args.countries)
+        if args.nxdn is not None:
+            rows = load(args.nxdn or None, None, nxdn=True) + rows  # all below the DMR IDs
+        return rows
+
+    if args.command == 'build':
+        rows = rows_of(args)
         if not rows:
             sys.exit('no records')
         base, body, header, stats = build(rows)
@@ -582,7 +665,7 @@ def main():
         write_countries(load(args.csv, None), os.path.normpath(args.output))
     elif args.command == 'check':
         reader = Reader(open(args.file, 'rb').read())
-        rows = load(args.csv, args.countries)
+        rows = rows_of(args)
         import random
         firsts = {struct.unpack_from('<I', reader.d, reader.index + 4 * i)[0] for i in range(reader.blocks)}
         sample = [x for i, x in enumerate(rows) if x[0] in firsts or (i + 1 < len(rows) and rows[i + 1][0] in firsts)]

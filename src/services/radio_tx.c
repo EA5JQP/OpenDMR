@@ -47,6 +47,7 @@
 #include "sound.h"
 #include "tones.h"
 #include "mdc1200.h"
+#include "mdc_rx.h"
 #include "codeplug.h"
 #include "dmr.h"
 #include "hotspot.h"
@@ -128,6 +129,7 @@ void transmit_on(void)
 
     aprs_rx_stop(); // its recording holds the modem's work mode, which the FM transmission changes
     squelch_close();
+    mdc_rx_arm(false); // the FSK receiver off while sending (receive_on() arms it again)
     rx_beep_cancel();
     leds_red(true);
     trx_set_tx_tone(rs.channel.tx_tone);
@@ -487,7 +489,13 @@ static const tx_backend_t TX_DMR = {always, tx_dmr_start, tx_dmr_stop, dmr_is_tr
 static const tx_backend_t TX_P25 = {always, tx_p25_start, tx_p25_stop, p25_radio_transmitting, tx_digital_finished};
 static const tx_backend_t TX_NXDN = {always, tx_nxdn_start, tx_nxdn_stop, nxdn_radio_transmitting, tx_digital_finished};
 static const tx_backend_t TX_M17 = {always, tx_m17_start, tx_m17_stop, m17_radio_transmitting, tx_digital_finished};
-static const tx_backend_t TX_YSF = {always, tx_ysf_start, tx_ysf_stop, ysf_radio_transmitting, tx_digital_finished};
+static bool ysf_voice_available(void)
+{
+    return !hotspot_active();
+}
+
+static const tx_backend_t TX_YSF = {ysf_voice_available, tx_ysf_start, tx_ysf_stop, ysf_radio_transmitting,
+                                    tx_digital_finished};
 static const tx_backend_t TX_DSTAR = {always, tx_dstar_start, tx_dstar_stop, dstar_radio_transmitting,
                                       tx_digital_finished};
 // The APRS beacon: the FM carrier, the frame sent in it (radio_aprs.c: on the channel or its own frequency)

@@ -133,11 +133,13 @@ typedef struct {
 #define CODEPLUG_P25_NAC_MAX     0xFFF
 // A P25 trunked system's control channel (channel details, P25 trunking): trunk following takes its grants
 // (p25_radio.c), it never transmits. NXDN96 (channel details, Rate): an NXDN channel at 9600 bps (4800 symbols/s,
-// 12.5 kHz), received only (nxdn_radio.c sends NXDN48); without it NXDN48. flag3 (byte 50), used by nothing else; the
+// 12.5 kHz); without it NXDN48. VW (channel details, Rate): a YSF channel that transmits Voice FR (VW, IMBE) instead of
+// DN (V/D mode 2); either is received. flag3 (byte 50), used by nothing else; the
 // CPS keeps it. A bit of its own, not the bandwidth's (flag4 0x02): the bandwidth row doesn't choose the rate, and a
 // P25 control channel switched to NXDN is NXDN48
 #define CODEPLUG_FLAG3_P25_TRUNK 0x01
 #define CODEPLUG_FLAG3_NXDN96    0x02
+#define CODEPLUG_FLAG3_YSF_VW    0x04
 #define CODEPLUG_FLAG4_RX_ONLY   0x04
 static inline bool codeplug_channel_p25_trunk(const codeplug_channel_t *channel)
 {
@@ -147,11 +149,14 @@ static inline bool codeplug_channel_nxdn96(const codeplug_channel_t *channel)
 {
     return (channel->mode == CODEPLUG_MODE_NXDN) && (channel->flag3 & CODEPLUG_FLAG3_NXDN96);
 }
-// Never transmits: RX only, a P25 control channel, or NXDN96 (received only: nxdn_radio.c sends NXDN48)
+static inline bool codeplug_channel_ysf_vw(const codeplug_channel_t *channel)
+{
+    return (channel->mode == CODEPLUG_MODE_YSF) && (channel->flag3 & CODEPLUG_FLAG3_YSF_VW);
+}
+// Never transmits: RX only, or a P25 control channel
 static inline bool codeplug_channel_rx_only(const codeplug_channel_t *channel)
 {
-    return (channel->flag4 & CODEPLUG_FLAG4_RX_ONLY) || codeplug_channel_p25_trunk(channel) ||
-           codeplug_channel_nxdn96(channel);
+    return (channel->flag4 & CODEPLUG_FLAG4_RX_ONLY) || codeplug_channel_p25_trunk(channel);
 }
 static inline uint16_t codeplug_p25_nac(const codeplug_channel_t *channel)
 {

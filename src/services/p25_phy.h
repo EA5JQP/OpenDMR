@@ -61,13 +61,6 @@ int p25_phy_capture(int p25_sync, int blocks);
 void p25_phy_stop(void);
 bool p25_phy_active(void);
 
-// Receive into a function (the P25 receiver, p25_radio.c): the P25 frame sync, every 30 ms block from the interrupt
-// (RX_TYPE_INFO, the 36 bytes of the receive RAM in Figure 70's order). Stopped by p25_phy_rx_stop().
-typedef void (*p25_phy_block_cb)(uint32_t type, const volatile uint8_t *data);
-void p25_phy_rx_start(p25_phy_block_cb cb);
-void p25_phy_rx_stop(void);
-// back to waiting for a sync (the modem's receive timing reset)
-void p25_phy_rx_rearm(void);
 // WORK_MODE for the modem's playback meanwhile (dmr_sound.c), tunable over the cable
 extern uint32_t p25_phy_work_mode;
 

@@ -448,12 +448,16 @@ static void tsdu(const p25_frame *frame)
 }
 
 // An LDU1 link control that says who calls whom: group voice (LCO 0x00) or unit to unit (0x03), in the standard
-// format (MFID 0x00 / 0x01). A trunked system's voice channel also sends others between them (0x02 group voice channel
-// update: channels and groups of other calls; makers' own with their MFID): read as a call, they gave the TG and the
-// caller as numbers jumping between calls (#345)
+// format (MFID 0x00 / 0x01), and Motorola's group regroup voice channel user (MFID 0x90 LCO 0x00: the supergroup and
+// the caller in the standard's places, sent on patched / regrouped talk groups, #610). A trunked system's voice channel
+// also sends others between them (0x02 group voice channel update: channels and groups of other calls; makers' other
+// ones, Motorola's 0x03 regroup add too): read as a call, they gave the TG and the caller as numbers jumping between
+// calls (#345)
 static bool lc_is_call(const p25_lc *lc)
 {
-    return ((lc->lco == 0x00) || (lc->lco == 0x03)) && ((lc->mfid == 0x00) || (lc->mfid == 0x01));
+    bool standard = (lc->mfid == 0x00) || (lc->mfid == 0x01);
+
+    return ((lc->lco == 0x00) && (standard || (lc->mfid == P25_MFID_MOTOROLA))) || ((lc->lco == 0x03) && standard);
 }
 
 static void unit(int duid)

@@ -48,6 +48,8 @@ SECTIONS
 		. = ALIGN(0x4) ;
 		*crt0.o(.text)
 		__stext = . ;
+		/* Only the DMR transmitter calls these, itself in the flash: not worth the RAM the rest of FreeRTOS has */
+		*/freertos/tasks.o(.text.vTaskPrioritySet .text.uxTaskPriorityGet)
 		*(EXCLUDE_FILE(*/startup/* */freertos/* */vocoder/ambe_enc* */p25/imbe/imbe_dec* */p25/imbe/imbe_parms* */p25/imbe/imbe_enc* */p25/imbe/imbe_ana.* */services/c2dec.o */services/c2enc.o) .text)
 		*(EXCLUDE_FILE(*/startup/* */freertos/* */vocoder/ambe_enc* */p25/imbe/imbe_dec* */p25/imbe/imbe_parms* */p25/imbe/imbe_enc* */p25/imbe/imbe_ana.* */services/c2dec.o */services/c2enc.o) .text*)
 		. = ALIGN(0x10) ;
@@ -170,6 +172,8 @@ SECTIONS
 		*/p25/imbe/imbe_parms*(.sbss* .bss* COMMON)
 		*/p25/imbe/imbe_enc*(.sbss* .bss* COMMON)
 		*/p25/imbe/imbe_ana.*(.sbss* .bss* COMMON)
+		. = ALIGN(0x4) ;
+		__p25_codec_bss_end = . ; /* the IMBE codec's own variables end: YSF VW's load clears only these */
 		*(.p25_bss*)
 		. = ALIGN(0x4) ;
 		__p25_ram_end = . ;
@@ -181,6 +185,9 @@ SECTIONS
 		. = ALIGN(0x4) ;
 		__m17_ram_end = . ;
 	}
+	/* YSF VW (Voice FR, IMBE): the P25 overlay's code with only the codec's variables cleared (OVERLAY_YSF_VW), the
+	   YSF receiver's state above kept through the switch; its IMBE decoder / encoder right after the codec's */
+	.ysf_vw_bss __p25_codec_bss_end (NOLOAD) : { *(.ysf_vw_bss*) . = ALIGN(0x4) ; __ysf_vw_bss_end = . ; }
 	/* The APRS receiver (services/aprs_radio.c, OVERLAY_APRS): no code in the overlay, the whole RAM its state */
 	.aprs_rx ADDR(.vocoder_overlay) (NOLOAD) : {
 		*(.aprs_bss*)
@@ -202,6 +209,7 @@ SECTIONS
 	ASSERT(ADDR(.nxdn_rx) + SIZEOF(.nxdn_rx) <= 0x00057000, "the NXDN receiver's RAM runs into the start stack")
 	ASSERT(ADDR(.dmrs_rx) + SIZEOF(.dmrs_rx) <= 0x00057000, "the DMR receiver's RAM runs into the start stack")
 	ASSERT(ADDR(.ysf_rx) + SIZEOF(.ysf_rx) <= 0x00057000, "the YSF receiver's RAM runs into the start stack")
+	ASSERT(__ysf_vw_bss_end <= ADDR(.ysf_rx), "YSF VW's IMBE state runs into the YSF receiver's")
 	ASSERT(ADDR(.dstar_rx) + SIZEOF(.dstar_rx) <= 0x00057000, "the D-STAR receiver's RAM runs into the start stack")
 	ASSERT(ADDR(.ssb_rx) + SIZEOF(.ssb_rx) <= 0x00057000, "the SSB receiver's RAM runs into the start stack")
 	__vocoder_flash_start = LOADADDR(.vocoder_overlay);

@@ -148,7 +148,8 @@ static void put_on_air(cli_out_t *out, const codeplug_channel_t *r)
             cli_put(out, "on_mode", "M17 can=%u", (unsigned)codeplug_m17_can(r));
             break;
         case CODEPLUG_MODE_YSF:
-            cli_put(out, "on_mode", "YSF dgid=%u", (unsigned)codeplug_ysf_dgid(r));
+            cli_put(out, "on_mode", "YSF dgid=%u rate=%s", (unsigned)codeplug_ysf_dgid(r),
+                    codeplug_channel_ysf_vw(r) ? "vw" : "dn");
             break;
         default:
             tone_text(r->rx_tone, a, sizeof(a));
@@ -424,14 +425,15 @@ static void run_notice(cli_args_t *args, cli_out_t *out)
 #define SET_SQL     0x0100
 #define SET_BW      0x0200
 #define SET_VFO     0x0400 // vfo=A|B: that VFO, whatever is shown (the UI task's hook, cli_ui_event()), not the screen's
-#define SET_RATE    0x0800 // NXDN: rate=48|96 (codeplug_channel_nxdn96())
+#define SET_RATE    0x0800 // NXDN: rate=48|96 (codeplug_channel_nxdn96()); YSF: rate=dn|vw (codeplug_channel_ysf_vw())
 
 typedef struct {
     uint16_t what; // SET_x
     int vfo;       // with SET_VFO: 0 A, 1 B
     uint32_t rx, tx;
     uint8_t mode, ts, power, sql;
-    bool wide, nxdn96;
+    bool wide;
+    uint8_t rate_flag; // with SET_RATE: CODEPLUG_FLAG3_NXDN96 or CODEPLUG_FLAG3_YSF_VW when on, else 0
     uint16_t colour; // the mode's value (cc, nac, ran, can or dgid)
     uint16_t rx_tone, tx_tone;
 } cli_set_t;
@@ -601,12 +603,14 @@ static bool parse_set(const cli_args_t *args, uint8_t mode_now, cli_set_t *s, cl
     }
 
     uint8_t mode = (s->what & SET_MODE) ? s->mode : mode_now; // the mode's own value: of the mode it will have
-    if ((v = cli_value(args, "rate"))) {                      // NXDN only: NXDN48 / NXDN96
-        if ((mode != CODEPLUG_MODE_NXDN) || ((strcmp(v, "48") != 0) && (strcmp(v, "96") != 0))) {
+    if ((v = cli_value(args, "rate"))) { // NXDN: NXDN48 / NXDN96; YSF: DN / VW
+        bool nxdn = (mode == CODEPLUG_MODE_NXDN) && (!strcmp(v, "48") || !strcmp(v, "96"));
+        bool ysf = (mode == CODEPLUG_MODE_YSF) && (!strcmp(v, "dn") || !strcmp(v, "vw"));
+        if (!nxdn && !ysf) {
             cli_error(out, "rate=%s", v);
             return false;
         }
-        s->nxdn96 = (strcmp(v, "96") == 0);
+        s->rate_flag = !strcmp(v, "96") ? CODEPLUG_FLAG3_NXDN96 : (!strcmp(v, "vw") ? CODEPLUG_FLAG3_YSF_VW : 0);
         s->what |= SET_RATE;
     }
     int32_t max;
@@ -661,7 +665,7 @@ static void apply_values(codeplug_channel_t *c, const cli_set_t *s)
         c->flag4 = (uint8_t)((c->flag4 & ~0x02) | (s->wide ? 0x02 : 0));
     }
     if (s->what & SET_RATE) {
-        c->flag3 = (uint8_t)((c->flag3 & ~CODEPLUG_FLAG3_NXDN96) | (s->nxdn96 ? CODEPLUG_FLAG3_NXDN96 : 0));
+        c->flag3 = (uint8_t)((c->flag3 & ~(CODEPLUG_FLAG3_NXDN96 | CODEPLUG_FLAG3_YSF_VW)) | s->rate_flag);
     }
     if (s->what & SET_RX_TONE) {
         c->rx_tone = s->rx_tone;
@@ -811,7 +815,7 @@ const cli_command_t cli_ui_commands[] = {
     // set [vfo=A|B] KEY=VALUE ...: the VFO or the channel shown (vfo=: that VFO, whatever is shown), as the keys would (a VFO saved at power off, a channel's until
     // it is loaded again): rx= tx= (10 Hz) mode=FM|DMR|AM|USB|LSB|P25|NXDN|M17|YSF|D-STAR ts=1|2 power=0-10 (0: the master's) sql=0-21
     // bw=12.5|25 rx_tone= tx_tone=none|88.5|D023N|D023I; the mode's value: cc= (DMR) nac= (P25, hex) ran= (NXDN)
-    // can= (M17) dgid= (YSF); NXDN: rate=48|96 (NXDN48 / NXDN96)
+    // can= (M17) dgid= (YSF); NXDN: rate=48|96 (NXDN48 / NXDN96); YSF: rate=dn|vw
     {"set", "", run_set},
     // dual on|off: the dual watch, as the quick menu turns it on or off
     {"dual", "", run_dual},

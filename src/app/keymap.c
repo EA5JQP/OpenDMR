@@ -39,9 +39,10 @@
 #include "custom_data.h"
 #include "keymap.h"
 
-#define KEYMAP_VERSION   10 // 2: KEYMAP_FM_RADIO, 3: KEYMAP_SCAN, 4: KEYMAP_SCAN_DOWN, 5: the APRS keys, 7: SK1 + 3,
+#define KEYMAP_VERSION   11 // 2: KEYMAP_FM_RADIO, 3: KEYMAP_SCAN, 4: KEYMAP_SCAN_DOWN, 5: the APRS keys, 7: SK1 + 3,
                             // 8: KEYMAP_LOCK, 9: KEYMAP_LOCK on SK1 held (SK2 held is a modifier: "Delete", "Close"),
-                            // 10: KEYMAP_LOCK on SK1 + #, KEYMAP_UNLOCK, no side key held alone
+                            // 10: KEYMAP_LOCK on SK1 + #, KEYMAP_UNLOCK, no side key held alone,
+                            // 11: KEYMAP_DUAL_WATCH
 #define KEYMAP_SLOTS     32 // room for more actions: a block keeps its size
 #define SIDE_KEYS        (UI_MODIFIER_SK1 | UI_MODIFIER_SK2)
 #define NO_KEY           {UI_KEY_COUNT, 0, 0, 0}
@@ -86,6 +87,9 @@ static const action_t actions[KEYMAP_ACTIONS] = {
     [KEYMAP_MONITOR] = {TEXT_KEY_MONITOR, BOTH, false, NO_KEY},
     [KEYMAP_MONITOR_HOLD] = {TEXT_KEY_MONITOR_HOLD, BOTH, false, NO_KEY},
     [KEYMAP_P25_HOLD] = {TEXT_KEY_P25_HOLD, BOTH, false, NO_KEY}, // no keys either: no new version (as the monitor)
+    // the keys that already turned the dual watch off (dual_watch.c), now also on
+    [KEYMAP_DUAL_WATCH] = {TEXT_DUAL_WATCH, BOTH, false, {UI_KEY_RED, SK2, 0, 0}},
+    [KEYMAP_TG_LIST] = {TEXT_KEY_TG_LIST, BOTH, false, NO_KEY}, // no keys: no new version (as the monitor)
 };
 
 static struct {
@@ -165,6 +169,9 @@ void keymap_load(void)
             }
         }
         (void)keymap_set(KEYMAP_UNLOCK, actions[KEYMAP_UNLOCK].binding); // was SK1 + *, fixed
+    }
+    if (stored.version < 11) {
+        (void)keymap_set(KEYMAP_DUAL_WATCH, actions[KEYMAP_DUAL_WATCH].binding);
     }
     stored.version = KEYMAP_VERSION;
 }

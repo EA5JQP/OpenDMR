@@ -48,6 +48,7 @@
 #define LAST_HEARD_TS_YSF     0xFC
 #define LAST_HEARD_TS_DSTAR   0xFB
 #define LAST_HEARD_TS_APRS    0xFA // an APRS station (aprs_heard.c) heard on FM: its status or comment in talker_alias
+#define LAST_HEARD_TS_MDC     0xF9 // an MDC1200 unit ID on FM (mdc_rx.c): its 4 hex digits (and a contact) in text
 
 typedef struct {
     uint32_t id;                             // the caller's DMR ID (P25 / NXDN: its unit ID); 0: a callsign mode
@@ -83,7 +84,8 @@ int last_heard_count(void);
 uint8_t last_heard_mode(const last_heard_entry_t *entry);     // CODEPLUG_MODE_x of the call
 bool last_heard_is_callsign(const last_heard_entry_t *entry); // M17, YSF, D-STAR: no ID
 bool last_heard_get(int position, last_heard_entry_t *entry); // 0: the most recent; a copy
-// The position of the caller with that ID (callsign NULL), or of that callsign and mode; -1: not in the list
+// The position of the caller with that ID (callsign NULL), or of that callsign and mode (its entry's timeslot: an NXDN
+// ID is not another mode's); -1: not in the list
 int last_heard_find(uint32_t id, uint8_t mode, const char *callsign);
 
 #endif

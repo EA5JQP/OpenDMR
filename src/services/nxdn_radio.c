@@ -38,11 +38,11 @@
  * other 40 ms frame, the others FACCH1 (the commercial repeater heard, 2026-12-10), the voice at NXDN48's pace. The
  * demodulator's state and the voice queue live in the vocoder's overlay RAM after its own.
  *
- * Transmit (transmit(), the PTT; NXDN48 only: an NXDN96 channel receives only, codeplug_channel_rx_only()): the
- * recording stopped, the mic's 20 ms frames through our AMBE+2 encoder, 4 a frame (nxdn_core.c: a lead, the
- * preamble, a first frame with the VCALL, voice frames, a last with the TX_REL), each NXDN48 symbol sent twice
- * through the P25 physical layer's transmit FIFO (4800 symbols/s), the modem's 4FSK level scaled down to NXDN48's
- * deviation meanwhile (modem_set_mod_scale()); then the recording again.
+ * Transmit (transmit(), the PTT): the recording stopped, the mic's 20 ms frames through our AMBE+2 encoder, 4 a frame
+ * (nxdn_core.c: a lead, the preamble, a first frame with the VCALL, voice frames, a last with the TX_REL) through the
+ * P25 physical layer's transmit FIFO (4800 symbols/s): each NXDN48 symbol twice, the modem's 4FSK level scaled to
+ * NXDN48's deviation meanwhile (modem_set_mod_scale()); NXDN96's symbols once, at its own deviation, each voice frame
+ * followed by a FACCH1 frame (the VCALL) as the commercial radios send; then the recording again.
  */
 
 #include <string.h>
@@ -62,6 +62,8 @@
 #include "nxdn_radio.h"
 #include "ui.h"
 #include "last_heard.h"
+#include "dmr_ids.h"
+#include "codeplug.h"
 #include "flash.h"
 #include "dmr_compat.h"
 #include "voice_play.h"
@@ -113,16 +115,17 @@ static volatile uint8_t tx_ran = 1;
 static volatile bool tx_individual;
 static nxdn_tx tx OVERLAY_BSS;
 static uint8_t tx_ambe[4][9] OVERLAY_BSS;
-static uint8_t tx_syms[TX_LEAD_MAX + NXDN_PREAMBLE_SYMS + NXDN_FRAME_SYMS] OVERLAY_BSS;
+static uint8_t tx_syms[TX_LEAD_MAX + NXDN_PREAMBLE_SYMS + NXDN_TX_SYMS_MAX] OVERLAY_BSS;
 static uint8_t tx_dibits[2 * NXDN_FRAME_SYMS] OVERLAY_BSS;
 // the deviation: the modem's 4FSK level (+3 = 1944 Hz, as DMR; nxdn/README.md) times this / 1024: NXDN48's 1050 Hz
 volatile uint32_t nxdn_tx_dev = 553;
+volatile uint32_t nxdn_tx_dev96 = 1365; // NXDN96's 2400 Hz (M17's, the same 4FSK at 4800 symbols/s)
 volatile uint32_t nxdn_tx_lead = 144;   // symbols (+3, -3 ...) before the preamble: the first voice frame's time
 volatile uint32_t nxdn_tx_low_power;    // not 0: 50 mW (tests with the radios side by side)
 volatile uint32_t nxdn_tx_source;       // 0 the mic; 1 the AMBE frames of the flash test (nxdn_play_address)
 volatile uint32_t nxdn_tx_stats[4];     // calls, frames, encoder frames, underruns (the last call's)
 
-static bool nxdn96; // the receiver's rate (nxdn_radio_start())
+static bool nxdn96; // the channel's rate, receive and transmit (nxdn_radio_start())
 static nxdn_call_t call;
 static bool ignored; // the call on the air is not for us (another unit called, another RAN)
 static TickType_t last_voice;
@@ -151,7 +154,11 @@ static void call_publish(void)
         return;
     }
     if (call.active && (call.src != 0) && ((call.src != published.src) || (tg_or_pc != published.tg_or_pc))) {
-        last_heard_add(call.src, tg_or_pc, LAST_HEARD_TS_NXDN, NULL); // its own IDs: not in the DMR IDs
+        char text[LAST_HEARD_TEXT_SIZE];
+
+        // its own IDs: among the NXDN IDs of the database (#401), or a private contact
+        dmr_ids_caller_text(dmr_ids_key(CODEPLUG_MODE_NXDN, call.src), text, sizeof(text));
+        last_heard_add(call.src, tg_or_pc, LAST_HEARD_TS_NXDN, text[0] ? text : NULL);
     }
     published.active = call.active;
     published.src = call.src;
@@ -185,6 +192,17 @@ static void call_end(void)
     voice_play_end(); // what is queued played out, then the speaker off
     memset(&super, 0, sizeof(super));
     call_publish();
+}
+
+// a frame with a TX_REL in a FACCH1 whose CRC holds
+static bool release(const nxdn_frame_t *f)
+{
+    for (int h = 0; h < 2; h++) {
+        if ((f->facch_ok & (1u << h)) && ((f->facch[h][0] & 0x3F) == NXDN_MSG_TX_REL)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // a VCALL or TX_REL (SACCH superframe or FACCH1): who and to whom
@@ -282,8 +300,9 @@ static void on_frame(void *ctx, const nxdn_frame_t *f)
     }
     // a frame whose SACCH holds, of our RAN (above): the call begins now (the speaker starting, voice_play.c), not only
     // once its VCALL is read (the first frame's FACCH1s, missed now and then: a frame, 80 ms, later otherwise). An
-    // individual call to another unit is told by the VCALL: ignored from then on (message())
-    if (!call.active && f->sacch_ok && !nxdn_play_frames) {
+    // individual call to another unit is told by the VCALL: ignored from then on (message()). Not a frame with a
+    // TX_REL: NXDN96 radios send it twice, the second came after the call ended and began another (the speaker on)
+    if (!call.active && f->sacch_ok && !release(f) && !nxdn_play_frames) {
         call_begin();
     }
     uint8_t msg[9];
@@ -336,9 +355,14 @@ static const voice_play_cfg_t play_cfg = {
 
 /* ---- transmit ---- */
 
-// NXDN48 symbols (dibits) into the physical layer's FIFO, each twice (it sends 4800 a second)
-static void put(const uint8_t *syms, int n)
+// Symbols (dibits) into the physical layer's FIFO, which sends 4800 a second: NXDN48's each twice (twice), NXDN96's
+// as they are
+static void put_symbols(const uint8_t *syms, int n, bool twice)
 {
+    if (!twice) {
+        p25_phy_tx_put(syms, n);
+        return;
+    }
     while (n > 0) {
         int k = (n > NXDN_FRAME_SYMS) ? NXDN_FRAME_SYMS : n;
         for (int i = 0; i < k; i++) {
@@ -350,6 +374,12 @@ static void put(const uint8_t *syms, int n)
     }
 }
 
+// the call's symbols at its rate
+static void put(const uint8_t *syms, int n)
+{
+    put_symbols(syms, n, !nxdn96);
+}
+
 /* A transmission while the PTT stays held (afrx.c: the call ended, the playback and the recording off): the lead, the preamble and
    the first frame into the FIFO and the transmitter keyed (the first voice frame comes 4 mic frames and their
    encoding later, ~95 ms: the lead and the first frame cover that, the interrupt taking a block 30 ms ahead); then a
@@ -358,16 +388,17 @@ static void put(const uint8_t *syms, int n)
 static void transmit(void)
 {
     vocoderReset();
-    afrx_fifo_prepare(nxdn_tx_dev);
+    afrx_fifo_prepare(nxdn96 ? nxdn_tx_dev96 : nxdn_tx_dev);
     nxdn_tx_stats[0]++;
 
+    // the lead as long at both rates (sent twice: NXDN48's symbols), then the preamble and the first frame
     uint32_t lead = (nxdn_tx_lead > TX_LEAD_MAX) ? TX_LEAD_MAX : nxdn_tx_lead;
     for (uint32_t i = 0; i < lead; i++) {
         tx_syms[i] = (i & 1) ? 3 : 1; // +3, -3
     }
-    int n = (int)lead + nxdn_tx_begin(&tx, tx_src, tx_dst, tx_ran,
-                                      tx_individual ? NXDN_CALL_INDIVIDUAL : NXDN_CALL_GROUP, &tx_syms[lead]);
-    put(tx_syms, n);
+    put_symbols(tx_syms, (int)lead, true);
+    put(tx_syms, nxdn_tx_begin(&tx, tx_src, tx_dst, tx_ran, tx_individual ? NXDN_CALL_INDIVIDUAL : NXDN_CALL_GROUP,
+                               nxdn96, tx_syms));
     bool started = afrx_fifo_key(nxdn_tx_low_power != 0);
     int16_t pcm[160];
     int halves = 0, nf = 0;
