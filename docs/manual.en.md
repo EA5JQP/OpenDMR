@@ -321,7 +321,6 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
   position; without a position, without the configuration, or with the option off it is as before. VW carries no GPS.
 - Received by software demodulation as P25; transmitted with our own AMBE+2 encoder at YSF's +-2.7 kHz deviation. Tested
   with an MMDVM hotspot (it decodes our transmissions at 0.1 - 0.2 % BER) and with real Yaesu FTM-400D recordings.
-- The CPS does not support YSF channels yet: use the VFO, or set a channel's mode to YSF in its details on the radio.
 
 **D-STAR** (JARL standard, GMSK 4800 bit/s, 12.5 kHz, simplex voice, AMBE 3600x2400): the bottom bar shows `D-STAR` and `12.5K`; below the frequency `All` (every call received is
 played, there is no callsign filter).
@@ -339,7 +338,6 @@ played, there is no callsign filter).
   callsign + G; otherwise simplex (DIRECT).
 - Received by software demodulation (GMSK) and our own D-STAR vocoder, transmitted with our own D-STAR encoder; tested
   with an MMDVM hotspot (it receives our transmissions at 0.0 % BER).
-- The CPS does not support D-STAR channels yet: use the VFO, or set a channel's mode to D-STAR in its details on the radio.
 
 ### Editing the VFO (hold the menu key)
 
@@ -448,7 +446,7 @@ While transmitting:
   there is nothing to scan). No boot scan with dual watch on, or when the radio starts on the FM radio. The setting takes effect
   at the next power on.
 - DMR, P25 and NXDN channels take at least 50 ms each; where the signal strength rises over the noise, the scan waits up to
-  0.4 s for the DMR sync (P25: a data unit), then up to 3 s for the audio, so it also stops in the middle of a call.
+  0.4 s for the DMR sync (P25: a data unit), then up to 2 s for the audio, so it also stops in the middle of a call.
 
 ---
 
@@ -489,7 +487,8 @@ screen with one more path watched: the **selected path** is the home screen's ch
   change it. To answer on the other path, select it with ▲ / ▼ first, also while it receives.
 - Bottom bar: Menu on the left; on the right where the back key goes (VFO or Channel), Close while SK2 is held.
 - **Switch it off**: **SK2 + back key** again, or the Dual tile of the selected path's editing screen (hold the menu
-  key); starting a scan (SK1 + ▲ ▼) switches it off too. Off: back on the selected path's home screen. Menu key
+  key); starting a scan (SK1 + ▲ ▼) pauses it: it comes back when the scan stops, on the channel
+  the scan stopped on (the option stays on). Off: back on the selected path's home screen. Menu key
   (short): the main menu. Kept over power off.
 
 ---
@@ -651,7 +650,7 @@ with CPS".
 Sky plot (GPS blue, BeiDou orange, filled when used), signal bars of the satellites, latitude and longitude,
 satellites, altitude, UTC and local time, and the Maidenhead locator of the fix in the top left corner. **The menu key
 switches the GPS on / off.** **◀ / ▶** switch the latitude and longitude between decimal degrees (43.6532°N) and
-degrees, minutes, seconds (43°39'12"N); the screen opens in decimal degrees. With a fix the clock is set from the GPS;
+degrees, minutes, seconds (43°39'12"N); the screen opens in decimal degrees. With a fix the clock is set from the GPS (with no valid time set yet, from the module's time even before a fix);
 APRS and the satellite screen can use the GPS location.
 
 ---
@@ -682,7 +681,7 @@ then 2: the 12th row), slower the digit is a number of its own; else ▲ ▼.
 | Batt. Cal | Correction of the battery voltage shown (±0.5 V) |
 | Eco Level | How much the receiver saves power |
 | Safe Pwr-On | Kept for later: no effect in this firmware yet |
-| Auto Pwr-Off / APO with RF | Power off after this long without use; with the second on, a received signal counts as use |
+| Auto Pwr-Off / APO with RF | Power off after this long without use: Off / 30 / 60 / 90 / 120 / 180 min, a melody one minute before; with the second on, a received signal counts as use |
 | Sat | Kept for later (Manual / Auto): no effect yet |
 | GPS | Off / On / NMEA (NMEA sentences out of the programming cable) |
 | Keep menu places | On: the menus open where they were left, also after power off (off: only until power off) |
@@ -895,7 +894,9 @@ new PIN, 4 - 6 digits, twice), **Change PIN** sets another one (for both).
 ### Quick keys (SK2 + digit)
 
 - On a menu row, or on a contact or zone in their lists, **SK2 + a digit** stores it on that digit (a confirmation
-  beep).
+  beep). The menu rows that can be stored: Zone, Contacts, RSSI, FM radio, Firmware info, Options, Last heard,
+  Radio info, Satellite, GPS, General / Radio / Display / Sound options, Calibration, APRS options, Channel details;
+  on another row it beeps an error.
 - On a main screen **SK2 + the digit** opens that menu / goes to that zone / uses that contact.
 
 ### Key settings

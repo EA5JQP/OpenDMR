@@ -63,7 +63,6 @@ volatile uint32_t p25_phy_count;
 
 static volatile bool active;
 static uint32_t limit;
-static p25_phy_block_cb stream_cb; // receiving into it (p25_phy_rx_start()), else capturing
 
 // the modem's playback while the physical layer receives (dmr_sound.c send()); tunable over the cable
 uint32_t p25_phy_work_mode = WORK_MODE_PHY_CONTINUOUS;
@@ -99,7 +98,6 @@ static void restore(void)
     }
     *SYS_INTERP_MASK = saved_mask;
     *LAYER2_TXRX_CTRL = saved_txrx;
-    stream_cb = NULL;
     active = false;
 }
 
@@ -142,17 +140,6 @@ static void setup(bool p25_sync)
     *SYS_INTERP_MASK = saved_mask | SYS_PHY_RX; // a set bit enables the interrupt
     *LAYER2_TXRX_CTRL = TXRX_RESET;
     *LAYER2_TXRX_CTRL = TXRX_PHY_RECEIVE;
-}
-
-// Once it found a sync the modem gives a block every 30 ms for good, its timeslot timing running on; after the signal
-// that is noise, and a new signal is not aligned to it (a quarter of the blocks then not written). The reset puts it
-// back to waiting for a sync (measured: the blocks stop at once).
-void p25_phy_rx_rearm(void)
-{
-    if (active && stream_cb) {
-        *LAYER2_TXRX_CTRL = TXRX_RESET;
-        *LAYER2_TXRX_CTRL = TXRX_PHY_RECEIVE;
-    }
 }
 
 int p25_phy_capture(int p25_sync, int blocks)
@@ -295,7 +282,7 @@ bool afrec_start(uint32_t bw, bool parts)
 
 void afrec_stop(void)
 {
-    if (!active || stream_cb) {
+    if (!active) {
         return;
     }
     *WORK_MODE = nxdn_saved_wm;
@@ -403,23 +390,7 @@ int afrec_read(int16_t out[256], bool *half_end)
 
 void p25_phy_stop(void)
 {
-    if (active && !stream_cb) {
-        restore();
-    }
-}
-
-void p25_phy_rx_start(p25_phy_block_cb cb)
-{
-    if (active || tx_active) {
-        return;
-    }
-    stream_cb = cb;
-    setup(true);
-}
-
-void p25_phy_rx_stop(void)
-{
-    if (active && stream_cb) {
+    if (active) {
         restore();
     }
 }
@@ -427,10 +398,6 @@ void p25_phy_rx_stop(void)
 void RAM_CODE p25_phy_isr(void)
 {
     uint32_t list = *SYS_INTERP_LIST;
-    if ((list & SYS_PHY_RX) && stream_cb) {
-        stream_cb(*RX_TYPE_INFO, MODEM_RX_RAM + RX_RAM_INFO);
-        return;
-    }
     if ((list & SYS_PHY_RX) && (p25_phy_count < limit)) {
         p25_phy_block_t *b = &p25_phy_buf[p25_phy_count];
         b->us = systime_get_us();
@@ -447,7 +414,7 @@ void RAM_CODE p25_phy_isr(void)
 // (the last block got its second read too)
 void RAM_CODE p25_phy_rx_slot_isr(void)
 {
-    if (!active || stream_cb || (p25_phy_count == 0)) {
+    if (!active || (p25_phy_count == 0)) {
         return;
     }
     p25_phy_block_t *b = &p25_phy_buf[p25_phy_count - 1];
