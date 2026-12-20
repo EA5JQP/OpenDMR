@@ -79,7 +79,7 @@ enum {
     ITEM_TOT,
     ITEM_RX_ONLY,
     ITEM_P25_TRUNK,
-    ITEM_NXDN_RATE,
+    ITEM_RATE,
     ITEM_ZONE_SKIP,
     ITEM_ALL_SKIP,
     ITEM_VOX,
@@ -407,9 +407,11 @@ static void change(int item, int direction, bool fast, uint8_t modifiers)
                 set_bit(&edit->flag3, CODEPLUG_FLAG3_P25_TRUNK, on);
             }
             break;
-        case ITEM_NXDN_RATE: // NXDN48 / NXDN96 (codeplug_channel_nxdn96())
+        case ITEM_RATE: // NXDN48 / NXDN96 (codeplug_channel_nxdn96()); YSF: DN / VW (codeplug_channel_ysf_vw())
             if (is_nxdn()) {
                 set_bit(&edit->flag3, CODEPLUG_FLAG3_NXDN96, on);
+            } else if (is_ysf()) {
+                set_bit(&edit->flag3, CODEPLUG_FLAG3_YSF_VW, on);
             }
             break;
         case ITEM_ZONE_SKIP:
@@ -508,7 +510,7 @@ static void format_item(int item, char *label, size_t label_size, char *out, siz
         [ITEM_TOT] = TEXT_TOT,
         [ITEM_RX_ONLY] = TEXT_RX_ONLY,
         [ITEM_P25_TRUNK] = TEXT_P25_TRUNK_FOLLOW,
-        [ITEM_NXDN_RATE] = TEXT_NXDN_RATE,
+        [ITEM_RATE] = TEXT_NXDN_RATE,
         [ITEM_ZONE_SKIP] = TEXT_ZONE_SKIP,
         [ITEM_ALL_SKIP] = TEXT_ALL_SKIP,
         [ITEM_POWER] = TEXT_CHANNEL_POWER,
@@ -671,8 +673,10 @@ static void format_item(int item, char *label, size_t label_size, char *out, siz
         case ITEM_P25_TRUNK:
             snprintf(out, size, "%s", is_p25() ? on_off(codeplug_channel_p25_trunk(edit)) : na);
             break;
-        case ITEM_NXDN_RATE:
-            snprintf(out, size, "%s", is_nxdn() ? (codeplug_channel_nxdn96(edit) ? "NXDN96" : "NXDN48") : na);
+        case ITEM_RATE:
+            snprintf(out, size, "%s",
+                     is_nxdn() ? (codeplug_channel_nxdn96(edit) ? "NXDN96" : "NXDN48")
+                               : (is_ysf() ? (codeplug_channel_ysf_vw(edit) ? "VW" : "DN") : na));
             break;
         case ITEM_ZONE_SKIP:
             snprintf(out, size, "%s", on_off(edit->flag4 & FLAG4_ZONE_SKIP));
@@ -887,7 +891,7 @@ static void leave(void)
 // The grid's items in their order; those the channel's mode has no use for (N/A) are left out
 static const uint8_t grid_items[] = {
     ITEM_POWER,     ITEM_MODE,     ITEM_SQUELCH,   ITEM_BANDWIDTH, ITEM_RX_CSS,    ITEM_TX_CSS,  ITEM_TIMESLOT,
-    ITEM_COLOUR_CODE, ITEM_CONTACT, ITEM_TG_LIST,  ITEM_NXDN_RATE, ITEM_P25_TRUNK, ITEM_STEP,    ITEM_TOT,
+    ITEM_COLOUR_CODE, ITEM_CONTACT, ITEM_TG_LIST,  ITEM_RATE, ITEM_P25_TRUNK, ITEM_STEP,    ITEM_TOT,
     ITEM_VOX,       ITEM_ZONE_SKIP, ITEM_ALL_SKIP, ITEM_RX_ONLY,   ITEM_APRS,
 };
 

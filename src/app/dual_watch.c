@@ -370,7 +370,7 @@ static void path_target(int i)
     } else if (paths[i].channel.mode == CODEPLUG_MODE_M17) {
         m17_radio_set_can(codeplug_m17_can(&paths[i].channel));
     } else if (paths[i].channel.mode == CODEPLUG_MODE_YSF) {
-        ysf_radio_set_dgid(codeplug_ysf_dgid(&paths[i].channel));
+        ysf_radio_set_channel(codeplug_ysf_dgid(&paths[i].channel), codeplug_channel_ysf_vw(&paths[i].channel));
     } else if (paths[i].channel.mode == CODEPLUG_MODE_DSTAR) {
         dstar_radio_set_channel(codeplug_dstar_via_repeater(&paths[i].channel));
     }
