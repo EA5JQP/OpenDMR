@@ -135,14 +135,15 @@ static void chip_add_time(chips_t *chips)
     chip_add(chips, ICONS_COUNT, buffer, THEME_COLOUR_TEXT_DIM, false);
 }
 
-static uint32_t info_id = 0; // the caller of info (the database is read once a caller)
+static uint32_t info_id = 0; // the caller of info, its dmr_ids_key() (the database is read once a caller)
 static bool info_found = false;
 static dmr_ids_info_t info;
 static char country[64];
 
 // The caller's text of the last heard list ("callsign name ..." of the contacts or the DMR IDs, else the talker
-// alias; the alias first with the TA priorities of the settings), "" when not known
-static void caller_text(uint32_t id, char *out, size_t size)
+// alias; the alias first with the TA priorities of the settings), "" when not known; key: dmr_ids_key() (an NXDN
+// caller's entry is not another mode's with the same number)
+static void caller_text(uint32_t key, char *out, size_t size)
 {
     last_heard_entry_t entry;
 
@@ -150,7 +151,8 @@ static void caller_text(uint32_t id, char *out, size_t size)
     // Search all last heard entries for this ID (not just position 0) because the
     // talker alias arrives in a separate LC block and may not be at position 0 yet
     for (int i = 0; i < last_heard_count(); i++) {
-        if (last_heard_get(i, &entry) && !last_heard_is_callsign(&entry) && (entry.id == id)) {
+        if (last_heard_get(i, &entry) && !last_heard_is_callsign(&entry) &&
+            (dmr_ids_key(last_heard_mode(&entry), entry.id) == key)) {
             bool alias = (entry.talker_alias[0] != 0) && (dmr_ids_talker_alias_first() || (entry.text[0] == 0));
 
             snprintf(out, size, "%s", alias ? entry.talker_alias : entry.text);
@@ -185,16 +187,17 @@ static void split_callsign(const char *text, char *callsign, size_t callsign_siz
     }
 }
 
-// The caller's place from the database (ours: tools/ids/id_db.py), the country from the ID when it is not in it
-static void look_up(uint32_t id)
+// The caller's place from the database (ours: tools/ids/id_db.py), the country from a DMR ID when it is not in it;
+// key: dmr_ids_key()
+static void look_up(uint32_t key)
 {
-    if (id != info_id) {
-        info_id = id;
-        info_found = dmr_ids_info(id, &info);
+    if (key != info_id) {
+        info_id = key;
+        info_found = dmr_ids_info(key, &info);
         if (info_found && info.country[0]) {
             snprintf(country, sizeof(country), "%s", info.country);
         } else {
-            (void)dmr_ids_country(id, country, sizeof(country));
+            (void)dmr_ids_country(key, country, sizeof(country));
         }
     }
 }
@@ -221,7 +224,9 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
     bars_status_t status = {.state = BARS_RECEIVING};
     s_meter_data_t meter = {.active = true, .open = true, .compact = true};
     codeplug_channel_t on;
-    bool nxdn48 = (mode && (strcmp(mode, "NXDN") == 0)) && !(radio_get_channel(&on) && codeplug_channel_nxdn96(&on));
+    bool nxdn = mode && (strcmp(mode, "NXDN") == 0);
+    bool nxdn48 = nxdn && !(radio_get_channel(&on) && codeplug_channel_nxdn96(&on));
+    uint32_t key = dmr_ids_key(nxdn ? CODEPLUG_MODE_NXDN : CODEPLUG_MODE_DMR, call->source); // the database's (#401)
     bars_mode_t bottom = {.mode = mode,
                           .item1 = power, // as the screen's (NXDN48: 6.25 kHz; NXDN96 12.5)
                           .item2 = nxdn48 ? "6.25K" : "12.5K"};
@@ -246,9 +251,9 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
 
     caller[0] = '\0';
     if (lookup) {
-        caller_text(call->source, caller, sizeof(caller));
+        caller_text(key, caller, sizeof(caller));
     } else {
-        (void)dmr_ids_contact_name(call->source, caller, sizeof(caller)); // NXDN ...: a private contact only (#401)
+        (void)dmr_ids_contact_name(call->source, caller, sizeof(caller)); // P25 lookup off: a private contact only
     }
     // no identity: source 0 or the all-call address (only P25 draws such a call: an LDU1 without a source, #324;
     // the DMR and NXDN screens draw none with source 0)
@@ -296,7 +301,7 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
               THEME_COLOUR_TEXT);
 
     if (lookup) {
-        look_up(call->source);
+        look_up(key);
     }
     details[DETAIL_NAME] = rest;
     place[0] = '\0';
@@ -479,13 +484,15 @@ void qso_panel_draw_nxdn(const nxdn_call_t *call, const char *channel_name, cons
     draw(&shown, "NXDN", NULL, NULL, channel_name, power, ran_text, dmr_ids_lookup_for(CODEPLUG_MODE_NXDN));
 }
 
-// A DMR-ID caller (DMR, P25, NXDN): the callsign (the ID when not known) and the rest ("ID name ...")
-static void id_summary(uint32_t id, qso_summary_t *out)
+// A DMR-ID caller (DMR, P25, NXDN): the callsign (the ID when not known) and the rest ("ID name ..."); key:
+// dmr_ids_key()
+static void id_summary(uint32_t key, qso_summary_t *out)
 {
+    uint32_t id = key & ~DMR_IDS_NXDN;
     char caller[LAST_HEARD_TEXT_SIZE];
     char rest[LAST_HEARD_TEXT_SIZE];
 
-    caller_text(id, caller, sizeof(caller));
+    caller_text(key, caller, sizeof(caller));
     if (caller[0]) {
         split_callsign(caller, out->title, sizeof(out->title), rest, sizeof(rest));
         snprintf(out->text, sizeof(out->text), "%lu %s", (unsigned long)id, rest);
@@ -526,7 +533,7 @@ bool qso_panel_summary(uint8_t mode, uint8_t colour_code, qso_summary_t *out)
         return true;
     }
     if ((mode == CODEPLUG_MODE_NXDN) && frame_nxdn_call(&nxdn) && (nxdn.src != 0)) {
-        id_summary(nxdn.src, out);
+        id_summary(dmr_ids_key(CODEPLUG_MODE_NXDN, nxdn.src), out);
         n = talk_group(nxdn_call_tg_or_pc(&nxdn), out->line, sizeof(out->line));
         snprintf(out->line + n, sizeof(out->line) - (size_t)n, "   RAN %u", nxdn.ran);
         return true;

@@ -724,7 +724,9 @@ py tools\ids\id_db.py build                  （下载 RadioID 名单并打包�
 py tools\ids\id_db.py write COM6             （电台开机，插好编程线）
 ```
 
-`build --countries "Canada,United States"` 只保留这些国家（更小，写得更快）。第一次写入约 3 分钟（编程线最高 750 000 波特率；数据线不稳定时加 `--baud 250000` 之类指定速率）；以后写新名单只发送变化的部分。有这个数据库时就不用 CPS 写的那个；RadioID 的名单里没有姓。
+`build --countries "Canada,United States"` 只保留这些国家（更小，写得更快）。`build --nxdn` 再加上 RadioID 的
+NXDN 名单（nxdn.csv，约 2 万个 ID，0.2 MB，全部加入），NXDN 来电就能显示呼号、名字和地址；NXDN 的 ID 只在这些里查，
+DMR、P25 的 ID 只查 7 位的 DMR ID。CPS 的「DMR ID」页也可以加 NXDN 名单。第一次写入约 3 分钟（编程线最高 750 000 波特率；数据线不稳定时加 `--baud 250000` 之类指定速率）；以后写新名单只发送变化的部分。有这个数据库时就不用 CPS 写的那个；RadioID 的名单里没有姓。
 
 ### DMR 热点（MMDVM）
 
@@ -746,8 +748,8 @@ py tools\ids\id_db.py write COM6             （电台开机，插好编程线�
 - 出厂校准只读，不能改功率；频率可以对照另一台电台修正（频率校准）。
 - 「安全开机」「星（手动 / 自动）」暂时没有作用。
 - P25 只有直通的组呼明语，集群只能跟随收听（Phase 1，见上面的集群跟随）；已知问题见 [P25 说明](p25.md) 第 6 节。
-- NXDN：NXDN48、NXDN96 直通明语（EHR 语音，没有 EFR）；没有集群、加密；来电显示 ID，联系人里有这个号码的个呼时显示
-  它的名字（还没有 NXDN ID 到呼号的数据库）。
+- NXDN：NXDN48、NXDN96 直通明语（EHR 语音，没有 EFR）；没有集群、加密；来电显示联系人里这个号码的个呼名字，或 ID
+  数据库里的 NXDN 呼号（要写入 RadioID 的 NXDN 名单，见 [13](#13-写频热点升级)），都没有时显示 ID。
 - M17 只有直通语音和短信（没有其他数据、加密），发射目标只能是 ALL；语音质量不如 DMR / NXDN（Codec 2 3200）。
 - YSF 只有 DN / VW 直通语音，目标只能是 ALL；没有 Wires-X、图片等数据；
   GPS 只随 DN / V-D1 呼叫带（VW 不带），还没有和真八重洲电台实测发射。

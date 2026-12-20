@@ -62,6 +62,8 @@
 #include "nxdn_radio.h"
 #include "ui.h"
 #include "last_heard.h"
+#include "dmr_ids.h"
+#include "codeplug.h"
 #include "flash.h"
 #include "dmr_compat.h"
 #include "voice_play.h"
@@ -152,7 +154,11 @@ static void call_publish(void)
         return;
     }
     if (call.active && (call.src != 0) && ((call.src != published.src) || (tg_or_pc != published.tg_or_pc))) {
-        last_heard_add(call.src, tg_or_pc, LAST_HEARD_TS_NXDN, NULL); // its own IDs: not in the DMR IDs
+        char text[LAST_HEARD_TEXT_SIZE];
+
+        // its own IDs: among the NXDN IDs of the database (#401), or a private contact
+        dmr_ids_caller_text(dmr_ids_key(CODEPLUG_MODE_NXDN, call.src), text, sizeof(text));
+        last_heard_add(call.src, tg_or_pc, LAST_HEARD_TS_NXDN, text[0] ? text : NULL);
     }
     published.active = call.active;
     published.src = call.src;
