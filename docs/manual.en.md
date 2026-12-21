@@ -576,6 +576,9 @@ receive filters take. A report only updates the position of a station already in
 stay); a station not there yet is added. Receive only: location requests are not answered.
 ▲ ▼ move (SK2 + ▲ ▼: first / last); menu key: transmit to that talk group from now on (SK2 + menu key: a private
 call to the caller); **#** held clears the list.
+APRS stations heard (the packets of an APRS channel) are in the list too. On one, the menu key opens its page: the
+distance and direction from you, when it was heard, its position, locator and comment; ▲ ▼ the other stations. There
+the menu key (**QR**) shows its position as a QR code (Position QR code, under GPS).
 
 ### Messages
 
@@ -637,9 +640,25 @@ green bars), the 88 – 108 dial in the middle, the RDS text under it; stereo in
 
 Sky plot (GPS blue, BeiDou orange, filled when used), signal bars of the satellites, latitude and longitude,
 satellites, altitude, UTC and local time, and the Maidenhead locator of the fix in the top left corner. **The menu key
-switches the GPS on / off.** **◀ / ▶** switch the latitude and longitude between decimal degrees (43.6532°N) and
+opens a list: GPS on / off, and Position QR** (your position as a QR code; "No fix" without one). **◀ / ▶** switch the latitude and longitude between decimal degrees (43.6532°N) and
 degrees, minutes, seconds (43°39'12"N); the screen opens in decimal degrees. With a fix the clock is set from the GPS (with no valid time set yet, from the module's time even before a fix);
 APRS and the satellite screen can use the GPS location.
+
+#### Position QR code
+
+<img src="manual/en/gps-menu.png" alt="GPS menu"> <img src="manual/en/position-qr.png" alt="Position QR code">
+
+A phone's camera opens the code in a map app: the position of an APRS station (its page in Last heard, menu key) or
+yours (the GPS page, menu key → Position QR). It opens with the map of APRS options → **QR map**; **▲ ▼** or the knob
+show the others, for this time only:
+
+- **geo: (Android)** (the default): any map app on the phone, offline maps too; an iPhone doesn't open it;
+- **Apple Maps**: iPhone (elsewhere a web map);
+- **Google Maps**;
+- **Amap**: for China; Amap moves the GPS position onto its own map;
+- **OpenStreetMap**.
+
+The code is black on white whatever the theme, the map and the coordinates under it.
 
 ---
 
@@ -876,7 +895,8 @@ with a weak one the readings spread. The correction is kept when the CPS writes 
   frequency) and then the YSF burst.
 - Gateway: the DMR ID of the gateway that receives the LRRP reports, 222999 by default (BrandMeister's APRS gateway);
   the menu key opens the number entry.
-- Send via and the gateway are kept in the radio, not in the CPS's settings. Sending over DMR is still experimental: a
+- QR map: the map a position's QR code opens with (GPS → Position QR code), geo: by default.
+- Send via, the gateway and the QR map are kept in the radio, not in the CPS's settings. Sending over DMR is still experimental: a
   gateway decoding the report hasn't been confirmed yet.
 
 ---
