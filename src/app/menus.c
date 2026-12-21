@@ -434,19 +434,36 @@ static bool main_menu_keys(const ui_event_t *ev)
     return false;
 }
 
-static const ui_item_t main_menu_items[] = {
-    {TEXT_ZONE, ICONS_ZONE, UI_ITEM_SCREEN, &pick_list_screen, (void *)&zone_list},
-    {TEXT_CONTACTS, ICONS_TALKGROUP, UI_ITEM_LIST, &contacts_menu, NULL},
-    {TEXT_RSSI, ICONS_SIGNAL, UI_ITEM_SCREEN, &rssi_screen, NULL},
-    {TEXT_FM_RADIO, ICONS_FM_RADIO, UI_ITEM_SCREEN, &fm_radio_screen, NULL},
-    {TEXT_FIRMWARE_INFO, ICONS_INFO, UI_ITEM_SCREEN, &firmware_info_screen, NULL},
-    {TEXT_SMS, ICONS_MAIL, UI_ITEM_CUSTOM, &sms_menu_entry, NULL},
-    {TEXT_OPTIONS, ICONS_SETTINGS, UI_ITEM_LIST, &options, NULL},
-    {TEXT_LAST_HEARD, ICONS_HISTORY, UI_ITEM_SCREEN, &last_heard_screen, NULL},
-    {TEXT_RADIO_INFO, ICONS_RADIO_INFO, UI_ITEM_SCREEN, &radio_info_screen, NULL},
-    {TEXT_SATELLITE, ICONS_SATELLITE, UI_ITEM_SCREEN, &satellite_screen, NULL},
-    {TEXT_GPS, ICONS_LOCATION, UI_ITEM_SCREEN, &gps_screen, NULL},
-    {TEXT_SCAN_LOCKOUTS, ICONS_SCAN, UI_ITEM_SCREEN, &pick_list_screen, (void *)&lockouts_list},
+// The main menu, the ones used most first (a page: 7 rows); the quick keys find them by these names
+enum {
+    MAIN_ZONE,
+    MAIN_CONTACTS,
+    MAIN_LAST_HEARD,
+    MAIN_SMS,
+    MAIN_OPTIONS,
+    MAIN_RSSI,
+    MAIN_FM_RADIO,
+    MAIN_GPS,
+    MAIN_SATELLITE,
+    MAIN_RADIO_INFO,
+    MAIN_FIRMWARE_INFO,
+    MAIN_SCAN_LOCKOUTS,
+    MAIN_ITEMS
+};
+
+static const ui_item_t main_menu_items[MAIN_ITEMS] = {
+    [MAIN_ZONE] = {TEXT_ZONE, ICONS_ZONE, UI_ITEM_SCREEN, &pick_list_screen, (void *)&zone_list},
+    [MAIN_CONTACTS] = {TEXT_CONTACTS, ICONS_TALKGROUP, UI_ITEM_LIST, &contacts_menu, NULL},
+    [MAIN_LAST_HEARD] = {TEXT_LAST_HEARD, ICONS_HISTORY, UI_ITEM_SCREEN, &last_heard_screen, NULL},
+    [MAIN_SMS] = {TEXT_SMS, ICONS_MAIL, UI_ITEM_CUSTOM, &sms_menu_entry, NULL},
+    [MAIN_OPTIONS] = {TEXT_OPTIONS, ICONS_SETTINGS, UI_ITEM_LIST, &options, NULL},
+    [MAIN_RSSI] = {TEXT_RSSI, ICONS_SIGNAL, UI_ITEM_SCREEN, &rssi_screen, NULL},
+    [MAIN_FM_RADIO] = {TEXT_FM_RADIO, ICONS_FM_RADIO, UI_ITEM_SCREEN, &fm_radio_screen, NULL},
+    [MAIN_GPS] = {TEXT_GPS, ICONS_LOCATION, UI_ITEM_SCREEN, &gps_screen, NULL},
+    [MAIN_SATELLITE] = {TEXT_SATELLITE, ICONS_SATELLITE, UI_ITEM_SCREEN, &satellite_screen, NULL},
+    [MAIN_RADIO_INFO] = {TEXT_RADIO_INFO, ICONS_RADIO_INFO, UI_ITEM_SCREEN, &radio_info_screen, NULL},
+    [MAIN_FIRMWARE_INFO] = {TEXT_FIRMWARE_INFO, ICONS_INFO, UI_ITEM_SCREEN, &firmware_info_screen, NULL},
+    [MAIN_SCAN_LOCKOUTS] = {TEXT_SCAN_LOCKOUTS, ICONS_SCAN, UI_ITEM_SCREEN, &pick_list_screen, (void *)&lockouts_list},
 };
 
 const ui_list_t main_menu = {
@@ -465,11 +482,23 @@ static const struct {
     uint8_t menu;
     const ui_item_t *item;
 } quick_menus[] = {
-    {1, &main_menu_items[1]},  {2, &main_menu_items[0]},  {3, &main_menu_items[8]},  {4, &main_menu_items[2]},
-    {5, &main_menu_items[7]},  {6, &main_menu_items[6]},  {7, &options_items[0]},    {8, &options_items[1]},
-    {9, &options_items[2]},    {10, &options_items[3]},   {11, &main_menu_items[9]}, {12, &main_menu_items[10]},
-    {19, &options_items[6]},   {23, &channel_details_item}, {24, &main_menu_items[4]},
-    {25, &options_items[8]},   {26, &main_menu_items[3]}, // 20, the theme: not here (the design's colours)
+    {1, &main_menu_items[MAIN_CONTACTS]},
+    {2, &main_menu_items[MAIN_ZONE]},
+    {3, &main_menu_items[MAIN_RADIO_INFO]},
+    {4, &main_menu_items[MAIN_RSSI]},
+    {5, &main_menu_items[MAIN_LAST_HEARD]},
+    {6, &main_menu_items[MAIN_OPTIONS]},
+    {7, &options_items[0]},
+    {8, &options_items[1]},
+    {9, &options_items[2]},
+    {10, &options_items[3]},
+    {11, &main_menu_items[MAIN_SATELLITE]},
+    {12, &main_menu_items[MAIN_GPS]},
+    {19, &options_items[6]},
+    {23, &channel_details_item},
+    {24, &main_menu_items[MAIN_FIRMWARE_INFO]},
+    {25, &options_items[8]},
+    {26, &main_menu_items[MAIN_FM_RADIO]}, // 20, the theme: not here (the design's colours)
 };
 
 const ui_item_t *menus_quick_item(int menu)
