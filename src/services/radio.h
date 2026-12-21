@@ -160,8 +160,22 @@ uint8_t radio_scan_peak(uint16_t *samples);
 // trigger: a point over the floor and not under threshold_dbm (0: none) stops it there (radio_sweep_found()). stop:
 // back on the channel's frequency
 #define RADIO_SWEEP_MAX 160
+// The 8.33 kHz step (aviation, #636): 25 kHz in three, not a fixed step. A frequency (10 Hz) comes from its channel
+// number, so stepping doesn't drift (a fixed 833 drifts 7.6 kHz from 118 to 137 MHz): 0, 833, 1667, 2500 ...
+#define RADIO_STEP_8K33 833
+
+static inline uint32_t radio_8k33_number(uint32_t frequency)
+{
+    return ((frequency * 3U) + 1250U) / 2500U; // the nearest channel
+}
+
+static inline uint32_t radio_8k33_frequency(uint32_t number)
+{
+    return ((number * 2500U) + 1U) / 3U;
+}
+
 typedef struct {
-    uint32_t first;
+    uint32_t first; // with step RADIO_STEP_8K33: on a channel
     uint32_t step;
     uint32_t count;
     uint16_t bins; // 2 .. RADIO_SWEEP_MAX

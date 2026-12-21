@@ -123,15 +123,41 @@
 #define TONE_Y         192 // the chips: DMR the TG; FM the tone and the squelch
 #define S_METER_Y   250
 
-// The same index means another step in USB and LSB: theirs start at 100 Hz, to tune a voice in (#471)
-static const uint16_t steps[VFO_SCREEN_STEPS] = {250, 500, 625, 1000, 1250, 2500, 3000, 5000};
-static const uint16_t ssb_steps[VFO_SCREEN_STEPS] = {10, 50, 100, 250, 500, 625, 900, 1000};
+// The same index means another step in USB and LSB: theirs start at 100 Hz, to tune a voice in (#471). 8.33 kHz last
+// (#636, the stored indexes kept); USB and LSB have no 9th
+static const uint16_t steps[VFO_SCREEN_STEPS] = {250, 500, 625, 1000, 1250, 2500, 3000, 5000, RADIO_STEP_8K33};
+static const uint16_t ssb_steps[VFO_SCREEN_STEPS - 1] = {10, 50, 100, 250, 500, 625, 900, 1000};
+
+unsigned vfo_screen_step_count(const codeplug_channel_t *v)
+{
+    return codeplug_mode_is_ssb(v->mode) ? (VFO_SCREEN_STEPS - 1) : VFO_SCREEN_STEPS;
+}
 
 unsigned vfo_screen_step_of(const codeplug_channel_t *v)
 {
     unsigned index = (v->vfo_flag5 >> VFO_STEP_SHIFT) % VFO_SCREEN_STEPS;
 
-    return codeplug_mode_is_ssb(v->mode) ? ssb_steps[index] : steps[index];
+    if (codeplug_mode_is_ssb(v->mode)) {
+        return ssb_steps[(index < (VFO_SCREEN_STEPS - 1)) ? index : (VFO_SCREEN_STEPS - 2)];
+    }
+    return steps[index];
+}
+
+uint32_t vfo_screen_step_frequency(const codeplug_channel_t *v, uint32_t frequency, int steps_count)
+{
+    unsigned step = vfo_screen_step_of(v);
+
+    if (step != RADIO_STEP_8K33) {
+        return (uint32_t)((int32_t)frequency + (steps_count * (int32_t)step));
+    }
+    int32_t number = (int32_t)radio_8k33_number(frequency);
+    uint32_t nearest = radio_8k33_frequency((uint32_t)number);
+
+    if (((steps_count > 0) && (nearest > frequency)) || ((steps_count < 0) && (nearest < frequency))) {
+        steps_count -= (steps_count > 0) ? 1 : -1; // off the channels: the nearest that way is the first step
+    }
+    number += steps_count;
+    return (number < 0) ? 0 : radio_8k33_frequency((uint32_t)number);
 }
 
 void vfo_screen_step_mode_changed(codeplug_channel_t *v, uint8_t old_mode)
@@ -405,32 +431,31 @@ static void set_rx_keeping_offset(codeplug_channel_t *v, uint32_t rx)
 static void step_frequency(int steps, bool tx_frequency)
 {
     codeplug_channel_t *v = vfo();
-    int32_t increment = steps * (int32_t)vfo_screen_step_of(v);
 
     editing_tx = tx_frequency;
     if (editing_tx) {
-        uint32_t tx = v->tx_freq + increment;
+        uint32_t tx = vfo_screen_step_frequency(v, v->tx_freq, steps);
 
         if (!codeplug_frequency_is_valid(tx)) {
             return;
         }
         v->tx_freq = tx;
     } else {
-        uint32_t rx = v->rx_freq + increment;
+        uint32_t rx = vfo_screen_step_frequency(v, v->rx_freq, steps);
 
         if (!codeplug_frequency_is_valid(rx)) {
             int count = (int)(sizeof(band_edges) / sizeof(band_edges[0]));
             int band = -1;
 
             for (int i = 0; i < count; i++) {
-                if ((increment > 0) ? ((band < 0) && (band_edges[i][0] > rx)) : (band_edges[i][1] < rx)) {
+                if ((steps > 0) ? ((band < 0) && (band_edges[i][0] > rx)) : (band_edges[i][1] < rx)) {
                     band = i;
                 }
             }
             if (band < 0) {
                 return;
             }
-            rx = band_edges[band][(increment > 0) ? 0 : 1];
+            rx = band_edges[band][(steps > 0) ? 0 : 1];
         }
         set_rx_keeping_offset(v, rx);
     }
@@ -541,15 +566,29 @@ static void sweep_from(uint32_t frequency, int ahead)
     int32_t index;
 
     scan_range(&low, &high);
+    if (step == RADIO_STEP_8K33) { // on the channels: from the first in the range
+        uint32_t number = radio_8k33_number(low);
+        uint32_t last = radio_8k33_number(high);
+
+        number += (radio_8k33_frequency(number) < low) ? 1U : 0U;
+        last -= (radio_8k33_frequency(last) > high) ? 1U : 0U;
+        low = radio_8k33_frequency(number);
+        sweep.count = (last - number) + 1U;
+    } else {
+        sweep.count = ((high - low) / step) + 1;
+    }
     sweep.first = low;
     sweep.step = step;
-    sweep.count = ((high - low) / step) + 1;
     sweep.bins = SCAN_VIEW_BINS;
     sweep.settle_ms = SWEEP_SETTLE_MS;
     sweep.direction = scan.direction;
     sweep.trigger = scan_stops;
     sweep.threshold_dbm = (int16_t)scan_threshold();
-    index = (frequency >= low) ? (int32_t)((frequency - low) / step) : 0;
+    if (step == RADIO_STEP_8K33) {
+        index = (frequency >= low) ? (int32_t)(radio_8k33_number(frequency) - radio_8k33_number(low)) : 0;
+    } else {
+        index = (frequency >= low) ? (int32_t)((frequency - low) / step) : 0;
+    }
     index += ahead * scan.direction;
     index = (index < 0) ? (int32_t)(sweep.count - 1) : ((index >= (int32_t)sweep.count) ? 0 : index);
     sweeping = radio_sweep_start(&sweep, (uint32_t)index);
@@ -612,6 +651,11 @@ static uint32_t cursor_frequency(void)
 
     scan_range(&low, &high);
     f = low + (uint32_t)(((uint64_t)(high - low + 1) * ((2U * (uint32_t)scan_cursor) + 1U)) / (2U * SCAN_VIEW_BINS));
+    if (step == RADIO_STEP_8K33) {
+        f = radio_8k33_frequency(radio_8k33_number(f));
+        f = (f < low) ? vfo_screen_step_frequency(vfo(), f, 1) : f;
+        return (f > high) ? vfo_screen_step_frequency(vfo(), f, -1) : f;
+    }
     f = low + (((f - low) + (step / 2U)) / step) * step;
     return (f > high) ? high : f;
 }
@@ -1100,10 +1144,11 @@ static void menu_step_format(char *buffer, size_t size)
 static void menu_step_change(int direction, uint8_t modifiers)
 {
     codeplug_channel_t *v = vfo();
+    int count = (int)vfo_screen_step_count(v);
     int step = (int)((v->vfo_flag5 >> VFO_STEP_SHIFT) % VFO_SCREEN_STEPS) + direction;
 
     (void)modifiers;
-    step = (step < 0) ? 0 : ((step >= VFO_SCREEN_STEPS) ? (VFO_SCREEN_STEPS - 1) : step);
+    step = (step < 0) ? 0 : ((step >= count) ? (count - 1) : step);
     v->vfo_flag5 = (uint8_t)((v->vfo_flag5 & 0x0F) | (step << VFO_STEP_SHIFT));
     changed();
 }

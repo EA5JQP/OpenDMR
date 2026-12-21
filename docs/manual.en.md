@@ -234,7 +234,8 @@ USB or LSB; tune to the suppressed carrier (e.g. 144.300 MHz), then a little eit
 right. The mode is kept with the channel and the VFO; the CPS sees such a channel as analog.
 
 **16 – 137, 180 – 200 and 520 – 628 MHz are receive only**, in any mode; the PTT shows "OUT OF BAND". For aviation
-(108 – 137 MHz) set AM (SK1 + \*). The radio's front end is made for the 2 m and 70 cm bands and filters the rest out,
+(108 – 137 MHz) set AM (SK1 + \*); the 8.33 kHz step (Channel details, Step) goes over the European 8.33 kHz channels
+(25 kHz in three: 118.000, 118.00833, 118.01667 ...) without drifting. The radio's front end is made for the 2 m and 70 cm bands and filters the rest out,
 so outside them it is much less sensitive (measured with a signal generator, the radio's own antenna; compared with
 145 MHz):
 
