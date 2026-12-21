@@ -233,8 +233,20 @@ under it for 0.5 s, so the pauses in speech don't cut the audio. In USB and LSB 
 USB or LSB; tune to the suppressed carrier (e.g. 144.300 MHz), then a little either way until the voice sounds
 right. The mode is kept with the channel and the VFO; the CPS sees such a channel as analog.
 
-**108 – 137 MHz (aviation) is receive only**, in any mode: set AM (SK1 + \*) to listen. The radio's front end is made for
-137 MHz and up, so it is less sensitive there; the PTT shows "OUT OF BAND".
+**16 – 137, 180 – 200 and 520 – 628 MHz are receive only**, in any mode; the PTT shows "OUT OF BAND". For aviation
+(108 – 137 MHz) set AM (SK1 + \*). The radio's front end is made for the 2 m and 70 cm bands and filters the rest out,
+so outside them it is much less sensitive (measured with a signal generator, the radio's own antenna; compared with
+145 MHz):
+
+| Frequency | Less sensitive than 145 MHz |
+|---|---|
+| 120 MHz | about 10 dB |
+| 88 – 100 MHz | about 25 dB |
+| 70 MHz | about 40 dB |
+| 45 – 60 MHz | about 55 – 60 dB: only a very strong, close signal |
+| 16 – 40 MHz, over 520 MHz | 60 dB or more: hardly anything |
+
+These bands are open for those who change the radio's filters (and use an antenna for the band).
 
 **P25** (APCO P25 Phase 1 conventional voice: simplex, group calls, clear): the bottom bar shows `P25`; below the frequency
 comes the talk group, with the NAC on the right of its line (e.g. `NAC 293`).
