@@ -189,16 +189,20 @@ static void split_callsign(const char *text, char *callsign, size_t callsign_siz
     }
 }
 
-// The caller's place from the database (ours: tools/ids/id_db.py), the country from a DMR ID when it is not in it;
-// key: dmr_ids_key()
-static void look_up(uint32_t key)
+// The caller's place from the database (ours: tools/ids/id_db.py), the country from a DMR ID's first digits when it is
+// not in it (digits; not for P25: a system's unit ID says nothing of a country, #610); key: dmr_ids_key()
+static void look_up(uint32_t key, bool digits)
 {
-    if (key != info_id) {
+    static bool info_digits;
+
+    if ((key != info_id) || (digits != info_digits)) {
         info_id = key;
+        info_digits = digits;
         info_found = dmr_ids_info(key, &info);
+        country[0] = '\0';
         if (info_found && info.country[0]) {
             snprintf(country, sizeof(country), "%s", info.country);
-        } else {
+        } else if (digits) {
             (void)dmr_ids_country(key, country, sizeof(country));
         }
     }
@@ -303,7 +307,7 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
               THEME_COLOUR_TEXT);
 
     if (lookup) {
-        look_up(key);
+        look_up(key, !(mode && (strcmp(mode, "P25") == 0)));
     }
     details[DETAIL_NAME] = rest;
     place[0] = '\0';
@@ -312,7 +316,7 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
                  info.state);
     }
     details[DETAIL_PLACE] = place;
-    details[DETAIL_COUNTRY] = lookup ? country : ""; // the country from a DMR ID's digits
+    details[DETAIL_COUNTRY] = lookup ? country : ""; // the database's, or from a DMR ID's digits
 
     // The caller's position (ETSI GPS Info LC), when the call carries it: on the country's line, on the right (its
     // icon, the distance and direction, or the coordinates), the country before it
