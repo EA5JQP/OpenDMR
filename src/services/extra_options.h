@@ -62,6 +62,16 @@
 #define EXTRA_OPTIONS_SCAN_THRESHOLD_SHIFT 16
 #define EXTRA_OPTIONS_SCAN_THRESHOLD_MASK  (0xFFUL << EXTRA_OPTIONS_SCAN_THRESHOLD_SHIFT)
 
+// Bits 24 - 26: the map of the position QR codes (qr_screen.c), QR_MAP_x; another value: QR_MAP_GEO
+#define EXTRA_OPTIONS_QR_MAP_SHIFT 24
+#define EXTRA_OPTIONS_QR_MAP_MASK  (0x7UL << EXTRA_OPTIONS_QR_MAP_SHIFT)
+#define QR_MAP_GEO    0u // geo: (Android: any map app, offline too)
+#define QR_MAP_APPLE  1u // Apple Maps (iPhone)
+#define QR_MAP_GOOGLE 2u // Google Maps
+#define QR_MAP_AMAP   3u // Amap (China; it converts the WGS-84 position itself)
+#define QR_MAP_OSM    4u // OpenStreetMap
+#define QR_MAPS       5u
+
 #define EXTRA_OPTIONS_SAT_ELEVATION_MAX 89 // 90 degrees is the highest possible pass
 
 // APRS "Send via" (aprs_via in the block). BOTH: AFSK and DMR (as before YSF came); ALL: AFSK, DMR and YSF, each
@@ -96,6 +106,8 @@ bool extra_option(uint32_t bit);
 void extra_option_set(uint32_t bit, bool on); // saved at once
 int extra_options_scan_threshold(void);            // dBm; 0: none
 void extra_options_set_scan_threshold(int dbm);     // saved at once when it differs
+uint8_t extra_options_qr_map(void);                 // QR_MAP_x
+void extra_options_set_qr_map(uint8_t map);         // saved at once when it differs
 uint8_t extra_options_theme(void);          // the theme chosen (display.c); 0xFF: none yet
 void extra_options_set_theme(uint8_t theme); // saved at once
 uint8_t extra_options_sms_format(void);                    // DMR text messages sent: dmr_sms.h DMR_SMS_xxx
