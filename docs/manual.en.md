@@ -564,31 +564,6 @@ A channel already in the codeplug can be added to a zone from the radio: on its 
 the "Add zone ›" tile, then pick the zone. Saving a VFO with New chan adds the new channel to the zone in use. Channels are appended at the end;
 renaming zones and reordering channels still need the CPS.
 
-### RSSI
-
-<img src="manual/en/rssi.png" alt="RSSI">
-
-dBm (large), S meter and frequency. * shows the raw signal and noise readings too.
-
-### FM radio (SK1)
-
-<img src="manual/en/fm-radio.png" alt="FM radio">
-
-87 – 108 MHz broadcast: the frequency top left with the RDS station name under it, the signal top right (dBm and
-green bars), the 88 – 108 dial in the middle, the RDS text under it; stereo in the status bar.
-
-- Knob or ◀ ▶: 100 kHz steps; **#** / **\***: seek up / down; digits: a frequency (`999` = 99.9 MHz, `1071` =
-  107.1 MHz);
-- Menu key: squelch on / off (muted when there is no station);
-- Back key, SK1 or PTT: leave (the receiver off). The frequency and the squelch are kept; turned off on this screen,
-  the radio starts on it again.
-
-### Firmware info
-
-<img src="manual/en/firmware-info.png" alt="Firmware info">
-
-Version (git commit), build time, chip, model, credits.
-
 ### Last heard
 
 <img src="manual/en/last-heard.png" alt="Last heard">
@@ -637,13 +612,36 @@ the number of unread messages.
 **DMR SMS format** (Options → Radio options): **Motorola** (TMS, the default; the other radio acknowledges it and the
 outbox shows Delivered), **Hytera** or **DMR** (AnyTone's). Messages in any of them are received.
 
-### Radio info
+### RSSI
 
-<img src="manual/en/radio-info.png" alt="Radio info">
+<img src="manual/en/rssi.png" alt="RSSI">
 
-Battery, time, date, location (Maidenhead locator), battery graph, up time. The menu key on time, date or location
-opens its page to type it with the digits (the menu key sets it; on the location page ▲ chooses the latitude,
-▼ the longitude, **#** switches it N / S or E / W). The battery graph has a point every 40 s (6.4 – 8.2 V).
+dBm (large), S meter and frequency. * shows the raw signal and noise readings too.
+
+### FM radio (SK1)
+
+<img src="manual/en/fm-radio.png" alt="FM radio">
+
+87 – 108 MHz broadcast: the frequency top left with the RDS station name under it, the signal top right (dBm and
+green bars), the 88 – 108 dial in the middle, the RDS text under it; stereo in the status bar.
+
+- Knob or ◀ ▶: 100 kHz steps; **#** / **\***: seek up / down; digits: a frequency (`999` = 99.9 MHz, `1071` =
+  107.1 MHz);
+- Menu key: squelch on / off (muted when there is no station);
+- Back key, SK1 or PTT: leave (the receiver off). The frequency and the squelch are kept; turned off on this screen,
+  the radio starts on it again.
+
+### GPS
+
+<img src="manual/en/gps.png" alt="GPS">
+
+Sky plot (GPS blue, BeiDou orange, filled when used), signal bars of the satellites, latitude and longitude,
+satellites, altitude, UTC and local time, and the Maidenhead locator of the fix in the top left corner. **The menu key
+switches the GPS on / off.** **◀ / ▶** switch the latitude and longitude between decimal degrees (43.6532°N) and
+degrees, minutes, seconds (43°39'12"N); the screen opens in decimal degrees. With a fix the clock is set from the GPS (with no valid time set yet, from the module's time even before a fix);
+APRS and the satellite screen can use the GPS location.
+
+---
 
 ### Satellite
 
@@ -667,17 +665,19 @@ with CPS".
   options → Sat filter elevation**: the radio saves it, from 0° to 89° with 20° as the default; 0° lists all the
   passes.
 
-### GPS
+### Radio info
 
-<img src="manual/en/gps.png" alt="GPS">
+<img src="manual/en/radio-info.png" alt="Radio info">
 
-Sky plot (GPS blue, BeiDou orange, filled when used), signal bars of the satellites, latitude and longitude,
-satellites, altitude, UTC and local time, and the Maidenhead locator of the fix in the top left corner. **The menu key
-switches the GPS on / off.** **◀ / ▶** switch the latitude and longitude between decimal degrees (43.6532°N) and
-degrees, minutes, seconds (43°39'12"N); the screen opens in decimal degrees. With a fix the clock is set from the GPS (with no valid time set yet, from the module's time even before a fix);
-APRS and the satellite screen can use the GPS location.
+Battery, time, date, location (Maidenhead locator), battery graph, up time. The menu key on time, date or location
+opens its page to type it with the digits (the menu key sets it; on the location page ▲ chooses the latitude,
+▼ the longitude, **#** switches it N / S or E / W). The battery graph has a point every 40 s (6.4 – 8.2 V).
 
----
+### Firmware info
+
+<img src="manual/en/firmware-info.png" alt="Firmware info">
+
+Version (git commit), build time, chip, model, credits.
 
 ## 11. Options
 
