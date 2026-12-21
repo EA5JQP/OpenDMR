@@ -181,7 +181,7 @@ static bool dirty[2]; // a VFO changed here, for the power off
 
 static bool editing_tx = false; // the TX frequency was stepped last: shown large, digits enter it
 
-static scan_t scan = {.swallow_key = UI_KEY_COUNT};
+static scan_t scan = {.swallow_key = UI_KEY_COUNT, .threshold = true}; // the scan page's threshold (UP / DOWN)
 static scan_view_t scan_page; // what the scan page shows (scan_view.h)
 static bool sweeping;             // the scan's radio sweep runs (scan_sweep()); else it checks a signal it found
 static codeplug_channel_t sweep_ch; // the VFO as the sweep receives: FM, receive only, no tones, narrow
