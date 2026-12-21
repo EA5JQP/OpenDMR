@@ -547,4 +547,11 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_APRS_SOUND] = "APRS sound",
     [TEXT_KEY_TG_LIST] = "TG list",
     [TEXT_TG_LIST_DIGITAL_ONLY] = "DMR, P25, NXDN only",
+    [TEXT_QR_MAP] = "QR map",
+    [TEXT_POSITION_QR] = "Position QR",
+    [TEXT_QR_MAP_GEO] = "geo: (Android)",
+    [TEXT_QR_MAP_APPLE] = "Apple Maps",
+    [TEXT_QR_MAP_GOOGLE] = "Google Maps",
+    [TEXT_QR_MAP_AMAP] = "Amap",
+    [TEXT_QR_MAP_OSM] = "OpenStreetMap",
 };

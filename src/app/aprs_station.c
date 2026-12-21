@@ -38,6 +38,7 @@
 #include "last_heard_format.h"
 #include "list_screen.h"
 #include "position.h"
+#include "qr_screen.h"
 #include "text.h"
 #include "widgets.h"
 
@@ -114,6 +115,10 @@ static bool handle(const ui_event_t *ev)
             return true;
         }
     }
+    if ((ev->type == UI_EVENT_KEY_PRESS) && (ev->key == UI_KEY_GREEN) && find(&place, &total) && entry.has_location) {
+        qr_screen_open(entry.text, entry.latitude_e5, entry.longitude_e5, ICONS_APRS); // its position for a phone
+        return true;
+    }
     list_handle_back(ev);
     return false;
 }
@@ -128,14 +133,15 @@ static void draw(void)
     uint32_t metres;
     uint16_t bearing;
 
-    bars_draw_keys(NULL, text(TEXT_UI_BACK));
-    if (!find(&place, &total)) { // gone from the list (cleared, or pushed out)
+    if (!find(&place, &total)) {
+        bars_draw_keys(NULL, text(TEXT_UI_BACK)); // gone from the list (cleared, or pushed out)
         bars_draw_title(current, NULL);
         list_view_draw_text(text(TEXT_LIST_EMPTY), NULL, THEME_COLOUR_TEXT_DIM);
         return;
     }
     snprintf(position, sizeof(position), "%d/%d", place + 1, total);
     bars_draw_title(current, position);
+    bars_draw_keys(entry.has_location ? "QR" : NULL, text(TEXT_UI_BACK));
 
     if (entry.has_location && position_from_own(entry.latitude_e5, entry.longitude_e5, &metres, &bearing)) {
         char distance[16];

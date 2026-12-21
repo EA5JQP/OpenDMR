@@ -200,11 +200,18 @@ typedef enum {
     BARS_KEY_ARROWS = 0, // the four arrows' mark
     BARS_KEY_KNOB,       // the knob's mark
     BARS_KEY_MENU,       // the menu key (left)
-    BARS_KEY_BACK        // the back key (right)
+    BARS_KEY_BACK,       // the back key (right)
+    BARS_KEY_ARROWS_KNOB // the arrows' mark and the knob's: the arrows lit and the knob do the same thing
 } bars_key_t;
+// The arrows lit in the arrows' mark (bars_hint_t.arrows): the others dim; none given: all lit
+#define BARS_ARROW_UP    0x01
+#define BARS_ARROW_DOWN  0x02
+#define BARS_ARROW_LEFT  0x04
+#define BARS_ARROW_RIGHT 0x08
 typedef struct {
     bars_key_t key;
     const char *action;
+    uint8_t arrows; // BARS_KEY_ARROWS / _KNOB: BARS_ARROW_x of the arrows that do it; 0: all
 } bars_hint_t;
 void bars_draw_hints(const bars_hint_t *left, const bars_hint_t *middle, const bars_hint_t *right);
 // Or a message across it, centred, in colour (the CPS: keep the cable in)

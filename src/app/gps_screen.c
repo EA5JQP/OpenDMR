@@ -30,7 +30,8 @@
  * OpenDMR, screen: GPS (uiGPS.c, the DM-32 GPS screen; docs/manual gps.png): a sky plot of the
  * satellites (GPS in the accent colour, BeiDou in the warning colour, filled when received), their signal, the
  * position, the satellites, the height, the UTC and local times, and the Maidenhead locator of the fix in the top left
- * corner. The left key turns the GPS on / off (settings.gps, as the general options), the right key goes back,
+ * corner. The menu key opens a list: the GPS on / off (settings.gps, as the general options) and our position as a
+ * QR code (qr_screen.h); the right key goes back,
  * LEFT / RIGHT switch the position between decimal degrees and degrees, minutes, seconds (not saved: decimal each
  * time the screen opens). Redrawn once a second (the seconds of the times).
  */
@@ -46,6 +47,9 @@
 #include "gps.h"
 #include "position.h"
 #include "list_screen.h"
+#include "qr_screen.h"
+#include "codeplug.h"
+#include "icons.h"
 #include "gps_screen.h"
 
 #define SKY_CX       120
@@ -124,6 +128,63 @@ static bool gps_is_on(void)
     return settings.gps >= GPS_MODE_ON;
 }
 
+// The menu key's list: GPS on / off, our position as a QR code
+static void gps_switch_format(char *buffer, size_t size)
+{
+    snprintf(buffer, size, "%s", text(gps_is_on() ? TEXT_ON : TEXT_OFF));
+}
+
+static void gps_switch_change(int direction, uint8_t modifiers)
+{
+    (void)direction;
+    (void)modifiers;
+    settings.gps = (gps_is_on() ? GPS_MODE_OFF : GPS_MODE_ON); // the NMEA output (general options) ends too
+    settings_changed();
+    gps_set_enabled(gps_is_on());
+}
+
+static const ui_custom_t gps_switch = {
+    .format = gps_switch_format,
+    .change = gps_switch_change,
+    .is_bool = true,
+};
+
+static void position_qr_format(char *buffer, size_t size)
+{
+    buffer[0] = '\0'; // an action, no value
+    (void)size;
+}
+
+static void position_qr_select(void)
+{
+    char name[10];
+
+    gps_read(&gps);
+    if (!gps.fix || !gps.has_position) {
+        ui_notify(TEXT_UI_NO_FIX, TEXT_COUNT, UI_NOTICE_ERROR, 2000);
+        return;
+    }
+    codeplug_get_radio_name(name);
+    ui_pop(); // back from the code: the GPS page
+    qr_screen_open(name, gps.latitude * 10, gps.longitude * 10, ICONS_LOCATION); // 1/10000 degree here
+}
+
+static const ui_custom_t position_qr = {
+    .format = position_qr_format,
+    .select = position_qr_select,
+};
+
+static const ui_item_t gps_menu_items[] = {
+    {TEXT_GPS, ICONS_COUNT, UI_ITEM_CUSTOM, &gps_switch, NULL},
+    {TEXT_POSITION_QR, ICONS_COUNT, UI_ITEM_CUSTOM, &position_qr, NULL},
+};
+
+static const ui_list_t gps_menu = {
+    .title = TEXT_GPS,
+    .items = gps_menu_items,
+    .count = sizeof(gps_menu_items) / sizeof(gps_menu_items[0]),
+};
+
 static void enter(void *arg)
 {
     (void)arg;
@@ -141,10 +202,7 @@ static bool handle(const ui_event_t *ev)
         return true;
     }
     if ((ev->type == UI_EVENT_KEY_PRESS) && (ev->key == UI_KEY_GREEN)) {
-        settings.gps = (gps_is_on() ? GPS_MODE_OFF : GPS_MODE_ON);
-        settings_changed();
-        settings_save_if_changed();
-        gps_set_enabled(gps_is_on());
+        ui_push(&list_screen, (void *)&gps_menu);
         return true;
     }
     if ((ev->type == UI_EVENT_KEY_PRESS) && ((ev->key == UI_KEY_LEFT) || (ev->key == UI_KEY_RIGHT))) {
@@ -342,8 +400,7 @@ static void draw(void)
     format_time(buffer, sizeof(buffer), datetime_local_offset(datetime_now()));
     draw_info(COL2_X, INFO_Y + (2 * INFO_LINE), right_dx, text(TEXT_LOCAL), buffer);
 
-    snprintf(buffer, sizeof(buffer), "GPS %s", text(on ? TEXT_ON : TEXT_OFF));
-    bars_draw_keys(buffer, text(TEXT_UI_BACK));
+    bars_draw_keys(text(TEXT_MENU), text(TEXT_UI_BACK));
 }
 
 const ui_screen_t gps_screen = {
