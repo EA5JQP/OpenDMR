@@ -61,14 +61,16 @@
 #define BAR_MAX_W    14 // a level bar is filled at least as high as it is wide (its round ends): narrow, the SNR shows
 #define BAR_GAP      2
 #define BAR_SNR_MAX  50  // dB-Hz at the top of a bar
-#define INFO_LINE_Y  209 // the separator above the position, the satellites, the height and the times: 3 lines of 2
-#define INFO_Y       215
-#define INFO_LINE    20
+#define INFO_LINE_Y  209 // the separator above the position, the satellites, the height, the speed and course and the
+                         // times: 4 lines of 2 above the hint bar
+#define INFO_Y       212
+#define INFO_LINE    19
 #define COL2_X       132
 #define LABEL_GAP    4  // a column's values just after its widest label
 #define GRID_LABEL_Y 38 // the locator in the top left corner, beside the sky plot
 #define GRID_Y       52
 #define REFRESH_MS   1000
+#define COURSE_MIN_CKN 108 // 2 km/h: slower, the course is mostly the fix wandering, so none is shown
 
 static gps_data_t gps; // about 210 bytes: not on the UI task stack
 static bool dms;       // the position in degrees, minutes, seconds (LEFT / RIGHT); decimal degrees when false
@@ -321,6 +323,35 @@ static void format_time(char *buffer, size_t size, int32_t offset)
     snprintf(buffer, size, "%02u:%02u:%02u", t.hour, t.minute, t.second);
 }
 
+// The speed over ground in km/h with a tenth, "--" without one
+static void format_speed(char *buffer, size_t size, const gps_data_t *g)
+{
+    uint32_t tenths = ((g->speed_ckn * 1852U) + 5000U) / 10000U; // 1/100 knot to 1/10 km/h
+
+    if (!g->fix || !g->has_speed) {
+        snprintf(buffer, size, "--");
+        return;
+    }
+    snprintf(buffer, size, "%lu.%lu km/h", (unsigned long)(tenths / 10U), (unsigned long)(tenths % 10U));
+}
+
+// The course over ground and its point of the compass (128° SE), the letters those of the sky plot; "--" without a
+// course or when too slow for one
+static void format_course(char *buffer, size_t size, const gps_data_t *g)
+{
+    static const uint8_t points[8][2] = {{0, 4}, {0, 2}, {2, 4}, {1, 2}, {1, 4}, {1, 3}, {3, 4}, {0, 3}}; // 4: none
+    const char *symbols = text(TEXT_SYMBOLS); // N S E W
+    uint32_t degrees = ((g->course_cdeg + 50U) / 100U) % 360U;
+    const uint8_t *point = points[(((degrees * 2U) + 45U) / 90U) % 8U];
+    char name[3] = {symbols[point[0]], (point[1] < 4) ? symbols[point[1]] : 0, 0};
+
+    if (!g->fix || !g->has_speed || !g->has_course || (g->speed_ckn < COURSE_MIN_CKN)) {
+        snprintf(buffer, size, "--");
+        return;
+    }
+    snprintf(buffer, size, "%lu° %s", (unsigned long)degrees, name);
+}
+
 // A line of the info grid: the label small in the label colour, the value on its baseline
 static void draw_info(int32_t x, int32_t y, int32_t value_dx, const char *label, const char *value)
 {
@@ -329,12 +360,15 @@ static void draw_info(int32_t x, int32_t y, int32_t value_dx, const char *label,
     draw_text(x + value_dx, y, value, &font_roboto17, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
 }
 
-// A column's values just after its widest label (Lat, Lon, UTC / Sats, Alt, Local in the language shown)
-static int32_t value_dx(text_id_t a, text_id_t b, text_id_t c)
+// A column's values just after its widest label (Lat, Lon, Spd, UTC / Sats, Alt, Crs, Local in the language shown)
+static int32_t value_dx(const text_id_t labels[4])
 {
-    int32_t widest = MAX(font_text_width(&font_roboto14, text(a)), font_text_width(&font_roboto14, text(b)));
+    int32_t widest = 0;
 
-    return MAX(widest, font_text_width(&font_roboto14, text(c))) + LABEL_GAP;
+    for (int i = 0; i < 4; i++) {
+        widest = MAX(widest, font_text_width(&font_roboto14, text(labels[i])));
+    }
+    return widest + LABEL_GAP;
 }
 
 static void draw(void)
@@ -347,6 +381,8 @@ static void draw(void)
     int32_t left_dx;
     int32_t right_dx;
     const int32_t left_x = WIDGET_SAFE;
+    static const text_id_t left_labels[4] = {TEXT_UI_LATITUDE, TEXT_UI_LONGITUDE, TEXT_SPEED, TEXT_UTC};
+    static const text_id_t right_labels[4] = {TEXT_UI_SATS, TEXT_ALTITUDE, TEXT_COURSE, TEXT_LOCAL};
 
     gps_read(&gps);
     received = satellites_received();
@@ -363,8 +399,8 @@ static void draw(void)
     draw_bars();
 
     position = gps.fix && gps.has_position;
-    left_dx = value_dx(TEXT_UI_LATITUDE, TEXT_UI_LONGITUDE, TEXT_UTC);
-    right_dx = value_dx(TEXT_UI_SATS, TEXT_ALTITUDE, TEXT_LOCAL);
+    left_dx = value_dx(left_labels);
+    right_dx = value_dx(right_labels);
 
     // the locator of the fix (1/10000 degree here, 1/100000 for position_locator())
     if (position) {
@@ -375,8 +411,8 @@ static void draw(void)
     draw_text(WIDGET_SAFE, GRID_LABEL_Y, text(TEXT_UI_GRID), &font_roboto12, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
     draw_text(WIDGET_SAFE, GRID_Y, buffer, &font_roboto17, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
 
-    // The info grid under a separator: the position, the satellites received of those in view, the height, UTC and
-    // the local time
+    // The info grid under a separator: the position, the satellites received of those in view, the height, the speed
+    // and course over ground, UTC and the local time
     separator_draw(WIDGET_SAFE, INFO_LINE_Y, FB_WIDTH - (2 * WIDGET_SAFE));
     format_position(buffer, sizeof(buffer), position, gps.latitude, 'N', 'S');
     draw_info(left_x, INFO_Y, left_dx, text(TEXT_UI_LATITUDE), buffer);
@@ -394,11 +430,16 @@ static void draw(void)
     }
     draw_info(COL2_X, INFO_Y + INFO_LINE, right_dx, text(TEXT_ALTITUDE), buffer);
 
+    format_speed(buffer, sizeof(buffer), &gps);
+    draw_info(left_x, INFO_Y + (2 * INFO_LINE), left_dx, text(TEXT_SPEED), buffer);
+    format_course(buffer, sizeof(buffer), &gps);
+    draw_info(COL2_X, INFO_Y + (2 * INFO_LINE), right_dx, text(TEXT_COURSE), buffer);
+
     // UTC and the local time of the timezone setting
     format_time(buffer, sizeof(buffer), 0);
-    draw_info(left_x, INFO_Y + (2 * INFO_LINE), left_dx, text(TEXT_UTC), buffer);
+    draw_info(left_x, INFO_Y + (3 * INFO_LINE), left_dx, text(TEXT_UTC), buffer);
     format_time(buffer, sizeof(buffer), datetime_local_offset(datetime_now()));
-    draw_info(COL2_X, INFO_Y + (2 * INFO_LINE), right_dx, text(TEXT_LOCAL), buffer);
+    draw_info(COL2_X, INFO_Y + (3 * INFO_LINE), right_dx, text(TEXT_LOCAL), buffer);
 
     bars_draw_keys(text(TEXT_MENU), text(TEXT_UI_BACK));
 }

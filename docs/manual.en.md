@@ -664,7 +664,8 @@ green bars), the 88 – 108 dial in the middle, the RDS text under it; stereo in
 <img src="manual/en/gps.png" alt="GPS">
 
 Sky plot (GPS blue, BeiDou orange, filled when used), signal bars of the satellites, latitude and longitude,
-satellites, altitude, UTC and local time, and the Maidenhead locator of the fix in the top left corner. **The menu key
+satellites, altitude, speed over ground (km/h) and course (degrees and compass point, e.g. 128° SE; -- below
+2 km/h or without one), UTC and local time, and the Maidenhead locator of the fix in the top left corner. **The menu key
 opens a list: GPS on / off, and Position QR** (your position as a QR code; "No fix" without one). **◀ / ▶** switch the latitude and longitude between decimal degrees (43.6532°N) and
 degrees, minutes, seconds (43°39'12"N); the screen opens in decimal degrees. With a fix the clock is set from the GPS (with no valid time set yet, from the module's time even before a fix);
 APRS and the satellite screen can use the GPS location.

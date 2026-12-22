@@ -263,11 +263,13 @@ static void parse_rmc(char *f[], int n)
         parsed.fix_3d = false;
         parsed.has_position = false;
         parsed.has_speed = false;
+        parsed.has_course = false;
         return;
     }
     parsed.speed_ckn = f[7][0] ? nmea_hundredths(f[7]) : 0;
     parsed.course_cdeg = (uint16_t)(f[8][0] ? (nmea_hundredths(f[8]) % 36000) : 0);
     parsed.has_speed = (f[7][0] != 0);
+    parsed.has_course = (f[8][0] != 0);
     if (f[3][0] && f[5][0]) {
         int32_t lat = nmea_degrees(f[3]) * ((f[4][0] == 'S') ? -1 : 1);
         int32_t lon = nmea_degrees(f[5]) * ((f[6][0] == 'W') ? -1 : 1);
