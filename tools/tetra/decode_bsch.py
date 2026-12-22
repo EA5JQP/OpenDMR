@@ -34,7 +34,7 @@ def decoder(directory):
     subprocess.run(['cc', '-O2', '-Wall', '-shared', '-fPIC', os.path.join(SERVICES, 'tetra_l1.c'), '-o', so],
                    check=True)
     lib = ctypes.CDLL(so)
-    lib.tetra_bsch_decode.restype = lib.tetra_sysinfo_decode.restype = ctypes.c_bool
+    lib.tetra_bsch_decode.restype = ctypes.c_bool
     lib.tetra_colour.restype = ctypes.c_uint32
     return lib
 
@@ -95,7 +95,7 @@ def main():
         for block in bursts if colours else []:
             cell = Cell()
             if lib.tetra_sysinfo_decode(pointer(block), ctypes.c_uint32(colours.most_common(1)[0][0]),
-                                        ctypes.byref(cell)):
+                                        ctypes.byref(cell)) > 0:
                 cells[(cell.frequency, cell.main_carrier, cell.location_area, cell.subscriber_class,
                        cell.services)] += 1
     if args.soft_out:

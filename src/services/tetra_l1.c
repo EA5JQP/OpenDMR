@@ -35,6 +35,13 @@
 #include <string.h>
 #include "tetra_l1.h"
 
+// the decoder's trellis runs from RAM on the radio: the flash is slower
+#ifdef __CSKY__
+#define HOT __attribute__((section(".staticcode")))
+#else
+#define HOT
+#endif
+
 #define STATES    16
 #define TAIL      4
 #define CRC_BITS  16
@@ -104,8 +111,15 @@ static uint16_t crc16(const uint8_t *bits, int n)
 
 // Rate 2/3 keeps the mother code bits 1, 2 and 5 of every 8 (8.8): G1 and G2 of each odd type-2 bit, G1 of each even
 // one. So the trellis takes two and one soft bits in turn, and nothing is depunctured first
-static void viterbi(const int8_t *soft, int steps, uint8_t *out)
+HOT static __attribute__((noinline)) void tetra_viterbi(const int8_t *soft, int steps, uint8_t *out)
 {
+    // bit r of each: that generator's output for the register r
+    uint32_t out1 = 0, out2 = 0;
+
+    for (uint32_t r = 0; r < 2 * STATES; r++) {
+        out1 |= g1(r) << r;
+        out2 |= g2(r) << r;
+    }
     int32_t metric[2][STATES];
     uint16_t from[K2_MAX]; // bit s: the older of the two ways into state s won
     int now = 0;
@@ -119,20 +133,19 @@ static void viterbi(const int8_t *soft, int steps, uint8_t *out)
         int32_t b = two ? *soft++ : 0;
         uint16_t chosen = 0;
 
+        const int32_t gain[4] = {-a - b, a - b, b - a, a + b}; // by the two outputs
+
         for (int s = 0; s < STATES; s++) {
-            int32_t best = 0;
-
             // state s is b(k) .. b(k - 3); it comes from the two states that differ in b(k - 4)
-            for (int old = 0; old < 2; old++) {
-                uint32_t reg = (uint32_t)(s | (old << 4));
-                int32_t m = metric[now][reg >> 1] + (g1(reg) ? a : -a) + (g2(reg) ? b : -b);
+            int high = s + STATES;
+            int32_t m0 = metric[now][s >> 1] + gain[((out1 >> s) & 1) | (((out2 >> s) & 1) << 1)];
+            int32_t m1 = metric[now][high >> 1] + gain[((out1 >> high) & 1) | (((out2 >> high) & 1) << 1)];
 
-                if (!old || (m > best)) {
-                    best = m;
-                    chosen = (uint16_t)((chosen & ~(1u << s)) | ((uint32_t)old << s));
-                }
+            if (m1 > m0) {
+                m0 = m1;
+                chosen |= (uint16_t)(1u << s);
             }
-            metric[now ^ 1][s] = best;
+            metric[now ^ 1][s] = m0;
         }
         from[k] = chosen;
         now ^= 1;
@@ -163,7 +176,7 @@ bool tetra_block_decode(const int8_t *soft, int k1, int k, int a, uint32_t colou
     for (int i = 1; i <= k; i++) {
         type3[i - 1] = type4[(a * i) % k]; // (8.34)
     }
-    viterbi(type3, k2, type2);
+    tetra_viterbi(type3, k2, type2);
     memcpy(out, type2, (size_t)k1);
     for (int i = 0; i < CRC_BITS; i++) {
         crc = (uint16_t)((crc << 1) | type2[k1 + i]);
@@ -243,18 +256,18 @@ uint32_t tetra_colour(uint16_t mcc, uint16_t mnc, uint8_t colour_code)
 
 // SCH/HD coding: (216, 101) (8.3.1.4.1). The message: the SYSINFO PDU (table 21.65) ending in D-MLE-SYSINFO (table
 // 18.19). The downlink frequency (21.4.4.1): the band times 100 MHz, the carrier times 25 kHz, the offset
-bool tetra_sysinfo_decode(const int8_t soft[TETRA_HD_BITS], uint32_t colour, tetra_cell_info *info)
+int tetra_sysinfo_decode(const int8_t soft[TETRA_HD_BITS], uint32_t colour, tetra_cell_info *info)
 {
     static const int32_t offset[4] = {0, 6250, -6250, 12500};
     uint8_t bits[124];
     int at = 0;
 
     if (!tetra_block_decode(soft, 124, TETRA_HD_BITS, 101, colour, bits)) {
-        return false;
+        return -1;
     }
     // MAC PDU type broadcast, broadcast type SYSINFO
     if (field(bits, &at, 4) != 0x8) {
-        return false;
+        return 0;
     }
     info->main_carrier = (uint16_t)field(bits, &at, 12);
     info->frequency = field(bits, &at, 4) * 100000000u + info->main_carrier * 25000u;
@@ -263,5 +276,5 @@ bool tetra_sysinfo_decode(const int8_t soft[TETRA_HD_BITS], uint32_t colour, tet
     info->location_area = (uint16_t)field(bits, &at, 14);
     info->subscriber_class = (uint16_t)field(bits, &at, 16);
     info->services = (uint16_t)field(bits, &at, 12);
-    return true;
+    return 1;
 }

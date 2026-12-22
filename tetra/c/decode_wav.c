@@ -10,6 +10,7 @@
 int main(int argc, char **argv)
 {
     static tetra_rx rx;
+    static tetra_rx_result result;
     uint32_t syncs = 0, bsch = 0, sysinfo = 0;
 
     for (int i = 1; i < argc; i++) {
@@ -22,18 +23,23 @@ int main(int argc, char **argv)
             return 1;
         }
         tetra_rx_init(&rx);
+        memset(&result, 0, sizeof(result));
         while ((n = fread(x, 2, 256, f)) > 0) {
             tetra_rx_samples(&rx, x, (int)n);
+            if (rx.ready) {
+                tetra_burst_decode(&rx.burst, &result);
+                rx.ready = 0;
+            }
         }
         fclose(f);
-        syncs += rx.result.syncs;
-        bsch += rx.result.bsch;
-        sysinfo += rx.result.sysinfo;
-        if (rx.result.have_sync) {
-            printf("%s: MCC %d MNC %d colour %d", argv[i], rx.result.sync.mcc, rx.result.sync.mnc,
-                   rx.result.sync.colour_code);
-            if (rx.result.have_cell) {
-                printf(", %u Hz LA %d", (unsigned)rx.result.cell.frequency, rx.result.cell.location_area);
+        syncs += rx.syncs;
+        bsch += result.bsch;
+        sysinfo += result.sysinfo;
+        if (result.have_sync) {
+            printf("%s: MCC %d MNC %d colour %d", argv[i], result.sync.mcc, result.sync.mnc,
+                   result.sync.colour_code);
+            if (result.have_cell) {
+                printf(", %u Hz LA %d", (unsigned)result.cell.frequency, result.cell.location_area);
             }
             printf("\n");
         }

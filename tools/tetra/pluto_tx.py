@@ -11,6 +11,10 @@ transmitter destroys the Pluto.
 The signal is a downlink's shape (EN 300 392-2 9.4.4): 8 slots repeated, the first a synchronization burst, the rest
 normal bursts, pi/4-DQPSK at 18000 symbols/s, root raised cosine 0.35. The blocks carry pseudo random bits from
 --seed, not coded data: it measures the demodulator, a protocol decoder reads nothing in it.
+
+With --coded the synchronization bursts carry coded messages (needs a host cc), for the firmware's TETRA monitor: the
+test network MCC 1 MNC 1, colour code 1, location area 1, the carrier that of --freq. --sync-slots N sends N of them in
+the 8 slots (about 9 a second each).
 """
 import argparse
 import signal
@@ -38,7 +42,49 @@ STS = bits('11000001100111001110100111000001100111')
 FCF = [1] * 8 + [0] * 64 + [1] * 8
 
 
-def cycle_bits(seed):
+def put(out, at, n, value):
+    for i in range(n):
+        out[at + i] = (value >> (n - 1 - i)) & 1
+
+
+def coded_blocks(freq):
+    """synchronization block 1 and block 2: the test cell's SYNC and SYSINFO, encoded by the firmware's tetra_l1.c"""
+    import ctypes
+    import os
+    import subprocess
+    import tempfile
+    services = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'services')
+    band = int(freq // 100e6)
+    # the offset (table 21.65: 0, +6.25, -6.25, +12.5 kHz) that leaves a whole number of 25 kHz carriers
+    offset, hz = next((code, o) for code, o in enumerate((0, 6250, -6250, 12500)) if (round(freq) - o) % 25000 == 0)
+    sync = np.zeros(60, np.uint8)  # table 21.76, then D-MLE-SYNC (table 18.17)
+    put(sync, 4, 6, 1)  # colour code; timeslot 1, frame and multiframe 1
+    put(sync, 12, 5, 1)
+    put(sync, 17, 6, 1)
+    put(sync, 31, 10, 1)  # MCC
+    put(sync, 41, 14, 1)  # MNC
+    cell = np.zeros(124, np.uint8)  # table 21.65: broadcast, SYSINFO; D-MLE-SYSINFO in the last 42 bits
+    put(cell, 0, 4, 8)
+    put(cell, 4, 12, (round(freq) - hz - band * 100000000) // 25000)
+    put(cell, 16, 4, band)
+    put(cell, 20, 2, offset)
+    put(cell, 82, 14, 1)  # location area
+    with tempfile.TemporaryDirectory() as directory:
+        so = os.path.join(directory, 'l1.so')
+        subprocess.run(['cc', '-O2', '-shared', '-fPIC', os.path.join(services, 'tetra_l1.c'), '-o', so], check=True)
+        lib = ctypes.CDLL(so)
+        lib.tetra_colour.restype = ctypes.c_uint32
+
+        def encode(message, k, a, colour):
+            out = np.zeros(k, np.uint8)
+            lib.tetra_block_encode(message.ctypes.data_as(ctypes.c_void_p), len(message), k, a,
+                                   ctypes.c_uint32(colour), out.ctypes.data_as(ctypes.c_void_p))
+            return list(out)
+
+        return encode(sync, 120, 11, 0), encode(cell, 216, 101, lib.tetra_colour(1, 1, 1))
+
+
+def cycle_bits(seed, coded=None, sync_slots=1):
     rng = np.random.default_rng(seed)
 
     def data(n):
@@ -47,8 +93,9 @@ def cycle_bits(seed):
     head, tail = NTS3[10:], NTS3[:10]
     out = []
     for slot in range(SLOTS):
-        if slot == 0:
-            out += head + data(2) + FCF + data(120) + STS + data(30) + data(2) + data(216) + tail
+        if slot % (SLOTS // sync_slots) == 0:
+            sb1, block2 = coded or (data(120), None)
+            out += head + data(2) + FCF + sb1 + STS + data(30) + (block2 or data(216)) + data(2) + tail
         else:
             out += head + data(2) + data(216) + data(14) + NTS1 + data(16) + data(216) + data(2) + tail
         assert len(out) == 510 * (slot + 1)
@@ -134,7 +181,8 @@ def transmit(args):
     import adi
     sdr = adi.Pluto(args.uri)
     rate = SPS * SYMBOL_RATE
-    x = baseband(cycle_bits(args.seed), SPS)
+    coded = coded_blocks(args.freq) if args.coded else None
+    x = baseband(cycle_bits(args.seed, coded, args.sync_slots), SPS)
     x = x * np.exp(2j * np.pi * LO_OFFSET * np.arange(len(x)) / rate)
     sdr.sample_rate = rate
     sdr.tx_rf_bandwidth = 1000000
@@ -166,6 +214,8 @@ def main():
     ap.add_argument('--seconds', type=float, help='stop by itself after this long')
     ap.add_argument('--uri', default='usb:')
     ap.add_argument('--seed', type=int, default=1)
+    ap.add_argument('--coded', action='store_true', help='coded synchronization messages and SYSINFO')
+    ap.add_argument('--sync-slots', type=int, default=1, choices=(1, 2, 4, 8))
     ap.add_argument('--any-frequency', action='store_true')
     ap.add_argument('--selftest', action='store_true')
     ap.add_argument('--check', nargs='+', metavar='FILE')

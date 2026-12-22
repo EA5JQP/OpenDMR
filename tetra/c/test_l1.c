@@ -71,9 +71,9 @@ int main(void)
         for (int i = 0; i < TETRA_HD_BITS; i++) {
             soft[i] = coded[i] ? 100 : -100;
         }
-        CHECK(tetra_sysinfo_decode(soft, colour, &cell), "sysinfo");
+        CHECK(tetra_sysinfo_decode(soft, colour, &cell) == 1, "sysinfo");
         CHECK(cell.frequency == 421850000 && cell.location_area == 102, "sysinfo fields");
-        CHECK(!tetra_sysinfo_decode(soft, colour ^ 1, &cell), "another cell's colour code");
+        CHECK(tetra_sysinfo_decode(soft, colour ^ 1, &cell) == -1, "another cell's colour code");
     }
     return failed != 0;
 }

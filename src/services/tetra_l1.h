@@ -76,7 +76,7 @@ bool tetra_bsch_decode(const int8_t soft[TETRA_SB1_BITS], tetra_sync_info *info)
 // The extended colour code a cell's blocks are scrambled with, from its synchronization message (23.2.1)
 uint32_t tetra_colour(uint16_t mcc, uint16_t mnc, uint8_t colour_code);
 
-// A half slot block to the cell's SYSINFO; false: the CRC failed, or the block holds something else
-bool tetra_sysinfo_decode(const int8_t soft[TETRA_HD_BITS], uint32_t colour, tetra_cell_info *info);
+// A half slot block to the cell's SYSINFO: 1; 0: the block holds something else; -1: the CRC failed
+int tetra_sysinfo_decode(const int8_t soft[TETRA_HD_BITS], uint32_t colour, tetra_cell_info *info);
 
 #endif

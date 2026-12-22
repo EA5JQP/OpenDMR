@@ -105,7 +105,7 @@ static void draw(void)
         snprintf(value, sizeof(value), "--");
     }
     row(2, "LA", value);
-    snprintf(value, sizeof(value), "%lu/%lu/%lu", (unsigned long)s.found.syncs, (unsigned long)s.found.bsch,
+    snprintf(value, sizeof(value), "%lu/%lu/%lu", (unsigned long)s.syncs, (unsigned long)s.found.bsch,
              (unsigned long)s.found.sysinfo);
     row(3, "Bursts", value);
     // the processor: the halves' time over the time they span (8 ms each); and the halves lost

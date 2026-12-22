@@ -41,12 +41,20 @@
 #include "tetra_l1.h"
 
 #define TETRA_RING    512 // samples of phase kept: a synchronization burst is ~360
-#define TETRA_TIMINGS 16
+#define TETRA_TIMINGS 8   // searched: every other grid point of a symbol
+#define TETRA_HISTORY 32  // phase steps kept a timing: 19 and a power of two
 #define TETRA_FIR     16
 
+#define TETRA_TRIES 3 // timings a burst's bits are taken at: the sequence's best, a grid point either side
+
+// A synchronization burst's two blocks, from the search (the recording's task) to the decoding (any other)
 typedef struct {
-    uint32_t syncs;    // synchronization training sequences found
-    uint32_t bsch;     // ... with their synchronization message decoded
+    int8_t sb1[TETRA_TRIES][TETRA_SB1_BITS];
+    int8_t bkn2[TETRA_TRIES][TETRA_HD_BITS];
+} tetra_burst;
+
+typedef struct {
+    uint32_t bsch;     // bursts with their synchronization message decoded
     uint32_t sysinfo;  // ... and the cell's SYSINFO
     bool have_sync, have_cell;
     tetra_sync_info sync; // the last of each
@@ -54,19 +62,25 @@ typedef struct {
 } tetra_rx_result;
 
 typedef struct {
-    int16_t x[TETRA_FIR];          // the last samples, a circle
+    int16_t x[2 * TETRA_FIR];      // the last samples, a circle written twice
     uint32_t phase[TETRA_RING];    // the equalized samples summed; wraps
     uint32_t n;                    // samples taken
     uint32_t last[TETRA_TIMINGS];  // each timing's phase a symbol ago (9 x)
-    int16_t step[TETRA_TIMINGS][19]; // its last phase steps, a circle
+    int32_t step[TETRA_TIMINGS][TETRA_HISTORY]; // its last phase steps (9 x), a circle
     uint32_t signs[TETRA_TIMINGS]; // their signs, newest in bit 0
-    uint32_t point;                // grid points taken
+    uint32_t point;                // grid points taken, 9 a sample
     uint32_t best_point, best_metric; // a training sequence seen, not yet decoded (best_metric UINT32_MAX: none)
     int32_t best_offset;              // its phase step offset
-    tetra_rx_result result;
+    uint32_t syncs;   // synchronization training sequences found
+    uint32_t dropped; // ... not taken: the one before still being decoded
+    volatile uint32_t ready; // burst holds one, to be decoded and then cleared
+    tetra_burst burst;
 } tetra_rx;
 
 void tetra_rx_init(tetra_rx *rx);
+// Searches the samples; a burst complete is left in rx->burst, rx->ready set
 void tetra_rx_samples(tetra_rx *rx, const int16_t *x, int n);
+// The burst's blocks decoded into result (kept between bursts: the cell's colour code); interruptible, slow
+void tetra_burst_decode(const tetra_burst *burst, tetra_rx_result *result);
 
 #endif

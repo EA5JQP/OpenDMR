@@ -40,13 +40,44 @@
 
 #define HALF_US 8000 // 256 samples at 32 kHz
 
+#define DECODE_WORDS 768 // 3 KB: the Viterbi's two blocks of metrics and bits ~2 KB
+
 static tetra_rx rx __attribute__((section(".tetra_bss"))); // in the overlay's RAM while running
+// The decoding's task, below the recording's: a burst takes longer to decode than the next half may wait. Its stack in
+// the overlay's RAM too, so it is deleted when the receiver stops
+static StackType_t decode_stack[DECODE_WORDS] __attribute__((section(".tetra_bss")));
+static StaticTask_t decode_tcb;
+static TaskHandle_t decoder;
+static volatile bool decoding; // the decoder is using the overlay's RAM
+static volatile bool stopping;
+static tetra_rx_result found;  // the decoder's
 static tetra_radio_state state;
 static uint32_t first_us, first_halves;
 // over the cable: [0] halves, [1] lost, [2] the longest a half took (us), [3] all of them summed (us),
-// [4] training sequences, [5] synchronization messages, [6] SYSINFO
-volatile uint32_t tetra_debug[7];
+// [4] training sequences, [5] synchronization messages, [6] SYSINFO, [7] bursts dropped, [8] the decoder's stack
+// never used (words)
+volatile uint32_t tetra_debug[9];
 static volatile uint32_t halves, busy_max, busy_sum;
+
+static void decode_task(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        decoding = true;
+        if (!stopping && rx.ready) {
+            tetra_rx_result r = found;
+
+            tetra_burst_decode(&rx.burst, &r);
+            taskENTER_CRITICAL();
+            found = r;
+            taskEXIT_CRITICAL();
+            rx.ready = 0;
+            tetra_debug[8] = uxTaskGetStackHighWaterMark(NULL);
+        }
+        decoding = false;
+    }
+}
 
 static void rx_init(void)
 {
@@ -56,6 +87,9 @@ static void rx_init(void)
 static void samples(int16_t *x, int n)
 {
     tetra_rx_samples(&rx, x, n);
+    if (rx.ready && decoder) {
+        xTaskNotifyGive(decoder);
+    }
 }
 
 static void poll(void)
@@ -73,7 +107,9 @@ static void poll(void)
         first_halves = n;
     }
     taskENTER_CRITICAL();
-    state.found = rx.result;
+    state.found = found;
+    state.syncs = rx.syncs;
+    state.dropped = rx.dropped;
     state.halves = n;
     state.lost = lost;
     state.busy_us_max = busy_max;
@@ -83,9 +119,10 @@ static void poll(void)
     tetra_debug[1] = lost;
     tetra_debug[2] = busy_max;
     tetra_debug[3] = busy_sum;
-    tetra_debug[4] = rx.result.syncs;
-    tetra_debug[5] = rx.result.bsch;
-    tetra_debug[6] = rx.result.sysinfo;
+    tetra_debug[4] = rx.syncs;
+    tetra_debug[5] = found.bsch;
+    tetra_debug[6] = found.sysinfo;
+    tetra_debug[7] = rx.dropped;
 }
 
 static const afrx_ops_t ops = {
@@ -109,16 +146,31 @@ void tetra_radio_start(void)
 
     taskENTER_CRITICAL();
     memset(&state, 0, sizeof(state));
+    memset(&found, 0, sizeof(found));
     taskEXIT_CRITICAL();
     halves = busy_max = busy_sum = 0;
     for (unsigned i = 0; i < sizeof(wide) / sizeof(wide[0]); i++) {
         trx_spi_write(wide[i].reg, wide[i].value);
     }
-    (void)afrx_start(&ops);
+    stopping = false;
+    if (afrx_start(&ops) && !decoder) { // the overlay claimed, rx set up
+        decoder = xTaskCreateStatic(decode_task, "tetra", DECODE_WORDS, NULL, tskIDLE_PRIORITY + 2, decode_stack,
+                                    &decode_tcb);
+    }
 }
 
 void tetra_radio_stop(void)
 {
+    TaskHandle_t task = decoder;
+
+    stopping = true;
+    decoder = NULL; // no more notifications
+    if (task) {     // done with the overlay before it goes
+        while (decoding) {
+            vTaskDelay(1);
+        }
+        vTaskDelete(task);
+    }
     if (afrx_running(&ops)) {
         afrx_stop();
     }

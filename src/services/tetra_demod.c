@@ -32,6 +32,13 @@
 #include <string.h>
 #include "tetra_demod.h"
 
+// the search and the filter run from RAM: the flash is slower
+#ifdef __CSKY__
+#define HOT __attribute__((section(".staticcode")))
+#else
+#define HOT
+#endif
+
 // A turn of the phase: the equalizer's output summed (sum(x * taps) >> 14) over 19200 is one at 600 of its counts a
 // kHz, and on the grid the phase is 9 times that
 #define TURN      (19200 * 9)
@@ -113,38 +120,55 @@ static void soft_bits(const tetra_rx *rx, uint32_t first, int count, int32_t off
     }
 }
 
-// The burst around the training sequence that ends at rx->best_point: its two blocks. 19 symbols do not place a weak
-// burst exactly, so a block that fails is tried a few grid points either side
-static void decode(tetra_rx *rx)
+// The burst around the training sequence that ends at rx->best_point: the bits of its two blocks taken while the
+// phase is still kept. 19 symbols do not place a weak burst exactly, so at a few timings
+static void take(tetra_rx *rx)
 {
-    static const int8_t NEAR[] = {0, -1, 1, -2, 2, -3, 3};
+    static const int8_t NEAR[TETRA_TRIES] = {0, -1, 1};
     uint32_t first = rx->best_point - (STS_STEPS - 1) * SYMBOL; // the sequence's first symbol
-    int8_t soft[TETRA_HD_BITS];
+
+    rx->syncs++;
+    if (rx->ready) {
+        rx->dropped++;
+        return;
+    }
+    for (int i = 0; i < TETRA_TRIES; i++) {
+        uint32_t at = first + (uint32_t)NEAR[i];
+
+        soft_bits(rx, at - SB1_STEPS * SYMBOL, SB1_STEPS, rx->best_offset, rx->burst.sb1[i]);
+        soft_bits(rx, at + BKN2_FROM * SYMBOL, BKN2_STEPS, rx->best_offset, rx->burst.bkn2[i]);
+    }
+    __asm__ volatile("" ::: "memory"); // the bits there before the flag
+    rx->ready = 1;
+}
+
+void tetra_burst_decode(const tetra_burst *burst, tetra_rx_result *result)
+{
     tetra_sync_info sync;
     tetra_cell_info cell;
 
-    rx->result.syncs++;
-    for (unsigned i = 0; i < sizeof(NEAR); i++) {
-        soft_bits(rx, first + (uint32_t)NEAR[i] - SB1_STEPS * SYMBOL, SB1_STEPS, rx->best_offset, soft);
-        if (tetra_bsch_decode(soft, &sync)) {
-            rx->result.sync = sync;
-            rx->result.have_sync = true;
-            rx->result.bsch++;
+    for (int i = 0; i < TETRA_TRIES; i++) {
+        if (tetra_bsch_decode(burst->sb1[i], &sync)) {
+            result->sync = sync;
+            result->have_sync = true;
+            result->bsch++;
             break;
         }
     }
-    if (!rx->result.have_sync) { // block 2 needs the cell's colour code
+    if (!result->have_sync) { // block 2 needs the cell's colour code
         return;
     }
-    const tetra_sync_info *s = &rx->result.sync;
-    uint32_t colour = tetra_colour(s->mcc, s->mnc, s->colour_code);
+    uint32_t colour = tetra_colour(result->sync.mcc, result->sync.mnc, result->sync.colour_code);
 
-    for (unsigned i = 0; i < sizeof(NEAR); i++) {
-        soft_bits(rx, first + (uint32_t)NEAR[i] + BKN2_FROM * SYMBOL, BKN2_STEPS, rx->best_offset, soft);
-        if (tetra_sysinfo_decode(soft, colour, &cell)) {
-            rx->result.cell = cell;
-            rx->result.have_cell = true;
-            rx->result.sysinfo++;
+    for (int i = 0; i < TETRA_TRIES; i++) {
+        int got = tetra_sysinfo_decode(burst->bkn2[i], colour, &cell);
+
+        if (got > 0) {
+            result->cell = cell;
+            result->have_cell = true;
+            result->sysinfo++;
+        }
+        if (got >= 0) { // its CRC passed: something else than SYSINFO is not tried again
             break;
         }
     }
@@ -153,12 +177,14 @@ static void decode(tetra_rx *rx)
 // A timing whose last 19 steps look like the sequence: how far they are from it, the offset between taken out
 static void candidate(tetra_rx *rx, uint32_t point, int timing)
 {
-    uint32_t oldest = point / SYMBOL + 1; // in the circle
+    uint32_t oldest = point / SYMBOL - (STS_STEPS - 1); // in the circle
     int32_t error[STS_STEPS], sum = 0;
     uint32_t metric = 0;
 
     for (int k = 0; k < STS_STEPS; k++) {
-        error[k] = wrap(rx->step[timing][(oldest + (uint32_t)k) % STS_STEPS] - STS_STEP[k] * EIGHTH, 8 * EIGHTH);
+        int32_t d = rx->step[timing][(oldest + (uint32_t)k) % TETRA_HISTORY] / 9;
+
+        error[k] = wrap(d - STS_STEP[k] * EIGHTH, 8 * EIGHTH);
         sum += error[k];
     }
     sum /= STS_STEPS;
@@ -175,51 +201,69 @@ static void candidate(tetra_rx *rx, uint32_t point, int timing)
     }
 }
 
-static int ones(uint32_t x)
+// The bits set, without a loop or a multiplication
+static inline uint32_t ones(uint32_t x)
 {
-    int n = 0;
-
-    for (; x; x &= x - 1) {
-        n++;
-    }
-    return n;
+    x -= (x >> 1) & 0x55555555u;
+    x = (x & 0x33333333u) + ((x >> 2) & 0x33333333u);
+    x = (x + (x >> 4)) & 0x0F0F0F0Fu;
+    x += x >> 8;
+    return (x + (x >> 16)) & 63;
 }
 
-static void grid_point(tetra_rx *rx, uint32_t point)
+// A grid point of a searched timing (even points), its phase (9 x) given: the hot loop, no divisions
+static inline void grid_point(tetra_rx *rx, uint32_t point, uint32_t now)
 {
-    static const uint32_t mask = (1u << STS_STEPS) - 1;
-    int timing = (int)(point % SYMBOL);
-    uint32_t now = phase_at(rx, point);
-    int32_t d = wrap((int32_t)(now - rx->last[timing]), TURN) / 9;
+    uint32_t timing = (point % SYMBOL) / 2;
+    int32_t d = (int32_t)(now - rx->last[timing]);
 
     rx->last[timing] = now;
-    rx->step[timing][(point / SYMBOL) % STS_STEPS] = (int16_t)d;
-    rx->signs[timing] = ((rx->signs[timing] << 1) | (d < 0)) & mask;
-    if (ones(rx->signs[timing] ^ STS_SIGNS) <= 4) {
-        candidate(rx, point, timing);
+    while (d > TURN / 2) {
+        d -= TURN;
     }
-    // decoded once the burst's last bit is in, and no better timing can still come
-    if ((rx->best_metric != UINT32_MAX) &&
-        (point - rx->best_point >= (BKN2_FROM + BKN2_STEPS - STS_STEPS) * SYMBOL + 4)) {
-        decode(rx);
-        rx->best_metric = UINT32_MAX;
+    while (d <= -TURN / 2) {
+        d += TURN;
+    }
+    rx->step[timing][(point / SYMBOL) % TETRA_HISTORY] = d;
+    uint32_t signs = ((rx->signs[timing] << 1) | ((uint32_t)d >> 31)) & ((1u << STS_STEPS) - 1);
+
+    rx->signs[timing] = signs;
+    if (ones(signs ^ STS_SIGNS) <= 4) {
+        candidate(rx, point, (int)timing);
     }
 }
 
-void tetra_rx_samples(tetra_rx *rx, const int16_t *x, int n)
+HOT void tetra_rx_samples(tetra_rx *rx, const int16_t *x, int n)
 {
     while (n--) {
+        uint32_t at = rx->n % TETRA_FIR;
         int32_t sum = 0;
 
-        rx->x[rx->n % TETRA_FIR] = *x++;
+        rx->x[at] = rx->x[at + TETRA_FIR] = *x++;
+        const int16_t *newest = &rx->x[at + TETRA_FIR];
         for (int j = 0; j < TETRA_FIR; j++) {
-            sum += TAPS[j] * rx->x[(rx->n - (uint32_t)j) % TETRA_FIR];
+            sum += TAPS[j] * newest[-j];
         }
-        rx->phase[rx->n % TETRA_RING] = rx->phase[(rx->n - 1) % TETRA_RING] + (uint32_t)(sum >> 14);
+        uint32_t before = rx->phase[(rx->n - 1) % TETRA_RING];
+        uint32_t after = before + (uint32_t)(sum >> 14);
+
+        rx->phase[rx->n % TETRA_RING] = after;
         rx->n++;
-        // the grid up to the sample before this one (the interpolation needs the next)
-        while (rx->n >= 2 && rx->point < 9 * (rx->n - 1)) {
-            grid_point(rx, rx->point++);
+        if (rx->n < 2) {
+            continue;
+        }
+        // the 9 grid points from the sample before this one to this one
+        uint32_t v = 9 * before, delta = after - before;
+        for (int f = 0; f < 9; f++, v += delta, rx->point++) {
+            if (!(rx->point & 1)) {
+                grid_point(rx, rx->point, v);
+            }
+        }
+        // decoded once the burst's last bit is in, and no better timing can still come
+        if ((rx->best_metric != UINT32_MAX) &&
+            ((int32_t)(rx->point - rx->best_point) > (BKN2_FROM + BKN2_STEPS - STS_STEPS) * SYMBOL + 2)) {
+            take(rx);
+            rx->best_metric = UINT32_MAX;
         }
     }
 }
