@@ -228,3 +228,40 @@ bool tetra_bsch_decode(const int8_t soft[TETRA_SB1_BITS], tetra_sync_info *info)
     info->mnc = (uint16_t)field(bits, &at, 14);
     return true;
 }
+
+// Figure 23.5: e(1) .. e(10) the MCC, e(11) .. e(24) the MNC, e(25) .. e(30) the colour code, each from its top bit
+uint32_t tetra_colour(uint16_t mcc, uint16_t mnc, uint8_t colour_code)
+{
+    uint32_t code = ((uint32_t)(mcc & 0x3FF) << 20) | ((uint32_t)(mnc & 0x3FFF) << 6) | (colour_code & 0x3F);
+    uint32_t e = 0;
+
+    for (int i = 0; i < 30; i++) {
+        e |= ((code >> (29 - i)) & 1) << i;
+    }
+    return e;
+}
+
+// SCH/HD coding: (216, 101) (8.3.1.4.1). The message: the SYSINFO PDU (table 21.65) ending in D-MLE-SYSINFO (table
+// 18.19). The downlink frequency (21.4.4.1): the band times 100 MHz, the carrier times 25 kHz, the offset
+bool tetra_sysinfo_decode(const int8_t soft[TETRA_HD_BITS], uint32_t colour, tetra_cell_info *info)
+{
+    static const int32_t offset[4] = {0, 6250, -6250, 12500};
+    uint8_t bits[124];
+    int at = 0;
+
+    if (!tetra_block_decode(soft, 124, TETRA_HD_BITS, 101, colour, bits)) {
+        return false;
+    }
+    // MAC PDU type broadcast, broadcast type SYSINFO
+    if (field(bits, &at, 4) != 0x8) {
+        return false;
+    }
+    info->main_carrier = (uint16_t)field(bits, &at, 12);
+    info->frequency = field(bits, &at, 4) * 100000000u + info->main_carrier * 25000u;
+    info->frequency += (uint32_t)offset[field(bits, &at, 2)];
+    at = 124 - 42;
+    info->location_area = (uint16_t)field(bits, &at, 14);
+    info->subscriber_class = (uint16_t)field(bits, &at, 16);
+    info->services = (uint16_t)field(bits, &at, 12);
+    return true;
+}

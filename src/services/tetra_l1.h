@@ -42,6 +42,7 @@
 #define TETRA_STS_BITS  38  // the synchronization training sequence (9.4.4.3.4)
 #define TETRA_SB1_BITS  120 // synchronization block 1: the bits just before it (9.4.4.2.6)
 #define TETRA_BSCH_BITS 60  // its message
+#define TETRA_HD_BITS   216 // a half slot block: block 2 of a synchronization burst starts 68 bits after the sequence
 #define TETRA_K1_MAX    268 // the longest block's message (SCH/F)
 
 typedef struct {
@@ -52,6 +53,11 @@ typedef struct {
     uint8_t multiframe; // 1 - 60
     uint8_t sharing;    // 0 continuous, 1 carrier, 2 MCCH, 3 traffic carrier sharing
 } tetra_sync_info;
+
+typedef struct {
+    uint32_t frequency; // Hz, the main carrier's downlink
+    uint16_t main_carrier, location_area, subscriber_class, services; // services: BS service details, 12 bits
+} tetra_cell_info;
 
 // The bits of 38 that differ from the synchronization training sequence
 int tetra_sts_errors(const uint8_t bits[TETRA_STS_BITS]);
@@ -66,5 +72,11 @@ void tetra_block_encode(const uint8_t *in, int k1, int k, int a, uint32_t colour
 
 // Synchronization block 1 to its message; false: the CRC failed
 bool tetra_bsch_decode(const int8_t soft[TETRA_SB1_BITS], tetra_sync_info *info);
+
+// The extended colour code a cell's blocks are scrambled with, from its synchronization message (23.2.1)
+uint32_t tetra_colour(uint16_t mcc, uint16_t mnc, uint8_t colour_code);
+
+// A half slot block to the cell's SYSINFO; false: the CRC failed, or the block holds something else
+bool tetra_sysinfo_decode(const int8_t soft[TETRA_HD_BITS], uint32_t colour, tetra_cell_info *info);
 
 #endif

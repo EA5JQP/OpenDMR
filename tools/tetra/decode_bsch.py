@@ -1,4 +1,4 @@
-"""Reads the synchronization message (network, colour code, time) out of wide_probe.py recordings.
+"""Reads the synchronization message (network, colour code, time) and the cell's SYSINFO out of wide_probe.py recordings.
 
   python3 tools/tetra/decode_bsch.py captures/*.s16 [--soft-out stream.s8]        (needs numpy and a host cc)
 
@@ -24,11 +24,23 @@ class Info(ctypes.Structure):
         (n, ctypes.c_uint8) for n in ('system_code', 'colour_code', 'timeslot', 'frame', 'multiframe', 'sharing')]
 
 
+class Cell(ctypes.Structure):
+    _fields_ = [('frequency', ctypes.c_uint32)] + [
+        (n, ctypes.c_uint16) for n in ('main_carrier', 'location_area', 'subscriber_class', 'services')]
+
+
 def decoder(directory):
     so = os.path.join(directory, 'l1.so')
     subprocess.run(['cc', '-O2', '-Wall', '-shared', '-fPIC', os.path.join(SERVICES, 'tetra_l1.c'), '-o', so],
                    check=True)
-    return ctypes.CDLL(so)
+    lib = ctypes.CDLL(so)
+    lib.tetra_bsch_decode.restype = lib.tetra_sysinfo_decode.restype = ctypes.c_bool
+    lib.tetra_colour.restype = ctypes.c_uint32
+    return lib
+
+
+def pointer(a):
+    return a.ctypes.data_as(ctypes.c_void_p)
 
 
 def soft_bits(x, h):
@@ -58,6 +70,7 @@ def main():
     h = np.zeros(fit_eq.TAPS)
     h[:len(fit_eq.M17)] = fit_eq.M17 / 16384 * 1000 * 2 * np.pi / (32 * fit_eq.M17_CPK)
     stream, found, decoded, messages = [], 0, 0, collections.Counter()
+    bursts, colours = [], collections.Counter()
     with tempfile.TemporaryDirectory() as directory:
         lib = decoder(directory)
         for name in args.files:
@@ -65,23 +78,35 @@ def main():
             stream.append(soft)
             hard = (soft > 0).astype(np.uint8)
             for at in range(120, len(hard) - 38 + 1, 2):
-                if lib.tetra_sts_errors(hard[at:at + 38].ctypes.data_as(ctypes.c_void_p)) > 4:
+                if lib.tetra_sts_errors(pointer(hard[at:at + 38])) > 4:
                     continue
                 found += 1
+                # block 2: after the training sequence and the 30 broadcast bits, if the recording holds it
+                if at + 68 + 216 <= len(soft):
+                    bursts.append(np.ascontiguousarray(soft[at + 68:at + 68 + 216]))
                 info = Info()
-                lib.tetra_bsch_decode.restype = ctypes.c_bool
                 block = np.ascontiguousarray(soft[at - 120:at])
-                if lib.tetra_bsch_decode(block.ctypes.data_as(ctypes.c_void_p), ctypes.byref(info)):
+                if lib.tetra_bsch_decode(pointer(block), ctypes.byref(info)):
                     decoded += 1
                     messages[(info.mcc, info.mnc, info.colour_code, info.sharing)] += 1
-                    print('%s: MCC %d MNC %d colour %d, timeslot %d frame %2d multiframe %2d' %
-                          (os.path.basename(name), info.mcc, info.mnc, info.colour_code, info.timeslot, info.frame,
-                           info.multiframe))
+                    colours[lib.tetra_colour(info.mcc, info.mnc, info.colour_code)] += 1
+        # every burst's second block with the cell's colour code, also where its own first block failed
+        cells = collections.Counter()
+        for block in bursts if colours else []:
+            cell = Cell()
+            if lib.tetra_sysinfo_decode(pointer(block), ctypes.c_uint32(colours.most_common(1)[0][0]),
+                                        ctypes.byref(cell)):
+                cells[(cell.frequency, cell.main_carrier, cell.location_area, cell.subscriber_class,
+                       cell.services)] += 1
     if args.soft_out:
         np.concatenate(stream).tofile(args.soft_out)
     print('%d synchronization bursts found, %d passed the CRC' % (found, decoded))
     for (mcc, mnc, colour, sharing), n in messages.most_common():
         print('  %3d x MCC %d MNC %d colour code %d sharing %d' % (n, mcc, mnc, colour, sharing))
+    print('%d second blocks, %d of them a SYSINFO that passed the CRC' % (len(bursts), sum(cells.values())))
+    for (hz, carrier, area, classes, services), n in cells.most_common():
+        print('  %3d x %.4f MHz (carrier %d), location area %d, subscriber classes 0x%04x, services 0x%03x' %
+              (n, hz / 1e6, carrier, area, classes, services))
 
 
 if __name__ == '__main__':

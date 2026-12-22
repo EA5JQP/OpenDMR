@@ -54,5 +54,26 @@ int main(void)
             CHECK(percent[p] < 25 || good == 0, "noise decoded");
         }
     }
+    // a SYSINFO message: main carrier 874 in the 400 MHz band, location area 102
+    {
+        uint8_t in[124] = {1, 0, 0, 0}, coded[TETRA_HD_BITS];
+        int8_t soft[TETRA_HD_BITS];
+        tetra_cell_info cell;
+        uint32_t colour = tetra_colour(1, 2, 3);
+        for (int i = 0; i < 12; i++) {
+            in[4 + i] = (874 >> (11 - i)) & 1;
+        }
+        in[17] = 1; // band 0100
+        for (int i = 0; i < 14; i++) {
+            in[82 + i] = (102 >> (13 - i)) & 1;
+        }
+        tetra_block_encode(in, 124, TETRA_HD_BITS, 101, colour, coded);
+        for (int i = 0; i < TETRA_HD_BITS; i++) {
+            soft[i] = coded[i] ? 100 : -100;
+        }
+        CHECK(tetra_sysinfo_decode(soft, colour, &cell), "sysinfo");
+        CHECK(cell.frequency == 421850000 && cell.location_area == 102, "sysinfo fields");
+        CHECK(!tetra_sysinfo_decode(soft, colour ^ 1, &cell), "another cell's colour code");
+    }
     return failed != 0;
 }
