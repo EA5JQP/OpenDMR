@@ -76,6 +76,7 @@
 #include "channel_details.h"
 #include "channel_grid.h"
 #include "vfo_screen.h"
+#include "ident_screen.h"
 #include "power.h"
 #include "lock_screen.h"
 #include "radio.h"
@@ -956,6 +957,9 @@ static bool do_action(keymap_action_t action)
             return true;
         case KEYMAP_TG_LIST:
             (void)group_pick_open(vfo()->mode, vfo()->rx_group_list, set_group);
+            return false;
+        case KEYMAP_IDENTIFY:
+            ident_screen_open();
             return false;
         case KEYMAP_DUAL_WATCH: // on: its screen over this one, this VFO its selected path (off: dual_watch.c)
             dual_watch_set(true);

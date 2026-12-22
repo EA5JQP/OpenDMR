@@ -62,6 +62,7 @@
 #include "dstar_radio.h"
 #include "dmr_soft.h"
 #include "ssb_radio.h"
+#include "ident_radio.h"
 #include "mdc_rx.h"
 #include "radio_internal.h"
 
@@ -582,6 +583,10 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
         ssb_radio_stop();
         rs.ssbs_running = false;
     }
+    if (rs.ident_running) {
+        ident_radio_stop();
+        rs.ident_running = false;
+    }
 
     if (valid) {
         if (!rs.has_channel || (next->rx_freq != rs.channel.rx_freq) || (next->mode != rs.channel.mode)) {
@@ -654,6 +659,13 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
             dmr_enter(&rs.channel);
             rs.dmr_running = true;
         }
+        // which digital mode is there (ident_screen.c, the channel's mode DMR): all the demodulators on the recording,
+        // not DMR's receiver
+        bool identify = (rs.channel.not_in_codeplug_flag & CODEPLUG_IDENTIFY) != 0;
+        if (identify) {
+            ident_radio_start();
+            rs.ident_running = true;
+        }
         // P25: the DMR engine set the modem up for 4FSK; the P25 receiver takes it over (physical layer receive)
         if (rs.channel.mode == CODEPLUG_MODE_P25) {
             p25_radio_start();
@@ -684,7 +696,7 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
             rs.dstar_running = true;
         }
         // DMR: received in software the same way (dmr_soft.c); the engine stands aside but transmits
-        if ((rs.channel.mode == CODEPLUG_MODE_DMR) && dmr_soft_wanted()) {
+        if (!identify && (rs.channel.mode == CODEPLUG_MODE_DMR) && dmr_soft_wanted()) {
             dmr_soft_start();
             rs.dmrs_running = true;
         }

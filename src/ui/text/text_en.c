@@ -557,4 +557,9 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_QSY] = "QSY",
     [TEXT_AFRS_NO_OFFSET] = "no offset",
     [TEXT_SCAN_ZONES] = "Scan zones",
+    [TEXT_IDENTIFY] = "Identify",
+    [TEXT_IDENTIFYING] = "Identifying...",
+    [TEXT_NO_DIGITAL_SIGNAL] = "No digital signal",
+    [TEXT_ENCRYPTED] = "Encrypted",
+    [TEXT_APPLY] = "Apply",
 };

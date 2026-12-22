@@ -81,6 +81,15 @@ codeplug's TG lists, "None" first, from the one in use; the left key picks one. 
 other key changes below; on a VFO it is kept. A talk group or timeslot picked before gives way to the channel's or
 VFO's own contact. In other modes a bubble says "DMR, P25, NXDN only".
 
+**Identify** (VFO only; no keys by default: set them in Key settings, or use the Identify tile of the VFO's editing
+screen). Tells which digital mode is on the VFO's receive frequency: DMR, P25, NXDN48, NXDN96, C4FM (YSF), D-STAR or
+M17, and what the signal carries: DMR's colour code (and timeslot when the signal tells it: a repeater, or direct mode
+TDMA), P25's NAC, NXDN's RAN, the YSF DG-ID, the M17 CAN; "Encrypted" for a DMR or P25 signal that is. All the modes
+are looked for on the same recording, no codec is loaded, so a transmission is usually told in 0.3 - 1.5 s. Nothing
+digital (no signal, FM, noise) shows "No digital signal" after 3 s; it keeps looking. The left key (Apply) sets the VFO
+to the mode found and its colour code / NAC / RAN / DG-ID / CAN; Back leaves the VFO as it was. The radio only
+receives while this screen is shown.
+
 **What the keys change on a channel is for now**: squelch, power, timeslot, mode, bandwidth, TG list, and a talk group
 or contact picked go back to the channel's own after another channel, the VFO, the channel details or power off; nothing
 is written into the codeplug. To change a channel for good, use the channel details (SK2 + menu key). The timeslot is
@@ -371,6 +380,7 @@ As the channel's editing screen (see [3](#editing-hold-the-menu-key)); after the
 | Scan lo › / Scan hi › | The menu key: the receive frequency becomes the lower / upper limit of the VFO scan; the knob left: cleared (None), the scan goes back to the whole band of the receive frequency |
 | Tx <-> Rx › | Swap the frequencies |
 | Rx -> Tx › / Tx -> Rx › | Copy the receive frequency to transmit / the other way |
+| Identify › | Which digital mode is on the receive frequency, and its colour code / NAC / RAN / DG-ID / CAN; Apply puts it into the VFO (see [Identify](#shortcuts-on-the-main-screens-defaults)) |
 | New chan › | Save the VFO as a new channel ("New channel N"); also appended to the zone in use, unless All Channels is selected; asks first |
 | Details › | All the settings of this VFO (as the channel details) |
 
