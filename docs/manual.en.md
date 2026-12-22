@@ -601,9 +601,12 @@ many at once.
 
 - The top row is **To**: on DMR the ID typed with the digits, **#** switches between a talk group (TG) and a private
   message, ◀ deletes a digit; it starts with the channel's transmit target. On M17 a callsign; empty sends to all.
-- Below is the text: the digits type letters and digits (several presses), **\*** symbols, **#** inserts a quick text;
-  ◀ ▶ move the cursor, **SK2 + ◀** deletes the character before it, **SK2 + ▶** inserts a space, ◀ / ▶ held go to the
-  start / end. The title counts the characters (140 at most).
+- Below is the text: the digits type letters (several presses), **\*** switches the letter set **abc** → **ABC** →
+  **123** (shown in the title): in abc / ABC **0** gives a space first, **1** the symbols; in 123 each key types its
+  digit at one press. **#** inserts a quick text. The back key deletes the character before the cursor, and leaves when
+  there is none; held, it goes home. ◀ ▶ move the cursor, **SK2 + ◀** deletes too, **SK2 + ▶** inserts a space,
+  ◀ / ▶ held go to the start / end. The title counts the characters (140 at most). A text not sent stays: **Write
+  message** opens with it again.
 - ▲ ▼ move between To and the text, the left key sends. The result shows as a notice at the top, and in the outbox.
 
 **Quick texts**: written with the CPS's Messages page (any language). Pick one from the menu to start a new message with
