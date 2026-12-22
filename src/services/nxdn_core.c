@@ -31,7 +31,8 @@
  *
  * Demodulation (nxdn/README.md, the radio's FM recording): the de-emphasis undone (x + tau dx/dt), a low-pass at
  * 0.6 x the symbol rate, the FSW (TS 1-A Table 4.4-2) searched every 1/3 sample (0.1 symbol) by normalised
- * correlation, the best over a whole frame taken; once found, each frame is timed on its own FSW (searched within half
+ * correlation (where the signs of its 10 symbols at their nearest samples, the mean removed, mostly agree: the
+ * correlation is most of the CPU time hunting in noise, #573), the best over a whole frame taken; once found, each frame is timed on its own FSW (searched within half
  * a symbol of where it is due), scaled and offset by a fit of its 10 FSW symbols, and its 192 symbols read by cubic
  * interpolation. Frames (TS 1-A 4.4 - 4.6): the 182 symbols after the FSW descrambled (X^9 + X^4 + 1 from 0x0E4), LICH
  * (7 bits and parity), SACCH (soft Viterbi K = 5, CRC6), each half voice (2 VCH of 72 bits: AMBE+2 frames in DMR's bit
@@ -55,6 +56,7 @@
 #define HUNT_FINE     171                    // 1/24 sample
 #define TRACK_STEP    683                    // 1/6 sample
 #define HUNT_THRESH   3482                   // 0.85 (Q12): the correlation to take an FSW while hunting
+#define HUNT_SIGNS    8                      // of the 10 symbols' signs at least (or at most 10 - this): correlated
 #define TRACK_THRESH  2458                   // 0.60: ... and while locked (near where it is due)
 #define HUNT_APART    (3 * SPS_NOMINAL)      // candidates this far apart are different peaks (SPS_NOMINAL: r in scope)
 #define HUNT_SPAN     (NXDN_FRAME_SYMS * SPS_NOMINAL) // looked at after the first over it, for the best ...
@@ -202,6 +204,22 @@ static int32_t corr(const nxdn_rx *r, int32_t t, int32_t period, int32_t min_q12
         return 0;
     }
     return (int32_t)(((int64_t)dot << Q) / root);
+}
+
+// Hunting: the FSW's 10 symbols at their nearest samples, the mean removed, their signs as the FSW's (or all the
+// other way) for at least HUNT_SIGNS of them; only then corr() (a tenth of the cost: no interpolation, no 64 bits)
+static bool signs_agree(const nxdn_rx *r, int32_t t, int32_t period)
+{
+    int32_t v[10], sum = 0;
+    for (int k = 0; k < 10; k++) {
+        v[k] = r->ring.x[(uint32_t)((t + k * period + ONE / 2) >> Q) & r->ring.mask];
+        sum += v[k];
+    }
+    int agree = 0;
+    for (int k = 0; k < 10; k++) {
+        agree += ((10 * v[k] > sum) == (fsw[k] > 0));
+    }
+    return (agree >= HUNT_SIGNS) || (agree <= (10 - HUNT_SIGNS));
 }
 
 /* ---- channel coding ---- */
@@ -533,7 +551,7 @@ static void process(nxdn_rx *r)
                 if ((r->hunt_first >= 0) && (r->hunt_t > r->hunt_end)) {
                     break;
                 }
-                int32_t c = corr(r, r->hunt_t, SPS_NOMINAL, HUNT_THRESH);
+                int32_t c = signs_agree(r, r->hunt_t, SPS_NOMINAL) ? corr(r, r->hunt_t, SPS_NOMINAL, HUNT_THRESH) : 0;
                 if (iabs(c) >= HUNT_THRESH) {
                     if (r->hunt_first < 0) {
                         r->hunt_first = r->hunt_t;
