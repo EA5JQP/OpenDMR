@@ -512,7 +512,13 @@ static void compose_enter(void *arg)
         return;
     }
     if (arg != (void *)&compose) { // a new message: to the channel's own (DMR: its TG or private call; M17: all)
+        static char draft[sizeof(compose.text)]; // Write message: the text not sent yet back (#370)
+
+        memcpy(draft, compose.text, sizeof(draft));
         memset(&compose, 0, sizeof(compose));
+        if (arg == (void *)1) {
+            memcpy(compose.text, draft, sizeof(draft));
+        }
         codeplug_channel_t channel;
         if (radio_get_channel(&channel)) {
             compose.mode = (channel.mode == CODEPLUG_MODE_M17) ? SMS_MODE_M17 : SMS_MODE_DMR;
@@ -539,6 +545,7 @@ static void compose_enter(void *arg)
     }
     text_entry_start(&entry_to, to_text, compose_dmr ? 8 : 9, compose_dmr);
     text_entry_start(&entry_text, compose.text, ENTRY_MAX, false);
+    text_entry_letter_sets(&entry_text);
     focus = (compose.text[0] || (compose_dmr ? compose.id : 1)) ? 1 : 0;
 }
 
@@ -594,6 +601,11 @@ static bool compose_handle(const ui_event_t *ev)
         focus = (ev->key == UI_KEY_DOWN) ? 1 : 0;
         return true;
     }
+    // the back key on the text deletes the character before the cursor; nothing there: it leaves (#370)
+    if (focus && (ev->type == UI_EVENT_KEY_RELEASE) && (ev->key == UI_KEY_RED) && !ev->long_press &&
+        text_entry_back(&entry_text)) {
+        return true;
+    }
     if (text_entry_handle(e, ev)) {
         if (!focus) {
             to_from_entry();
@@ -618,7 +630,7 @@ static void compose_draw(void)
 {
     char title[24], to[48];
     int units = dmr_sms_units(compose.text);
-    snprintf(title, sizeof(title), "%d/%d", units, SMS_CHARS);
+    snprintf(title, sizeof(title), "%s  %d/%d", text_entry_set_name(&entry_text), units, SMS_CHARS); // abc / ABC / 123
     bars_draw_title(text(TEXT_SMS_COMPOSE), title);
     bars_draw_keys(text(TEXT_SMS_SEND), text(TEXT_UI_BACK));
     // the To row
