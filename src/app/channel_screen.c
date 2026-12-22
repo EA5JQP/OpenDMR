@@ -81,6 +81,7 @@
 #include "fm_radio.h"
 #include "contacts.h"
 #include "aprs.h"
+#include "scan_zones.h"
 
 #define S_METER_Y 250 // the compact one over the bottom bar, as on the VFO screen
 
@@ -395,12 +396,41 @@ static uint32_t scan_dwell(void)
     return scan_dwell_ms(scan_kind());
 }
 
+// The "all channels" scan with zones chosen (scan_zones.c, #586): the channels of those zones, by number - 1
+static uint8_t scan_members[CODEPLUG_CHANNELS_MAX / 8];
+static bool scan_members_on;
+
+static void scan_members_build(void)
+{
+    static codeplug_zone_t z; // 176 bytes: not on the UI task's stack
+
+    scan_members_on = (zone.index < 0) && (scan_zones_count() > 0);
+    if (!scan_members_on) {
+        return;
+    }
+    memset(scan_members, 0, sizeof(scan_members));
+    for (int i = 0; i < (codeplug_zone_count() - 1); i++) { // the last one is "all channels"
+        if (!codeplug_get_zone(i, &z) || !scan_zones_has(z.index)) {
+            continue;
+        }
+        for (int k = 0; k < z.channel_count; k++) {
+            int n = z.channels[k];
+
+            if ((n >= 1) && (n <= CODEPLUG_CHANNELS_MAX)) {
+                scan_members[(n - 1) / 8] |= (uint8_t)(1u << ((n - 1) % 8));
+            }
+        }
+    }
+}
+
 static bool scan_skipped(int at)
 {
     int number = zone_channel(at);
     codeplug_channel_t c;
 
-    if ((number == 0) || !codeplug_get_channel(number, &c) ||
+    if ((number == 0) ||
+        (scan_members_on && !((scan_members[(number - 1) / 8] >> ((number - 1) % 8)) & 1)) || // not a chosen zone's
+        !codeplug_get_channel(number, &c) ||
         (c.flag4 & ((zone.index >= 0) ? FLAG4_ZONE_SKIP : FLAG4_ALL_SKIP))) {
         return true;
     }
@@ -431,6 +461,7 @@ static void scan_begin(int direction)
         return;
     }
     scan.direction = (int8_t)direction;
+    scan_members_build();
     at = scan_next();
     if (at < 0) {
         ui_key_beep(SOUND_ERROR);
