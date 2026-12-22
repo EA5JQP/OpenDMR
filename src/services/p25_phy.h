@@ -134,6 +134,7 @@ extern volatile uint32_t p25_phy_txlog_n;
 // 1 ms: each sample out about 3 ms after it was recorded, not up to 32)
 #define AFREC_BW_NXDN 0x1F // the de-emphasis on (undone in software), no band-pass
 #define AFREC_BW_FLAT 0x0F // neither (M17, DMR)
+#define AFREC_WIDE    0x100 // or'ed in: 32 kHz instead (TETRA), a half 8 ms; the audio output runs 4x too while on
 bool afrec_start(uint32_t bw, bool parts);
 void afrec_stop(void);
 int afrec_read(int16_t out[256], bool *half_end);

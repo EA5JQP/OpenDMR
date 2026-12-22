@@ -200,6 +200,12 @@ SECTIONS
 		. = ALIGN(0x4) ;
 		__ident_ram_end = . ;
 	}
+	/* The TETRA receiver (services/tetra_radio.c, claimed as OVERLAY_IDENT): the same */
+	.tetra_rx ADDR(.vocoder_overlay) (NOLOAD) : {
+		*(.tetra_bss*)
+		. = ALIGN(0x4) ;
+		__tetra_ram_end = . ;
+	}
 	/* The software receivers' state that goes with the vocoder (NXDN, DMR, YSF, D-STAR: services/afrx.c runs one at a time): after
 	   the vocoder's own RAM, both at the same address, valid while the AMBE overlay is claimed; not loaded (each
 	   receiver sets its own up). */
@@ -232,6 +238,7 @@ SECTIONS
     ASSERT(__m17_ram_end <= __update_area_end, "The M17 receiver does not fit in its RAM")
     ASSERT(__aprs_ram_end <= __update_area_end, "The APRS receiver does not fit in its RAM")
     ASSERT(__ident_ram_end <= __update_area_end, "The mode identification receiver does not fit in its RAM")
+    ASSERT(__tetra_ram_end <= __update_area_end, "The TETRA receiver does not fit in its RAM")
     ASSERT(__update_area_end <= _estartstack - 0x1000, "The update area leaves less than 4 KB for the start stack")
     ASSERT(__vocoder_ram_end <= _estartstack - 0x1000, "Our vocoder leaves less than 4 KB for the start stack")
 }

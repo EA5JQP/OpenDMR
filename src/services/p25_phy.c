@@ -241,6 +241,12 @@ static bool early_skip;      // that half not read early (the reader came too la
 static uint32_t sw_changes;  // changes of FM_ADDR_SW seen since the start: early reads from the second on (after the
                              // first, once after the power-on, a quarter read early still changed)
 static uint32_t nxdn_bw = NXDN_FM_BW_VALUE; // the recording's FM_BANDWIDTH (afrec_start())
+// The audio clock divider, modem 0x1100001C b26:16: 0x600 for 8 kHz; a quarter of it records at 32 kHz (M17Forge,
+// docs/spec/modem-hrc7000.md 10.5)
+#define AUDIO_DIV      (*(volatile uint32_t *)(MODEM_REG_BASE + 0x001C))
+#define AUDIO_DIV_MASK (0x7FFu << 16)
+#define AUDIO_DIV_WIDE (0x180u << 16)
+static uint32_t saved_div; // 0: not changed
 volatile uint32_t afrec_rewrites; // WORK_MODE / FM_BANDWIDTH found changed and put back
 volatile uint32_t afrec_early_late; // early reads given up: the reader came too late (a change of FM_ADDR_SW missed?)
 volatile uint32_t afrec_early = 1; // not 0: the first quarter of a half read while the modem writes the second (tests)
@@ -268,8 +274,13 @@ bool afrec_start(uint32_t bw, bool parts)
     active = true; // the DMR interrupt handlers stand aside from here (dmr.c)
     p25_phy_work_mode = NXDN_FM_WORK_MODE; // dmr_sound.c send() keeps it
     *WORK_MODE = NXDN_FM_WORK_MODE;
-    nxdn_bw = bw;
-    NXDN_FM_BW = bw;
+    nxdn_bw = bw & 0xFF;
+    NXDN_FM_BW = nxdn_bw;
+    saved_div = 0;
+    if (bw & AFREC_WIDE) {
+        saved_div = AUDIO_DIV;
+        AUDIO_DIV = (saved_div & ~AUDIO_DIV_MASK) | AUDIO_DIV_WIDE;
+    }
     NXDN_FM_DEV = 0x40A25;
     nxdn_last_sw = NXDN_FM_ADDR_SW & 3;
     early_done = false;
@@ -284,6 +295,10 @@ void afrec_stop(void)
 {
     if (!active) {
         return;
+    }
+    if (saved_div) {
+        AUDIO_DIV = saved_div;
+        saved_div = 0;
     }
     *WORK_MODE = nxdn_saved_wm;
     NXDN_FM_BW = nxdn_saved_bw;
@@ -340,7 +355,7 @@ int afrec_read(int16_t out[256], bool *half_end)
             parts_n = avail;
             return got;
         }
-        if ((sw_changes < 2) || early_done || early_skip || !afrec_early || (since < EARLY_US)) {
+        if ((sw_changes < 2) || early_done || early_skip || !afrec_early || saved_div || (since < EARLY_US)) {
             return 0;
         }
         if (since >= LATE_US) {

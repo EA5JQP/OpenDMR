@@ -128,6 +128,8 @@ typedef struct {
 
 // not_in_codeplug_flag: the channel only received to tell its digital mode (ident_radio.c, mode DMR for the RF set-up)
 #define CODEPLUG_IDENTIFY 0x80
+// ... or as a TETRA carrier (tetra_radio.c, the same way)
+#define CODEPLUG_TETRA 0x40
 
 // P25 channels (and VFOs): the NAC, 12 bits, in the bytes DMR's colour code and the unused one hold (P25 has no colour
 // code): low 8 bits in tx_colour, high 4 in unused2 with 0xA0 over them (0x00 / 0xFF from the CPS: not set, 293)

@@ -95,6 +95,7 @@ typedef struct {
     bool dmrs_running;             // the DMR receiver in software runs (dmr_soft.c)
     bool ssbs_running;             // USB / LSB received through the CPU (ssb_radio.c)
     bool ident_running;            // the mode identification receiver runs (ident_radio.c)
+    bool tetra_running;            // the TETRA monitor runs (tetra_radio.c)
     volatile bool is_transmitting;
     // The backend of each kind of transmission: the PTT's is the channel's (apply_channel(), never while
     // transmitting), the beacon's and the data burst's set once (radio_init())

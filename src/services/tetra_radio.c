@@ -1,0 +1,132 @@
+/*
+ * Copyright (C) 2026 Junqiang Shi, VA3BPF / BG8AM
+ *
+ * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+ * following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+ *    disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+ *    following disclaimer in the documentation and/or other materials provided with the distribution.
+ *
+ * 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+ *    products derived from this software without specific prior written permission.
+ *
+ * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden without the written
+ *    permission of the copyright holder. This includes, without limitation, incorporation in a commercial product or
+ *    incorporation into a product or project which allows commercial use.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDER AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+ * INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+ * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+// OpenDMR, service: TETRA monitor (tetra_radio.h).
+#include <string.h>
+
+#include "FreeRTOS.h"
+#include "task.h"
+#include "systime.h"
+#include "trx_spi.h"
+#include "vocoder.h"
+#include "p25_phy.h"
+#include "afrx.h"
+#include "tetra_radio.h"
+
+#define HALF_US 8000 // 256 samples at 32 kHz
+
+static tetra_rx rx __attribute__((section(".tetra_bss"))); // in the overlay's RAM while running
+static tetra_radio_state state;
+static uint32_t first_us, first_halves;
+// over the cable: [0] halves, [1] lost, [2] the longest a half took (us), [3] all of them summed (us),
+// [4] training sequences, [5] synchronization messages, [6] SYSINFO
+volatile uint32_t tetra_debug[7];
+static volatile uint32_t halves, busy_max, busy_sum;
+
+static void rx_init(void)
+{
+    tetra_rx_init(&rx);
+}
+
+static void samples(int16_t *x, int n)
+{
+    tetra_rx_samples(&rx, x, n);
+}
+
+static void poll(void)
+{
+    uint32_t now = systime_get_us(), n = halves, lost = state.lost;
+
+    if (n < 2) {
+        first_us = now;
+        first_halves = n;
+    } else if (now - first_us >= 1000000) { // a second's halves counted against the time
+        uint32_t due = (now - first_us) / HALF_US, got = n - first_halves;
+
+        lost += due > got + 1 ? due - got - 1 : 0;
+        first_us = now;
+        first_halves = n;
+    }
+    taskENTER_CRITICAL();
+    state.found = rx.result;
+    state.halves = n;
+    state.lost = lost;
+    state.busy_us_max = busy_max;
+    state.busy_us_sum = busy_sum;
+    taskEXIT_CRITICAL();
+    tetra_debug[0] = n;
+    tetra_debug[1] = lost;
+    tetra_debug[2] = busy_max;
+    tetra_debug[3] = busy_sum;
+    tetra_debug[4] = rx.result.syncs;
+    tetra_debug[5] = rx.result.bsch;
+    tetra_debug[6] = rx.result.sysinfo;
+}
+
+static const afrx_ops_t ops = {
+    .bw = AFREC_BW_FLAT | AFREC_WIDE,
+    .overlay = OVERLAY_IDENT, // no code, only the RAM
+    .rx_init = rx_init,
+    .samples = samples,
+    .poll = poll,
+    .stats = {.halves = &halves, .busy_us_max = &busy_max, .busy_us_sum = &busy_sum},
+};
+
+void tetra_radio_start(void)
+{
+    // the FD6818 as the DMR receive has it, with the widest filters: a TETRA carrier takes 25 kHz (M17Forge,
+    // docs/spec/modem-hrc7000.md 10.5). The next tune writes the chip's tables again
+    static const struct {
+        uint8_t reg;
+        uint16_t value;
+    } wide[] = {{0x50, 0xBB20}, {0x48, 0xBBBF},          {0x7E, 0x303F},
+                {0x2B, 0x0700}, {0x43, 0x4048 | 0x7E20}, {0x47, 0x6140}};
+
+    taskENTER_CRITICAL();
+    memset(&state, 0, sizeof(state));
+    taskEXIT_CRITICAL();
+    halves = busy_max = busy_sum = 0;
+    for (unsigned i = 0; i < sizeof(wide) / sizeof(wide[0]); i++) {
+        trx_spi_write(wide[i].reg, wide[i].value);
+    }
+    (void)afrx_start(&ops);
+}
+
+void tetra_radio_stop(void)
+{
+    if (afrx_running(&ops)) {
+        afrx_stop();
+    }
+}
+
+void tetra_radio_get(tetra_radio_state *out)
+{
+    taskENTER_CRITICAL();
+    *out = state;
+    taskEXIT_CRITICAL();
+}
