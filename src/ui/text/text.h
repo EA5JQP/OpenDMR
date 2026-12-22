@@ -600,6 +600,8 @@ typedef enum {
     TEXT_SSTV_NO_IMAGE,
     TEXT_SSTV_SENT,
     TEXT_SSTV_NOT_SENT,
+    TEXT_SSTV_CLEAR,
+    TEXT_SSTV_DELETED,
     TEXT_COUNT
 } text_id_t;
 
