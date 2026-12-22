@@ -44,6 +44,8 @@
 #define TETRA_BSCH_BITS 60  // its message
 #define TETRA_HD_BITS   216 // a half slot block: block 2 of a synchronization burst starts 68 bits after the sequence
 #define TETRA_K1_MAX    268 // the longest block's message (SCH/F)
+#define TETRA_BB_BITS   30  // the broadcast block of every downlink slot: the access assignment (AACH)
+#define TETRA_AACH_BITS 14  // its message
 
 typedef struct {
     uint16_t mcc, mnc;
@@ -78,5 +80,10 @@ uint32_t tetra_colour(uint16_t mcc, uint16_t mnc, uint8_t colour_code);
 
 // A half slot block to the cell's SYSINFO: 1; 0: the block holds something else; -1: the CRC failed
 int tetra_sysinfo_decode(const int8_t soft[TETRA_HD_BITS], uint32_t colour, tetra_cell_info *info);
+
+// The access assignment (21.4.7.2): header in bits 13..12, field 1 in 11..6, field 2 in 5..0. Its code corrects but
+// has no CRC: the number of bits corrected (up to 3), -1: more are wrong. Noise passes 1 time in 14
+int tetra_aach_decode(const int8_t soft[TETRA_BB_BITS], uint32_t colour, uint16_t *message);
+void tetra_aach_encode(uint16_t message, uint32_t colour, uint8_t out[TETRA_BB_BITS]);
 
 #endif

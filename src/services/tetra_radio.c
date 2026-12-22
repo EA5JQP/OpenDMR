@@ -55,8 +55,8 @@ static tetra_radio_state state;
 static uint32_t first_us, first_halves;
 // over the cable: [0] halves, [1] lost, [2] the longest a half took (us), [3] all of them summed (us),
 // [4] training sequences, [5] synchronization messages, [6] SYSINFO, [7] bursts dropped, [8] the decoder's stack
-// never used (words)
-volatile uint32_t tetra_debug[9];
+// never used (words), [9] timeslots followed, [10] access assignments, [11 - 14] the timeslots' usage
+volatile uint32_t tetra_debug[15];
 static volatile uint32_t halves, busy_max, busy_sum;
 
 static void decode_task(void *arg)
@@ -68,7 +68,9 @@ static void decode_task(void *arg)
         if (!stopping && rx.ready) {
             tetra_rx_result r = found;
 
-            tetra_burst_decode(&rx.burst, &r);
+            if (tetra_burst_decode(&rx.burst, &r)) {
+                tetra_rx_anchor(&rx, rx.burst.point, &r.sync);
+            }
             taskENTER_CRITICAL();
             found = r;
             taskEXIT_CRITICAL();
@@ -110,6 +112,9 @@ static void poll(void)
     state.found = found;
     state.syncs = rx.syncs;
     state.dropped = rx.dropped;
+    state.slots = rx.slots;
+    state.aach = rx.aach;
+    memcpy(state.usage, rx.usage, sizeof(state.usage));
     state.halves = n;
     state.lost = lost;
     state.busy_us_max = busy_max;
@@ -123,6 +128,11 @@ static void poll(void)
     tetra_debug[5] = found.bsch;
     tetra_debug[6] = found.sysinfo;
     tetra_debug[7] = rx.dropped;
+    tetra_debug[9] = rx.slots;
+    tetra_debug[10] = rx.aach;
+    for (int i = 0; i < 4; i++) {
+        tetra_debug[11 + i] = (uint32_t)rx.usage[i];
+    }
 }
 
 static const afrx_ops_t ops = {

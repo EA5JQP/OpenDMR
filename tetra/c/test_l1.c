@@ -75,5 +75,42 @@ int main(void)
         CHECK(cell.frequency == 421850000 && cell.location_area == 102, "sysinfo fields");
         CHECK(tetra_sysinfo_decode(soft, colour ^ 1, &cell) == -1, "another cell's colour code");
     }
+    // the access assignment: every message survives 3 wrong bits; its code's words differ in 8 or more
+    {
+        uint8_t coded[TETRA_BB_BITS], zero[TETRA_BB_BITS];
+        int8_t soft[TETRA_BB_BITS];
+        uint16_t out = 0;
+        int least = 99, good = 0, noise = 0;
+        tetra_aach_encode(0, 0, zero);
+        for (int m = 0; m < 16384; m++) {
+            int weight = 0;
+            tetra_aach_encode((uint16_t)m, 0, coded);
+            for (int i = 0; i < TETRA_BB_BITS; i++) {
+                weight += coded[i] != zero[i];
+            }
+            if (m && weight < least) {
+                least = weight;
+            }
+        }
+        CHECK(least == 8, "AACH code distance");
+        for (int n = 0; n < 2000; n++) {
+            uint16_t in = rand() & 0x3FFF;
+            tetra_aach_encode(in, 0x1234, coded);
+            for (int i = 0; i < TETRA_BB_BITS; i++) {
+                soft[i] = coded[i] ? 100 : -100;
+            }
+            for (int e = 0; e < n % 4; e++) {
+                int i = (n * 7 + e * 11) % TETRA_BB_BITS;
+                soft[i] = (int8_t)-soft[i];
+            }
+            good += tetra_aach_decode(soft, 0x1234, &out) == n % 4 && out == in;
+            for (int i = 0; i < TETRA_BB_BITS; i++) {
+                soft[i] = rand() % 201 - 100;
+            }
+            noise += tetra_aach_decode(soft, 0x1234, &out) >= 0;
+        }
+        printf("AACH: %d of 2000 with up to 3 errors decoded, noise accepted %d\n", good, noise);
+        CHECK(good == 2000, "AACH");
+    }
     return failed != 0;
 }

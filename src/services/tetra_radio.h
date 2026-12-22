@@ -37,6 +37,8 @@
 typedef struct {
     tetra_rx_result found;
     uint32_t syncs, dropped; // bursts found; of them not decoded, the decoder busy
+    uint32_t slots, aach; // timeslots followed, access assignments read
+    int16_t usage[4];     // TETRA_USE_...
     uint32_t halves;      // of 8 ms, read
     uint32_t lost;        // ... and gone by unread
     uint32_t busy_us_max; // the longest a half took

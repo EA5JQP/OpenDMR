@@ -113,6 +113,24 @@ static void draw(void)
 
     snprintf(value, sizeof(value), "%lu%%  lost %lu", (unsigned long)load, (unsigned long)s.lost);
     row(4, "CPU", value);
+    // the four timeslots: CC common control, AC assigned, -- free, T and its usage marker
+    int n = 0;
+
+    for (int i = 0; i < 4; i++) {
+        int use = s.found.have_sync ? s.usage[i] : TETRA_USE_UNKNOWN;
+        const char *name = use == TETRA_USE_UNKNOWN    ? "?"
+                           : use == TETRA_USE_FREE     ? "--"
+                           : use == TETRA_USE_ASSIGNED ? "AC"
+                           : use <= 3                  ? "CC"
+                                                       : NULL;
+
+        if (name) {
+            n += snprintf(value + n, sizeof(value) - (size_t)n, "%s%s", i ? " " : "", name);
+        } else {
+            n += snprintf(value + n, sizeof(value) - (size_t)n, "%sT%d", i ? " " : "", use);
+        }
+    }
+    row(5, "Slots", value);
     bars_draw_keys(NULL, text(TEXT_UI_BACK));
 }
 

@@ -11,7 +11,7 @@ int main(int argc, char **argv)
 {
     static tetra_rx rx;
     static tetra_rx_result result;
-    uint32_t syncs = 0, bsch = 0, sysinfo = 0;
+    uint32_t syncs = 0, bsch = 0, sysinfo = 0, slots = 0, aach = 0;
 
     for (int i = 1; i < argc; i++) {
         FILE *f = fopen(argv[i], "rb");
@@ -27,11 +27,22 @@ int main(int argc, char **argv)
         while ((n = fread(x, 2, 256, f)) > 0) {
             tetra_rx_samples(&rx, x, (int)n);
             if (rx.ready) {
-                tetra_burst_decode(&rx.burst, &result);
+                if (tetra_burst_decode(&rx.burst, &result)) {
+                    tetra_rx_anchor(&rx, rx.burst.point, &result.sync);
+                }
                 rx.ready = 0;
             }
         }
         fclose(f);
+        slots += rx.slots;
+        aach += rx.aach;
+        if (rx.slots) {
+            printf("%s: %u timeslots, %u read; usage", argv[i], (unsigned)rx.slots, (unsigned)rx.aach);
+            for (int k = 0; k < 4; k++) {
+                printf(" %d", rx.usage[k]);
+            }
+            printf("\n");
+        }
         syncs += rx.syncs;
         bsch += result.bsch;
         sysinfo += result.sysinfo;
@@ -46,5 +57,6 @@ int main(int argc, char **argv)
     }
     printf("%u training sequences, %u synchronization messages, %u SYSINFO\n", (unsigned)syncs, (unsigned)bsch,
            (unsigned)sysinfo);
+    printf("%u timeslots with their training sequence, %u access assignments\n", (unsigned)slots, (unsigned)aach);
     return 0;
 }

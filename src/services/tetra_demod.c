@@ -49,6 +49,18 @@
 #define BB_STEPS  15
 #define BKN2_STEPS (TETRA_HD_BITS / 2)
 #define BKN2_FROM (STS_STEPS + BB_STEPS) // symbols from the sequence's first (table 9.9)
+// The symbols of a timeslot from where a synchronization burst's sequence would start (the continuous downlink bursts,
+// 9.4.4.2.5 and table 9.9): a normal burst's broadcast block is 7 symbols, its training sequence 11, then 8 more; a
+// synchronization burst's is 15
+#define SLOT       (255 * SYMBOL)
+#define NTS_STEPS  11
+#define NTS_AT     15
+#define BB1_AT     8
+#define BB1_STEPS  7
+#define BB2_AT     26
+#define BB2_STEPS  8
+#define TETRA_LOST 144 // slots without a synchronization message before they are given up (2 s)
+#define NTS_LIMIT  2300u // a training sequence there: root mean square error under this (noise: ~5000)
 #define LIMIT     (STS_STEPS * 2200u * 2200u) // a loose limit (weak signals): the CRCs tell
 
 // The receive equalizer for the HR_C7000's discriminator path at 32 kHz, Q14, the newest sample's first: M17Forge's
@@ -58,12 +70,31 @@ static const int16_t TAPS[TETRA_FIR] = {691, -2510, 4512, -4832, 2921,  3821, -1
 
 // (9.11) as phase steps in eighths of a turn (table 5.1: 00: 1, 01: 3, 11: -3, 10: -1), and their signs
 static const int8_t STS_STEP[STS_STEPS] = {-3, 1, 1, 3, -1, 3, -3, 1, -3, -1, -1, 3, -3, 1, 1, 3, -1, 3, -3};
+// (9.4.4.3.2) training sequences 1 and 2 of the normal bursts, as phase steps
+static const int8_t NTS_STEP[2][NTS_STEPS] = {{-3, 3, 1, 1, -3, -1, -1, 3, -3, 3, 1},
+                                              {3, -3, -1, -1, 3, 1, 1, -3, 3, -3, -1}};
 #define STS_SIGNS 0x45745u // bit 0 the last step's sign
 
 void tetra_rx_init(tetra_rx *rx)
 {
     memset(rx, 0, sizeof(*rx));
     rx->best_metric = UINT32_MAX;
+    rx->unanchored = TETRA_LOST;
+    for (int i = 0; i < 4; i++) {
+        rx->usage[i] = rx->seen[i] = TETRA_USE_UNKNOWN;
+    }
+}
+
+void tetra_rx_anchor(tetra_rx *rx, uint32_t point, const tetra_sync_info *sync)
+{
+    rx->anchor.set = 0;
+    __asm__ volatile("" ::: "memory");
+    rx->anchor.point = point;
+    rx->anchor.colour = tetra_colour(sync->mcc, sync->mnc, sync->colour_code);
+    rx->anchor.slot = (uint8_t)(sync->timeslot - 1);
+    rx->anchor.frame = sync->frame;
+    __asm__ volatile("" ::: "memory");
+    rx->anchor.set = 1;
 }
 
 static int32_t wrap(int32_t d, int32_t turn)
@@ -94,6 +125,18 @@ static int32_t step_at(const tetra_rx *rx, uint32_t at, int32_t offset)
     return wrap(d - offset, 8 * EIGHTH);
 }
 
+static void soft_symbol(int32_t d, int8_t *soft)
+{
+    int32_t size = d < 0 ? -d : d;
+    int32_t back = -d;
+
+    if (size > 2 * EIGHTH) { // past a quarter turn: nearer half a turn, less sure of the direction
+        back = d < 0 ? 4 * EIGHTH - size : -(4 * EIGHTH - size);
+    }
+    soft[0] = (int8_t)(back / 40);
+    soft[1] = (int8_t)((size - 2 * EIGHTH) / 40);
+}
+
 // The soft bits of count symbols, the first one ending at grid point first: a dibit's first bit is 1 for a step
 // backwards, its second for more than a quarter turn
 static void soft_bits(const tetra_rx *rx, uint32_t first, int count, int32_t offset, int8_t *soft)
@@ -108,15 +151,7 @@ static void soft_bits(const tetra_rx *rx, uint32_t first, int count, int32_t off
     }
     offset += sum / count;
     for (int k = 0; k < count; k++) {
-        int32_t d = step_at(rx, first + (uint32_t)k * SYMBOL, offset);
-        int32_t size = d < 0 ? -d : d;
-        int32_t back = -d;
-
-        if (size > 2 * EIGHTH) { // past a quarter turn: nearer half a turn, less sure of the direction
-            back = d < 0 ? 4 * EIGHTH - size : -(4 * EIGHTH - size);
-        }
-        soft[2 * k] = (int8_t)(back / 40);
-        soft[2 * k + 1] = (int8_t)((size - 2 * EIGHTH) / 40);
+        soft_symbol(step_at(rx, first + (uint32_t)k * SYMBOL, offset), &soft[2 * k]);
     }
 }
 
@@ -138,25 +173,129 @@ static void take(tetra_rx *rx)
         soft_bits(rx, at - SB1_STEPS * SYMBOL, SB1_STEPS, rx->best_offset, rx->burst.sb1[i]);
         soft_bits(rx, at + BKN2_FROM * SYMBOL, BKN2_STEPS, rx->best_offset, rx->burst.bkn2[i]);
     }
+    rx->burst.point = first;
     __asm__ volatile("" ::: "memory"); // the bits there before the flag
     rx->ready = 1;
 }
 
-void tetra_burst_decode(const tetra_burst *burst, tetra_rx_result *result)
+// How far count symbols from grid point first (their ends) are from a training sequence: the mean square, the offset
+// between taken out and given
+static uint32_t distance(const tetra_rx *rx, uint32_t first, const int8_t *steps, int count, int32_t *offset)
+{
+    int32_t error[STS_STEPS], sum = 0;
+    uint32_t metric = 0;
+
+    for (int k = 0; k < count; k++) {
+        error[k] = wrap(step_at(rx, first + (uint32_t)k * SYMBOL, 0) - steps[k] * EIGHTH, 8 * EIGHTH);
+        sum += error[k];
+    }
+    sum /= count;
+    for (int k = 0; k < count; k++) {
+        int32_t e = wrap(error[k] - sum, 8 * EIGHTH);
+
+        metric += (uint32_t)(e * e);
+    }
+    *offset = sum;
+    return metric / (uint32_t)count;
+}
+
+// The timeslot at rx->next_slot: which burst it is, by its training sequence, then its access assignment. The timing
+// follows the sequence a grid point a slot
+static void slot(tetra_rx *rx)
+{
+    static const int8_t NEAR[] = {0, -2, 2};
+    uint32_t best = NTS_LIMIT * NTS_LIMIT, at = rx->next_slot;
+    int32_t offset = 0;
+    int kind = -1, move = 0;
+
+    for (unsigned n = 0; n < sizeof(NEAR); n++) {
+        for (int k = 0; k < 3; k++) { // normal 1, normal 2, synchronization
+            int32_t off;
+            uint32_t first = at + (uint32_t)NEAR[n] + (k < 2 ? NTS_AT * SYMBOL : 0);
+            uint32_t m = distance(rx, first, k < 2 ? NTS_STEP[k] : STS_STEP, k < 2 ? NTS_STEPS : STS_STEPS, &off);
+
+            if (m < best) {
+                best = m;
+                offset = off;
+                kind = k;
+                move = NEAR[n];
+            }
+        }
+    }
+    if (kind >= 0) {
+        int8_t soft[TETRA_BB_BITS];
+        uint16_t message;
+
+        at += (uint32_t)move;
+        for (int k = 0; k < TETRA_BB_BITS / 2; k++) {
+            uint32_t symbol = kind == 2 ? (uint32_t)(STS_STEPS + k)
+                                        : (uint32_t)(k < BB1_STEPS ? BB1_AT + k : BB2_AT + k - BB1_STEPS);
+
+            soft_symbol(step_at(rx, at + symbol * SYMBOL, offset), &soft[2 * k]);
+        }
+        rx->slots++;
+        if (tetra_aach_decode(soft, rx->colour, &message) >= 0) {
+            rx->aach++;
+            if (rx->frame != 18) { // header 00: common control; else field 1 is the downlink usage marker
+                int16_t use = (int16_t)((message >> 12) ? (message >> 6) & 63 : TETRA_USE_COMMON);
+
+                if (use == rx->seen[rx->slot]) { // no CRC: shown once two readings in a row agree
+                    rx->usage[rx->slot] = use;
+                }
+                rx->seen[rx->slot] = use;
+            }
+        }
+        rx->next_slot += (uint32_t)(move / 2); // half of it: noise moves it less
+    }
+    rx->next_slot += SLOT;
+    if (++rx->slot == 4) {
+        rx->slot = 0;
+        rx->frame = (uint8_t)(rx->frame % 18 + 1);
+    }
+    rx->unanchored++;
+}
+
+// A new anchor taken, moved on to the first slot still to come
+static void follow(tetra_rx *rx)
+{
+    if (rx->anchor.set) {
+        rx->next_slot = rx->anchor.point;
+        rx->colour = rx->anchor.colour;
+        rx->slot = rx->anchor.slot;
+        rx->frame = rx->anchor.frame;
+        rx->anchor.set = 0;
+        rx->unanchored = 0;
+        while ((int32_t)(rx->point - rx->next_slot) > 40 * SYMBOL) {
+            rx->next_slot += SLOT;
+            if (++rx->slot == 4) {
+                rx->slot = 0;
+                rx->frame = (uint8_t)(rx->frame % 18 + 1);
+            }
+        }
+    }
+    // all its symbols in: the last ends 33 symbols after the start
+    while (rx->unanchored < TETRA_LOST && (int32_t)(rx->point - rx->next_slot) > 34 * SYMBOL) {
+        slot(rx);
+    }
+}
+
+bool tetra_burst_decode(const tetra_burst *burst, tetra_rx_result *result)
 {
     tetra_sync_info sync;
     tetra_cell_info cell;
+    bool synced = false;
 
     for (int i = 0; i < TETRA_TRIES; i++) {
         if (tetra_bsch_decode(burst->sb1[i], &sync)) {
             result->sync = sync;
             result->have_sync = true;
             result->bsch++;
+            synced = true;
             break;
         }
     }
     if (!result->have_sync) { // block 2 needs the cell's colour code
-        return;
+        return false;
     }
     uint32_t colour = tetra_colour(result->sync.mcc, result->sync.mnc, result->sync.colour_code);
 
@@ -172,6 +311,7 @@ void tetra_burst_decode(const tetra_burst *burst, tetra_rx_result *result)
             break;
         }
     }
+    return synced;
 }
 
 // A timing whose last 19 steps look like the sequence: how far they are from it, the offset between taken out
@@ -265,5 +405,6 @@ HOT void tetra_rx_samples(tetra_rx *rx, const int16_t *x, int n)
             take(rx);
             rx->best_metric = UINT32_MAX;
         }
+        follow(rx);
     }
 }

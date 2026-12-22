@@ -47,8 +47,13 @@ def put(out, at, n, value):
         out[at + i] = (value >> (n - 1 - i)) & 1
 
 
+# the access assignments sent, timeslots 1 - 4 (21.4.7.2): common control; traffic, marker 5; unallocated; marker 9
+AACH = [0, 1 << 12 | 5 << 6 | 5, 1 << 12, 1 << 12 | 9 << 6 | 9]
+
+
 def coded_blocks(freq):
-    """synchronization block 1 and block 2: the test cell's SYNC and SYSINFO, encoded by the firmware's tetra_l1.c"""
+    """for each slot: synchronization block 1, block 2 and the broadcast block, the test cell's SYNC, SYSINFO and
+    ACCESS-ASSIGN encoded by the firmware's tetra_l1.c"""
     import ctypes
     import os
     import subprocess
@@ -59,7 +64,6 @@ def coded_blocks(freq):
     offset, hz = next((code, o) for code, o in enumerate((0, 6250, -6250, 12500)) if (round(freq) - o) % 25000 == 0)
     sync = np.zeros(60, np.uint8)  # table 21.76, then D-MLE-SYNC (table 18.17)
     put(sync, 4, 6, 1)  # colour code; timeslot 1, frame and multiframe 1
-    put(sync, 12, 5, 1)
     put(sync, 17, 6, 1)
     put(sync, 31, 10, 1)  # MCC
     put(sync, 41, 14, 1)  # MNC
@@ -81,7 +85,16 @@ def coded_blocks(freq):
                                    ctypes.c_uint32(colour), out.ctypes.data_as(ctypes.c_void_p))
             return list(out)
 
-        return encode(sync, 120, 11, 0), encode(cell, 216, 101, lib.tetra_colour(1, 1, 1))
+        colour = lib.tetra_colour(1, 1, 1)
+        slots = []
+        for slot in range(SLOTS):
+            put(sync, 10, 2, slot % 4)  # timeslot and frame as the slot has them
+            put(sync, 12, 5, 1 + slot // 4)
+            bb = np.zeros(30, np.uint8)
+            lib.tetra_aach_encode(ctypes.c_uint16(AACH[slot % 4]), ctypes.c_uint32(colour),
+                                  bb.ctypes.data_as(ctypes.c_void_p))
+            slots.append((encode(sync, 120, 11, 0), encode(cell, 216, 101, colour), list(bb)))
+        return slots
 
 
 def cycle_bits(seed, coded=None, sync_slots=1):
@@ -93,11 +106,13 @@ def cycle_bits(seed, coded=None, sync_slots=1):
     head, tail = NTS3[10:], NTS3[:10]
     out = []
     for slot in range(SLOTS):
+        sb1, block2, bb = coded[slot] if coded else (None, None, None)
         if slot % (SLOTS // sync_slots) == 0:
-            sb1, block2 = coded or (data(120), None)
-            out += head + data(2) + FCF + sb1 + STS + data(30) + (block2 or data(216)) + data(2) + tail
+            out += (head + data(2) + FCF + (sb1 or data(120)) + STS + (bb or data(30)) + (block2 or data(216)) +
+                    data(2) + tail)
         else:
-            out += head + data(2) + data(216) + data(14) + NTS1 + data(16) + data(216) + data(2) + tail
+            out += (head + data(2) + data(216) + (bb[:14] if bb else data(14)) + NTS1 +
+                    (bb[14:] if bb else data(16)) + data(216) + data(2) + tail)
         assert len(out) == 510 * (slot + 1)
     # the phase must come round to where it began, or the repeated buffer jumps: the last burst's phase adjustment
     at = len(out) - 12

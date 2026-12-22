@@ -278,3 +278,81 @@ int tetra_sysinfo_decode(const int8_t soft[TETRA_HD_BITS], uint32_t colour, tetr
     info->services = (uint16_t)field(bits, &at, 12);
     return 1;
 }
+
+// 8.2.3.2: the (30, 14) shortened Reed-Muller code's parity bits for each message bit, the first bit's row first; in a
+// row bit 15 is type-2 bit 15
+static const uint16_t AACH_ROWS[TETRA_AACH_BITS] = {0x9B60, 0x2DE0, 0xFC20, 0xE03C, 0x983A, 0x5436, 0x2C2E, 0xFFDF, 0x8339, 0x42B5, 0x21AD, 0x1273, 0x096B, 0x04E7};
+
+static uint32_t aach_parity(uint32_t message)
+{
+    uint32_t p = 0;
+
+    for (int i = 0; i < TETRA_AACH_BITS; i++) {
+        if (message & (1u << (TETRA_AACH_BITS - 1 - i))) {
+            p ^= AACH_ROWS[i];
+        }
+    }
+    return p;
+}
+
+void tetra_aach_encode(uint16_t message, uint32_t colour, uint8_t out[TETRA_BB_BITS])
+{
+    uint32_t word = ((uint32_t)message << 16) | aach_parity(message), history = colour | 0xC0000000u;
+
+    for (int i = 0; i < TETRA_BB_BITS; i++) {
+        out[i] = (uint8_t)(((word >> (TETRA_BB_BITS - 1 - i)) & 1) ^ scramble_bit(&history));
+    }
+}
+
+// The message flips tried (up to 3), the parity bits then follow: the combination whose flipped bits were the least sure
+int tetra_aach_decode(const int8_t soft[TETRA_BB_BITS], uint32_t colour, uint16_t *message)
+{
+    uint8_t sure[TETRA_BB_BITS];
+    uint32_t word = 0, history = colour | 0xC0000000u;
+    uint32_t best = UINT32_MAX;
+    int best_flips = -1;
+
+    for (int i = 0; i < TETRA_BB_BITS; i++) {
+        int v = soft[i] < -127 ? -127 : soft[i];
+
+        v = scramble_bit(&history) ? -v : v;
+        word = (word << 1) | (v > 0);
+        sure[i] = (uint8_t)((v < 0 ? -v : v) + 1);
+    }
+    uint32_t got = word >> 16, syndrome = aach_parity(got) ^ (word & 0xFFFF);
+
+    // i < j < k of the message bits to flip, TETRA_AACH_BITS: none
+    for (int i = 0; i <= TETRA_AACH_BITS; i++) {
+        for (int j = i < TETRA_AACH_BITS ? i + 1 : i; j <= TETRA_AACH_BITS; j++) {
+            for (int k = j < TETRA_AACH_BITS ? j + 1 : j; k <= TETRA_AACH_BITS; k++) {
+                const int at[3] = {i, j, k};
+                uint32_t flip = 0, p = syndrome, cost = 0;
+                int flips = 0;
+
+                for (int n = 0; n < 3; n++) {
+                    if (at[n] < TETRA_AACH_BITS) {
+                        flip |= 1u << (TETRA_AACH_BITS - 1 - at[n]);
+                        p ^= AACH_ROWS[at[n]];
+                        cost += sure[at[n]];
+                        flips++;
+                    }
+                    if (k == TETRA_AACH_BITS && j == TETRA_AACH_BITS && i == TETRA_AACH_BITS) {
+                        break;
+                    }
+                }
+                for (int b = 0; p; b++, p >>= 1) { // the parity bits wrong: bit b is type-2 bit 30 - b
+                    if (p & 1) {
+                        cost += sure[TETRA_BB_BITS - 1 - b];
+                        flips++;
+                    }
+                }
+                if (flips <= 3 && cost < best) {
+                    best = cost;
+                    best_flips = flips;
+                    *message = (uint16_t)(got ^ flip);
+                }
+            }
+        }
+    }
+    return best_flips;
+}

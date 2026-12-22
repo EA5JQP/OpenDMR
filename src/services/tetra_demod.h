@@ -51,7 +51,14 @@
 typedef struct {
     int8_t sb1[TETRA_TRIES][TETRA_SB1_BITS];
     int8_t bkn2[TETRA_TRIES][TETRA_HD_BITS];
+    uint32_t point; // where its training sequence starts, for tetra_rx_anchor()
 } tetra_burst;
+
+// What a timeslot of the frames 1 - 17 is carrying, from its access assignment (21.4.7.2): the downlink usage
+#define TETRA_USE_UNKNOWN  (-1)
+#define TETRA_USE_FREE     0 // unallocated
+#define TETRA_USE_ASSIGNED 1 // assigned control
+#define TETRA_USE_COMMON   2 // common control (3: common and assigned), 4 up: traffic, its usage marker
 
 typedef struct {
     uint32_t bsch;     // bursts with their synchronization message decoded
@@ -74,13 +81,28 @@ typedef struct {
     uint32_t syncs;   // synchronization training sequences found
     uint32_t dropped; // ... not taken: the one before still being decoded
     volatile uint32_t ready; // burst holds one, to be decoded and then cleared
+    struct {
+        uint32_t point, colour;
+        uint8_t slot, frame;
+        volatile uint8_t set; // for the search to take
+    } anchor;
     tetra_burst burst;
+    // the timeslots followed, from the last synchronization message
+    uint32_t next_slot;   // the point the next one's training sequence would start if it were a synchronization burst
+    uint32_t colour;
+    uint8_t slot, frame;  // that one's: timeslot 0 - 3, frame 1 - 18
+    uint16_t unanchored;  // slots since the last synchronization message; TETRA_LOST and up: none followed
+    uint32_t slots, aach; // timeslots with their training sequence seen; ... and their access assignment read
+    int16_t usage[4];     // timeslots 1 - 4: TETRA_USE_...
+    int16_t seen[4];      // ... each one's last reading
 } tetra_rx;
 
 void tetra_rx_init(tetra_rx *rx);
 // Searches the samples; a burst complete is left in rx->burst, rx->ready set
 void tetra_rx_samples(tetra_rx *rx, const int16_t *x, int n);
 // The burst's blocks decoded into result (kept between bursts: the cell's colour code); interruptible, slow
-void tetra_burst_decode(const tetra_burst *burst, tetra_rx_result *result);
+bool tetra_burst_decode(const tetra_burst *burst, tetra_rx_result *result); // true: a new synchronization message
+// ... which then places the timeslots (from any task, between two tetra_burst_decode() at least a few ms apart)
+void tetra_rx_anchor(tetra_rx *rx, uint32_t point, const tetra_sync_info *sync);
 
 #endif
