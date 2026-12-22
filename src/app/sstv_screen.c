@@ -815,7 +815,7 @@ static bool handle_zoom(const ui_event_t *ev, bool step)
     shown_t s;
 
     if (ev->type == UI_EVENT_ROTARY) {
-        set_zoom(CLAMP(zoom + ((ev->steps > 0) ? 1 : -1), 0, ZOOMS - 1));
+        set_zoom(CLAMP(zoom + ev->steps, 0, ZOOMS - 1));
         return true;
     }
     if (!step || !rx_shown(&s)) {
