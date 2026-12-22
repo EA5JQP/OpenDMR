@@ -120,17 +120,23 @@ void bars_draw_status(const bars_status_t *data)
 
     snprintf(buffer, sizeof(buffer), "%d%%", percent);
     int32_t percent_width = font_text_width(&font_roboto17, buffer) + 8;
+    // both items when the room is there (or made by the percentage), else the first alone ("SSTV" beside the badges
+    // and the GPS pin)
+    int32_t item1_width =
+        data->item1 ? font_text_width((data->item1_bold ? &font_roboto17_bold : &font_roboto17), data->item1) : 0;
+    int32_t room = right - (30 + 6) - (gps_on ? (ICONS_WIDTH + 4) : 0) - (locked ? (16 + 4) : 0) -
+                   (data->scanning ? (ICONS_WIDTH + 4) : 0);
+    int32_t end = x + ((unread > 0) ? badge_width(unread) : 0) + ((stations > 0) ? badge_width(stations) : 0) +
+                  item1_width;
+
     if (data->item2) {
-        int32_t end =
-            x + ((unread > 0) ? badge_width(unread) : 0) + ((stations > 0) ? badge_width(stations) : 0) +
-            (data->item1
-                 ? (font_text_width((data->item1_bold ? &font_roboto17_bold : &font_roboto17), data->item1) + 10)
-                 : 0) +
-            font_text_width(&font_roboto17, data->item2);
-        int32_t room = right - (30 + 6) - (gps_on ? (ICONS_WIDTH + 4) : 0) - (locked ? (16 + 4) : 0) -
-                       (data->scanning ? (ICONS_WIDTH + 4) : 0);
-        hide_percent = (end > (room - percent_width)) && (end <= room);
+        int32_t both = end + (data->item1 ? 10 : 0) + font_text_width(&font_roboto17, data->item2);
+
+        if (both <= room) {
+            end = both;
+        }
     }
+    hide_percent = (end > (room - percent_width)) && (end <= room);
 
     icons_draw_battery(right - 30, (WIDGET_STATUS_BAR_HEIGHT - 14) / 2, percent, (low ? THEME_COLOUR_WARNING : text),
                        ((low && hide_percent) ? THEME_COLOUR_WARNING : text));
@@ -174,7 +180,7 @@ void bars_draw_status(const bars_status_t *data)
         x = font_draw_text(x, text_y, buffer, &font_roboto17_bold, FONT_ALIGN_LEFT, theme_colour(text)) + 10;
     }
 
-    if (data->item1) {
+    if (data->item1 && ((x + item1_width) <= right)) {
         x = font_draw_text(x, text_y, data->item1, (data->item1_bold ? &font_roboto17_bold : &font_roboto17),
                            FONT_ALIGN_LEFT, theme_colour(text)) +
             10;
