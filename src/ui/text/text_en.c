@@ -556,4 +556,5 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_QR_MAP_OSM] = "OpenStreetMap",
     [TEXT_QSY] = "QSY",
     [TEXT_AFRS_NO_OFFSET] = "no offset",
+    [TEXT_SCAN_ZONES] = "Scan zones",
 };

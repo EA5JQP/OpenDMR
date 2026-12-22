@@ -72,6 +72,7 @@
 #include "cps_screen.h"
 #include "security.h"
 #include "extra_options.h"
+#include "scan_zones.h"
 #include "freq_cal.h"
 #include "pin_screen.h"
 #include "lock_screen.h"
@@ -107,6 +108,7 @@ int main(void)
     debug_log_init();
     security_load();
     extra_options_load();
+    scan_zones_load();
     sms_init();
     panel_init();
     theme_init();

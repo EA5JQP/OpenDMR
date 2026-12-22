@@ -560,6 +560,7 @@ typedef enum {
     TEXT_QR_MAP_OSM,
     TEXT_QSY,
     TEXT_AFRS_NO_OFFSET,
+    TEXT_SCAN_ZONES,
     TEXT_COUNT
 } text_id_t;
 

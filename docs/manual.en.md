@@ -464,7 +464,12 @@ While transmitting:
   and the P25 talk groups locked out of trunk following (`P25 TG …`, Temp or Saved).
   The menu key on a row unlocks it, the last row unlocks them all.
 - Radio options: Scan delay (how long it stays), Scan dwell (the time on each channel / frequency), Scan mode (Hold /
-  Pause / Stop), Scan On Boot.
+  Pause / Stop), Scan On Boot, Scan zones.
+- **Scan zones**: the zones the scan of **All channels** covers. The row shows All, or how many are chosen; the menu
+  key opens the codeplug's zones, the menu key on one switches it On / Off. With some chosen, a scan started in All
+  channels visits only the channels of those zones (All Skip still skips); none chosen, it scans every channel as
+  before. A scan in any other zone stays its own. The choice is by the zones' places in the codeplug: after moving or
+  deleting zones in the CPS, check it again.
 - **Scan On Boot** on: at power on, once the channel or VFO screen the radio starts on shows (after the PIN or the
   boot screen), the radio tries to start its scan by itself, as **SK1 + ▲** would (without the error beep when
   there is nothing to scan). No boot scan with dual watch on, or when the radio starts on the FM radio. The setting takes effect
@@ -749,7 +754,7 @@ then 2: the 12th row), slower the digit is a number of its own; else ▲ ▼.
 |---|---|
 | Band Limits | Off / On (amateur bands) / CPS (as set in the CPS) |
 | Filter time | After a DMR talk group is heard, only that one is heard for this long |
-| Scan delay, Scan dwell, Scan mode, Scan On Boot | See [7](#7-scanning) |
+| Scan delay, Scan dwell, Scan mode, Scan On Boot, Scan zones | See [7](#7-scanning) |
 | Boot screen | Boot screen and boot melody at power on (off by default: straight to the main screen) |
 | VHF / 220 / UHF Squelch | Default squelch of the channels of each band (50 % on a new radio; 0 % always open, 10 % opens on a very weak signal, 60 % and above hold strong signals only, 65 to 100 % are the same tightest level) |
 | PTT latch | One press of the PTT starts transmitting, another one stops; needs the channel's TOT |
