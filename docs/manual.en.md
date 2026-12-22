@@ -928,6 +928,9 @@ with a weak one the readings spread. The correction is kept when the CPS writes 
 - Gateway: the DMR ID of the gateway that receives the LRRP reports, 222999 by default (BrandMeister's APRS gateway);
   the menu key opens the number entry.
 - QR map: the map a position's QR code opens with (GPS → Position QR code), geo: by default.
+- Station popup: how an APRS station heard is shown. Banner (default): a banner at the bottom for 10 s, any key closes it, **the menu key opens the station's page** (compass with distance and bearing, position, locator, comment). Full page: the station's page opens at once over the home screens and dual watch and stays until a key (in a menu or while transmitting it is still the banner; an open station page shows the new station).
+- Repeat beacons: After 10 min (default): a station heard again within 10 minutes is only updated in Last heard; Every one: each beacon is shown (e.g. to follow someone's position in a search).
+- Station popup and Repeat beacons are kept in the radio, not in the CPS's settings.
 - Send via, the gateway and the QR map are kept in the radio, not in the CPS's settings. Sending over DMR is still experimental: a
   gateway decoding the report hasn't been confirmed yet.
 

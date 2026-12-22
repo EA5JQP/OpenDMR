@@ -81,6 +81,7 @@
 #include "cli.h"
 #include "sms.h"
 #include "sms_screen.h"
+#include "aprs_station.h"
 #include "p25_lockouts.h"
 
 volatile unsigned long freertos_assert_line = 0;
@@ -148,6 +149,7 @@ int main(void)
     display_theme_apply(); // the settings and the clock read
     ui_set_event_hook(screen_hooks);
     sms_screen_init();
+    aprs_station_init();
     // the power-on PIN first, else the lock screen (the lock PIN), else the FM radio if it was on
     const ui_screen_t *on_top = security_boot_locked()
                                     ? &pin_screen

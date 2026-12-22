@@ -89,8 +89,9 @@ void card_draw_faded(int32_t y0, int32_t y1, int32_t radius, bool has_edge, uint
 uint16_t card_edge_dimmed(uint16_t edge);
 
 // A banner above the bottom bar (ui_notify_banner()): a white card, a blue badge with a map pin, title bold on the
-// left, right in blue on the right (whole), line dim under them; each cut to its room
-void card_banner_draw(const char *title, const char *right, const char *line);
+// left, right in blue on the right (whole), line dim under them; each cut to its room. menu: the menu key's mark at
+// the line's right end (the key does something on it)
+void card_banner_draw(const char *title, const char *right, const char *line, bool menu);
 
 // A card y .. y + h - 1 with a compass on the left, its arrow to bearing (degrees, 0 north), distance large on the
 // right and direction under it (an APRS station: aprs_station.c)

@@ -35,8 +35,12 @@
 
 #include "afrs.h"
 #include "aprs_station.h"
+#include "channel_screen.h"
 #include "codeplug.h"
 #include "dual_watch.h"
+#include "extra_options.h"
+#include "lock_screen.h"
+#include "radio.h"
 #include "last_heard.h"
 #include "last_heard_format.h"
 #include "list_screen.h"
@@ -242,6 +246,33 @@ static void draw(void)
     if (entry.talker_alias[0]) { // its comment or status
         note_card_draw(y + GAP, WIDGET_BOTTOM_BAR_TOP - GAP, entry.talker_alias);
     }
+}
+
+// An APRS station's banner (aprs_heard.c): its page, from the banner's menu key, or automatic with the popup option
+// Page: then only over the home screens (the channel, VFO and dual watch; not in a menu or while transmitting). A
+// page shown already shows the station instead.
+static bool banner_open(const char *call, bool automatic)
+{
+    const ui_screen_t *top = ui_top_screen();
+    bool home = (top == &channel_screen) || (top == &vfo_screen) || (top == &dual_watch_screen);
+
+    if (lock_screen_is_keypad_locked() || (automatic && (radio_is_transmitting() ||
+                                                         !(home || (top == &aprs_station_screen))))) {
+        return false;
+    }
+    if (top == &aprs_station_screen) {
+        strncpy(current, call, sizeof(current) - 1);
+        current[sizeof(current) - 1] = 0;
+        ui_redraw();
+    } else {
+        ui_push_titled(&aprs_station_screen, (void *)call, ICONS_APRS);
+    }
+    return true;
+}
+
+void aprs_station_init(void)
+{
+    ui_set_banner_action(banner_open);
 }
 
 const ui_screen_t aprs_station_screen = {
