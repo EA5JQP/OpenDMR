@@ -57,6 +57,10 @@
                                                     // sweeps on, the cursor picks one)
 #define EXTRA_OPTION_APRS_SOUND_OFF      (1UL << 14) // the speaker silent on the channels that receive APRS, the packets
                                                     // still decoded (#542; radio_rx.c; off: they play as FM)
+#define EXTRA_OPTION_APRS_POPUP_PAGE     (1UL << 15) // an APRS station heard opens its page over the home screens
+                                                    // (#472; aprs_station.c; off: the banner)
+#define EXTRA_OPTION_APRS_EVERY_BEACON   (1UL << 27) // each beacon heard shown (#472; off: a station again only
+                                                    // after APRS_HEARD_QUIET_MS)
 
 // Bits 16 - 23: the scan's signal threshold (scan.c), minus dBm; 0: none (the block has no byte left for it)
 #define EXTRA_OPTIONS_SCAN_THRESHOLD_SHIFT 16
