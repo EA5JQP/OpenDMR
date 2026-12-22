@@ -66,6 +66,8 @@ void trx_set_frequency(uint32_t frequency, bool wide);
 // tuned): the receiver moved without going idle, the noise and signal readings go on (trx_set_frequency() starts them
 // over: the noise at its top for 15 to 20 ms)
 void trx_tune(uint32_t frequency);
+// Transmitting FM, to a frequency a little apart (the same band): the carrier drops some 0.35 ms (a satellite's uplink)
+void trx_tune_tx(uint32_t frequency);
 void trx_receive(bool wide);  // receive on (radioSetRx(), radioSetIF())
 void trx_idle(void);          // neither receive nor transmit (the audio muted)
 // Transmit (radioSetTx()), the frequency set before: the transmit settings, then (after the baseband) transmit on

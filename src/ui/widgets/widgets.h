@@ -202,7 +202,8 @@ typedef enum {
     BARS_KEY_KNOB,       // the knob's mark
     BARS_KEY_MENU,       // the menu key (left)
     BARS_KEY_BACK,       // the back key (right)
-    BARS_KEY_ARROWS_KNOB // the arrows' mark and the knob's: the arrows lit and the knob do the same thing
+    BARS_KEY_ARROWS_KNOB, // the arrows' mark and the knob's: the arrows lit and the knob do the same thing
+    BARS_KEY_PTT          // the PTT, by name (the SSTV page: it sends the image)
 } bars_key_t;
 // The arrows lit in the arrows' mark (bars_hint_t.arrows): the others dim; none given: all lit
 #define BARS_ARROW_UP    0x01

@@ -46,6 +46,7 @@
 #include "fm_radio.h"
 #include "gps_screen.h"
 #include "satellite_screen.h"
+#include "sstv_screen.h"
 #include "calibration.h"
 #include "freq_cal_screen.h"
 #include "lock_screen.h"
@@ -445,6 +446,7 @@ enum {
     MAIN_FM_RADIO,
     MAIN_GPS,
     MAIN_SATELLITE,
+    MAIN_SSTV,
     MAIN_RADIO_INFO,
     MAIN_FIRMWARE_INFO,
     MAIN_SCAN_LOCKOUTS,
@@ -461,6 +463,7 @@ static const ui_item_t main_menu_items[MAIN_ITEMS] = {
     [MAIN_FM_RADIO] = {TEXT_FM_RADIO, ICONS_FM_RADIO, UI_ITEM_SCREEN, &fm_radio_screen, NULL},
     [MAIN_GPS] = {TEXT_GPS, ICONS_LOCATION, UI_ITEM_SCREEN, &gps_screen, NULL},
     [MAIN_SATELLITE] = {TEXT_SATELLITE, ICONS_SATELLITE, UI_ITEM_SCREEN, &satellite_screen, NULL},
+    [MAIN_SSTV] = {TEXT_SSTV, ICONS_IMAGE, UI_ITEM_SCREEN, &sstv_screen, NULL},
     [MAIN_RADIO_INFO] = {TEXT_RADIO_INFO, ICONS_RADIO_INFO, UI_ITEM_SCREEN, &radio_info_screen, NULL},
     [MAIN_FIRMWARE_INFO] = {TEXT_FIRMWARE_INFO, ICONS_INFO, UI_ITEM_SCREEN, &firmware_info_screen, NULL},
     [MAIN_SCAN_LOCKOUTS] = {TEXT_SCAN_LOCKOUTS, ICONS_SCAN, UI_ITEM_SCREEN, &pick_list_screen, (void *)&lockouts_list},

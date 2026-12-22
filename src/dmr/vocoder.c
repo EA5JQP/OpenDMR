@@ -135,6 +135,8 @@ void overlay_use(int which)
         overlay = OVERLAY_APRS; // nothing to load: the RAM is the APRS receiver's (its state set up by itself)
     } else if (which == OVERLAY_IDENT) {
         overlay = OVERLAY_IDENT; // the same: the mode identification receiver's
+    } else if (which == OVERLAY_SSTV_TX) {
+        overlay = OVERLAY_SSTV_TX; // the same: the SSTV sender's
     } else if (which == OVERLAY_YSF_VW) {
         overlay_load(__p25_ram_start, __p25_load_end, __p25_codec_bss_end, __p25_flash_start);
         overlay = OVERLAY_YSF_VW;

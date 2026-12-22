@@ -169,6 +169,15 @@ void fd68xx_tune(uint32_t frequency)
     trx_spi_write(REG_CONTROL, CONTROL_RX);
 }
 
+// The same transmitting (the FD6818, 2026-12-05 with a HackRF: the frequency alone not taken; with the toggle the
+// carrier drops some 0.35 ms, then 0.2 ms unsettled, whatever the step)
+void fd68xx_tune_tx(uint32_t frequency)
+{
+    fd68xx_set_frequency(frequency);
+    trx_spi_write(REG_CONTROL, CONTROL_TX & (uint16_t)~CONTROL_VCO_CALIBRATION);
+    trx_spi_write(REG_CONTROL, CONTROL_TX);
+}
+
 uint16_t fd68xx_read_id(void)
 {
     if (!id_read) {

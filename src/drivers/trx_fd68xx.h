@@ -82,6 +82,7 @@ uint8_t fd68xx_am_gain_step(void); // AM, every 25 ms: the gain from the RSSI; t
 void fd68xx_idle(void);
 void fd68xx_set_frequency(uint32_t frequency); // the frequency words 0x38 / 0x39 (10 Hz units)
 void fd68xx_tune(uint32_t frequency);          // receiving, a little apart: not through idle (trx_driver.h)
+void fd68xx_tune_tx(uint32_t frequency);       // transmitting FM, the same (measured on the FD6818 2026-12-05)
 void fd68xx_set_mic_gain(uint8_t gain);
 void fd68xx_tx_tone(uint16_t hz1, uint16_t hz2, uint8_t gain);
 void fd68xx_tx_tone_end(void);

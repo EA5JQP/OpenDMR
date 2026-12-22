@@ -82,6 +82,9 @@ typedef struct {
     // Receiving, to a frequency a little apart (the same band, trx_tune()): without going idle, the noise and signal
     // readings not started over
     void (*tune)(uint32_t frequency);
+    // Transmitting FM, to a frequency a little apart (the same band, trx_tune_tx(): a satellite's uplink Doppler): the
+    // carrier drops for some 0.35 ms while the synthesizer locks again
+    void (*tune_tx)(uint32_t frequency);
     void (*transmit_prepare)(void);
     void (*tx_on)(void); // FM, from idle
     void (*set_mic_gain)(uint8_t gain);

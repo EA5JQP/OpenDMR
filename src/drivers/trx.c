@@ -210,6 +210,13 @@ void trx_tune(uint32_t frequency)
     drv->tune(corrected(frequency));
 }
 
+void trx_tune_tx(uint32_t frequency)
+{
+    if (drv->tune_tx != NULL) {
+        drv->tune_tx(corrected(frequency));
+    }
+}
+
 void trx_receive(bool wide)
 {
     drv->idle();

@@ -317,6 +317,12 @@ static void radio_task(void *arg)
         } else if (rs.p25_follow_pending) {
             p25_follow_apply();
         }
+        uint32_t retune = rs.tx_retune;
+
+        if (retune != 0) {
+            rs.tx_retune = 0;
+            transmit_retune(retune);
+        }
 
         // The spectrum: a point at every wake, the machine waiting (radio_sweep.c)
         if (radio_sweep_work(applied)) {
@@ -485,6 +491,17 @@ bool RAM_CODE radio_is_transmitting(void) // also from the systick interrupt (ba
 uint32_t radio_rx_frequency(void)
 {
     return rs.has_requested ? rs.requested.rx_freq : 0;
+}
+
+void radio_tx_retune(uint32_t frequency)
+{
+    rs.tx_retune = frequency;
+    radio_wake();
+}
+
+uint32_t radio_tx_frequency(void)
+{
+    return rs.is_transmitting ? rs.channel.tx_freq : 0;
 }
 
 bool radio_get_channel(codeplug_channel_t *out)
