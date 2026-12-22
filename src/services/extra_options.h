@@ -62,6 +62,7 @@
 #define EXTRA_OPTION_APRS_EVERY_BEACON   (1UL << 27) // each beacon heard shown (#472; off: a station again only
                                                     // after APRS_HEARD_QUIET_MS)
 #define EXTRA_OPTION_SSTV_BEEP_OFF       (1UL << 28) // no beep when an SSTV image is in (#662; off: the message beep)
+#define EXTRA_OPTION_SHOW_CHANNEL_DIST   (1UL << 29) // show channel distance in km on the channel screen (off: hidden)
 
 // Bits 16 - 23: the scan's signal threshold (scan.c), minus dBm; 0: none (the block has no byte left for it)
 #define EXTRA_OPTIONS_SCAN_THRESHOLD_SHIFT 16

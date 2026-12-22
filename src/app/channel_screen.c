@@ -209,27 +209,50 @@ static double fixed32_degrees(uint32_t f) // the settings': sign 31, degrees 30:
     return (f & 0x80000000) ? -value : value;
 }
 
-// distanceToLocation() in 0.1 km
-static int32_t channel_distance(int number, int order)
+// distanceToLocation() in 0.1 km (returns >= NO_LOCATION_DISTANCE when unset)
+static int32_t channel_distance_tenths(const codeplug_channel_t *c, int order)
 {
-    codeplug_channel_t c;
-
-    if (codeplug_get_channel(number, &c) && (c.libre_dmr_flag1 & FLAG1_USE_LOCATION)) {
-        uint32_t lat = c.location_lat0 | ((uint32_t)c.location_lat1 << 8) | ((uint32_t)c.location_lat2 << 16);
-        uint32_t lon = c.location_lon0 | ((uint32_t)c.location_lon1 << 8) | ((uint32_t)c.location_lon2 << 16);
+    if ((settings.location_lat != LOCATION_UNSET) && (c->libre_dmr_flag1 & FLAG1_USE_LOCATION)) {
+        uint32_t lat = c->location_lat0 | ((uint32_t)c->location_lat1 << 8) | ((uint32_t)c->location_lat2 << 16);
+        uint32_t lon = c->location_lon0 | ((uint32_t)c->location_lon1 << 8) | ((uint32_t)c->location_lon2 << 16);
 
         if ((lat != 0) && (lon != 0)) {
             const double rad = 0.017453292519943295;
             double lat1 = fixed32_degrees(settings.location_lat) * rad;
-            double lat2 = fixed24_degrees(c.location_lat0, c.location_lat1, c.location_lat2) * rad;
-            double dlon = (fixed24_degrees(c.location_lon0, c.location_lon1, c.location_lon2) -
+            double lat2 = fixed24_degrees(c->location_lat0, c->location_lat1, c->location_lat2) * rad;
+            double dlon = (fixed24_degrees(c->location_lon0, c->location_lon1, c->location_lon2) -
                            fixed32_degrees(settings.location_lon)) * rad;
             double x = acos(CLAMP((sin(lat1) * sin(lat2)) + (cos(lat1) * cos(lat2) * cos(dlon)), -1.0, 1.0));
 
-            return (int32_t)(x * 6371.0 * 10.0);
+            return (int32_t)((x * 6371.0 * 10.0) + 0.5);
         }
     }
     return NO_LOCATION_DISTANCE + order;
+}
+
+static int32_t channel_distance(int number, int order)
+{
+    codeplug_channel_t c;
+
+    if (codeplug_get_channel(number, &c)) {
+        return channel_distance_tenths(&c, order);
+    }
+    return NO_LOCATION_DISTANCE + order;
+}
+
+static bool format_channel_distance_km(const codeplug_channel_t *c, char *out, size_t size)
+{
+    int32_t d_x10 = channel_distance_tenths(c, 0);
+
+    if (d_x10 >= NO_LOCATION_DISTANCE) {
+        return false;
+    }
+    if (d_x10 < 100) { // < 10.0 km: one decimal place
+        snprintf(out, size, "%ld.%ldkm", (long)(d_x10 / 10), (long)(d_x10 % 10));
+    } else {
+        snprintf(out, size, "%ldkm", (long)((d_x10 + 5) / 10));
+    }
+    return true;
 }
 
 static void sort_by_distance(void)
@@ -1096,6 +1119,7 @@ static void draw(void)
     char line[24];
     char cc_text[20];
     char detail[24];
+    char dist_text[16];
     char squelch[24];
     scan_card_t scan_card;
     char scan_title[32];
@@ -1326,6 +1350,10 @@ static void draw(void)
             panel.recent_when[i] = recent_when[i];
         }
         panel.recent_count = recent_found;
+    }
+
+    if (extra_option(EXTRA_OPTION_SHOW_CHANNEL_DIST) && format_channel_distance_km(&channel, dist_text, sizeof(dist_text))) {
+        panel.line_distance = dist_text;
     }
 
     bottom.item1 = power_text();
