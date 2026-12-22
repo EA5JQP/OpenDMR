@@ -388,7 +388,7 @@ As the channel's editing screen (see [3](#editing-hold-the-menu-key)); after the
   - the channel or VFO name, and on the right the caller's DMR ID;
   - the caller's card: the callsign, large (its DMR ID when not known); the name, the city and state, the country
     (from the DMR ID database, see [13](#13-cps-hotspot-firmware-update); the city and state can be hidden: Display
-    options → Caller's place). The country also shows without the database: it comes from the ID's first 3 digits;
+    options → Caller's place). The country also shows without the database: it comes from the ID's first 3 digits; with a database, an ID that is not in it gets no country (not registered: its digits may be anyone's);
   - the position: when the call carries one (ETSI GPS Info, as sent by other radios), the pin with the distance and
     the direction from your position ("12.3 km NE") on the right of the country's line; without your position, the
     caller's coordinates;
@@ -767,7 +767,7 @@ for good).
 Brightness (day), Nite bright, Min bright (the backlight when "off"); Mode (Auto / Squelch / Manual / Buttons),
 Timeout; Auto night; LEDs; Standby LED (the green LED flashes briefly every 4 s while nothing is
 heard; off by default); Timezone (an hour a step, a quarter with SK2 held); Time shown in UTC or local time;
-Caller's place (the city and state of a DMR caller on the receive screen; the country always shows); Recent callers
+Caller's place (the city and state of a DMR caller on the receive screen; the country shows unless an ID database lacks the caller); Recent callers
 (the last two callers under the talk group line on a DMR or P25 channel, on by default); Hide freq (Off / Dual Watch / All:
 channels shown with their name and the rest of the panel, without the RX / TX frequencies, in dual watch only or on the
 channel screen too; the name takes their room; the VFO still shows its frequency); Style (Colour, or Classic: the

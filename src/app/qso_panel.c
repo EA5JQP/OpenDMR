@@ -190,7 +190,8 @@ static void split_callsign(const char *text, char *callsign, size_t callsign_siz
 }
 
 // The caller's place from the database (ours: tools/ids/id_db.py), the country from a DMR ID's first digits when it is
-// not in it (digits; not for P25: a system's unit ID says nothing of a country, #610); key: dmr_ids_key()
+// not in it (digits; not for P25: a system's unit ID says nothing of a country, #610) and there is no database or the
+// ID is in it without a place (an ID of no database's: none, #647); key: dmr_ids_key()
 static void look_up(uint32_t key, bool digits)
 {
     static bool info_digits;
@@ -202,8 +203,11 @@ static void look_up(uint32_t key, bool digits)
         country[0] = '\0';
         if (info_found && info.country[0]) {
             snprintf(country, sizeof(country), "%s", info.country);
-        } else if (digits) {
-            (void)dmr_ids_country(key, country, sizeof(country));
+        } else if (digits && ((dmr_ids_count() == 0) || dmr_ids_lookup(key, country, sizeof(country)))) {
+            // a database there without this ID: not registered, its first digits say nothing (#647)
+            if (!dmr_ids_country(key, country, sizeof(country))) {
+                country[0] = '\0'; // the lookup's text in it
+            }
         }
     }
 }
