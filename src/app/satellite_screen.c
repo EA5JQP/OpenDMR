@@ -66,6 +66,7 @@
 #include "gps_screen.h"
 #include "list_screen.h"
 #include "satellite_screen.h"
+#include "sstv_screen.h"
 #include "radio.h"
 #include "tx_screen.h"
 #include "aprs.h"
@@ -395,7 +396,27 @@ static void tune(bool force)
     channel.not_in_codeplug_flag = 0x01;
     digital_defaults();
     tuned = true; // the UI task tunes it after the event (radio_channel())
-    radio_aprs_receive(RADIO_APRS_RX_SATELLITE, sat_aprs);
+    // covered (the SSTV page): its leave() turned the satellite's APRS off, as it stays
+    radio_aprs_receive(RADIO_APRS_RX_SATELLITE, sat_aprs && (ui_top_screen() == &satellite_screen));
+}
+
+void satellite_screen_track(void)
+{
+    if ((view == VIEW_PASS) && tuned) {
+        tune(false);
+    }
+}
+
+bool satellite_screen_tx_hz(uint32_t *hz)
+{
+    satellite_look_t look;
+
+    if ((view != VIEW_PASS) || !tuned) {
+        return false;
+    }
+    satellite_look(sat, datetime_now(), &look);
+    *hz = look.tx_hz[freq_kind];
+    return *hz != 0;
 }
 
 static void open_selected(void)
@@ -500,6 +521,10 @@ static bool handle(const ui_event_t *ev)
         if (press && (ev->key == UI_KEY_GREEN)) {
             next_freq_kind();
             return true;
+        }
+        if (press && (ev->key == UI_KEY_UP) && tuned && (shown_mode() == CODEPLUG_MODE_FM)) {
+            ui_push(&sstv_screen, SSTV_SCREEN_SATELLITE); // its images through the satellite, the Doppler kept
+            return false;
         }
         if (press && (ev->key == UI_KEY_HASH) && (freq_kind == SATELLITE_FREQ_VOICE) &&
             (satellite_digital_mode(sat) != CODEPLUG_MODE_FM)) {
@@ -867,7 +892,11 @@ static void draw_pass(void)
         snprintf(buffer, sizeof(buffer), "%d%%", (sql - SQL_MIN) * 5);
         (void)chip_draw_icon(cx, CHIPS_Y, ICONS_SQUELCH, buffer, &font_roboto17, THEME_COLOUR_ACCENT, true);
     }
-    bars_draw_keys(kind_name, text(TEXT_UI_BACK));
+    bars_hint_t kind = {BARS_KEY_MENU, kind_name, 0};
+    bars_hint_t sstv = {BARS_KEY_ARROWS, text(TEXT_SSTV), BARS_ARROW_UP};
+    bars_hint_t back = {BARS_KEY_BACK, text(TEXT_UI_BACK), 0};
+
+    bars_draw_hints(&kind, (shown_mode() == CODEPLUG_MODE_FM) ? &sstv : NULL, &back);
 }
 
 // The passes of the satellite, one at a time: its name as the title, the pass's start, maximum and duration as rows

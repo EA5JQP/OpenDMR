@@ -50,6 +50,7 @@
 #include "afrx.h"
 #include "systime.h"
 #include "aprs_radio.h"
+#include "sstv_rx.h"
 #include "p25_phy.h"
 #include "vocoder.h"
 #include "voice_play.h"
@@ -394,12 +395,14 @@ static void rx_init(void)
     aprs_demod_init(&demod, heard, NULL);
     aprs_radio_heard_n = 0;
     play_init();
+    sstv_rx_start();
 }
 
 static void samples(int16_t *x, int n)
 {
     aprs_demod_samples(&demod, x, n);
     aprs_radio_stats.crc_errors = demod.crc_errors;
+    sstv_rx_samples(x, n);
     if (aprs_radio_tap_arm == 1) { // armed: from these samples on
         aprs_radio_tap_n = 0;
         aprs_radio_tap_arm = 2;
@@ -426,6 +429,7 @@ static const afrx_ops_t ops = {
     .read_parts = true, // a few samples every 1 ms: the CPU's current even, its whine in the speaker low (radio_rx.c)
     .rx_init = rx_init,
     .samples = samples,
+    .end_call = sstv_rx_stop, // the task done with the overlay: the images' rest into the flash before it is another's
     .stats = {
         .halves = &aprs_radio_stats.halves,
         .missed = &aprs_radio_stats.missed_halves,

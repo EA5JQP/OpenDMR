@@ -38,6 +38,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include "sstv_tx.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "hw.h"
@@ -317,7 +318,7 @@ void aprs_rx_update(void)
     // Not in a scan, but in the dual watch when it stays on the path (the 135 ms between paths too short for it)
     bool watched = !rs.is_scanning || (rs.dual_watch && rs.dual_watch_held);
     bool want = is_fm() && !rs.is_transmitting && watched && !aprs_tuned_away() &&
-                (aprs_rx_asked || aprs_rx_channel);
+                (aprs_rx_asked || aprs_rx_channel) && !sstv_tx_running(); // the SSTV sender's: its overlay RAM
 
     if (rs.aprs_running && aprs_radio_denoise_changed()) { // the option changed: again with it
         aprs_rx_stop();

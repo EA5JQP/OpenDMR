@@ -147,9 +147,22 @@ void transmit_on(void)
     post_signal();
 }
 
+void transmit_retune(uint32_t frequency)
+{
+    uint32_t from = rs.channel.tx_freq;
+
+    if (!rs.is_transmitting || !is_fm() || (frequency == from) ||
+        ((frequency > from) ? (frequency - from) : (from - frequency)) > RADIO_TX_RETUNE_MAX) {
+        return;
+    }
+    trx_tune_tx(frequency);
+    rs.channel.tx_freq = frequency; // the PA's drive stays: the same band, 50 kHz at most
+}
+
 void transmit_off(void)
 {
     radio_ssb_test(NULL);
+    radio_fm_baseband(false);
     modem_pa_drive(0);
     gpio_output(PIN_PA_VHF, false);
     gpio_output(PIN_PA_UHF, false);
@@ -163,6 +176,8 @@ void transmit_off(void)
 /* SSB test (cable "ssb tone", ssb_tx.h): an FM transmission goes on as SSB. The FD6818 modulated by the baseband
    (0x50 as for DMR, the mic switched to the baseband), no CTCSS, the baseband's FM path from its TX RAM; NULL: back
    to FM as it was (transmit_off() does it too). From the cable task: a test, the radio task idles while FM is sent */
+
+static bool fm_baseband; // radio_fm_baseband()
 
 bool radio_ssb_test(const struct ssb_tx_test *test)
 {
@@ -180,7 +195,7 @@ bool radio_ssb_test(const struct ssb_tx_test *test)
         }
         return true;
     }
-    if (!rs.is_transmitting || ssb_tx_running() || !trx_locked()) {
+    if (!rs.is_transmitting || ssb_tx_running() || fm_baseband || !trx_locked()) {
         return false;
     }
     ssb_tx_test_t run = *test;
@@ -190,6 +205,33 @@ bool radio_ssb_test(const struct ssb_tx_test *test)
     gpio_output(PIN_MIC_MUT, false);
     modem_fm_ram_transmit(true);
     return ssb_tx_start(&run);
+}
+
+/* FM from the baseband's TX RAM (SSTV, sstv_tx.c): the FD6818 modulated by the baseband instead of the mic, the
+   channel's CTCSS / DCS kept, the power as it is; false: not transmitting FM (or the SSB test runs). From the sender's
+   task while the radio task idles (FM sent); off: back to the mic (transmit_off() does it too) */
+
+bool radio_fm_baseband(bool on)
+{
+    if (!on) {
+        if (fm_baseband) {
+            modem_fm_ram_transmit(false);
+            trx_tx_baseband(false);
+            gpio_output(PIN_MIC_MUT, true);
+            fm_baseband = false;
+        }
+        return true;
+    }
+    if (!rs.is_transmitting || !is_fm() || ssb_tx_running()) {
+        return false;
+    }
+    if (!fm_baseband) {
+        trx_tx_baseband(true);
+        gpio_output(PIN_MIC_MUT, false);
+        modem_fm_ram_transmit(true);
+        fm_baseband = true;
+    }
+    return true;
 }
 
 /* The FM transmit tones (sound.h): on the air while transmitting, the radio task waits for them; on our speaker by the

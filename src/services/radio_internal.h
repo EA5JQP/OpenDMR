@@ -76,6 +76,7 @@ typedef struct {
     volatile bool has_requested;    // a channel given (radio_set_channel(), not NULL)
     volatile uint32_t channel_gen;  // counts the channels given: a request is refused once it changed
     volatile bool has_new_channel;  // a channel given, not applied yet
+    volatile uint32_t tx_retune;    // radio_tx_retune(): the transmit frequency asked (10 Hz); 0: none
     volatile bool ptt_down;         // the PTT's level (radio_transmit())
     volatile bool tx_without_tones; // no start / end tones nor MDC1200 (a DTMF sequence)
 
@@ -165,6 +166,7 @@ uint16_t level_drive(uint32_t frequency, int level);
 uint16_t pa_drive(uint32_t frequency);
 void transmit_on(void);
 void transmit_off(void);
+void transmit_retune(uint32_t frequency); // transmitting FM: the carrier moved there (radio_tx_retune())
 void tx_signal_update(void);
 radio_tx_check_t tx_check(const codeplug_channel_t *c, bool valid);
 

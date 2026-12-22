@@ -497,7 +497,7 @@ static uint32_t tile_rgb(icons_id_t icon)
         [ICONS_SOUND] = 0xE0A800,       [ICONS_LANGUAGE] = 0x2D9CDB, [ICONS_WRENCH] = 0x6C7A89,
         [ICONS_THEME] = 0xBB6BD9,       [ICONS_FM_RADIO] = 0xEB5757, [ICONS_STEREO] = 0xEB5757,
         [ICONS_LOCK] = 0x828282,        [ICONS_MAIL] = 0x2BA3D9,     [ICONS_SQUELCH] = 0x828282,
-        [ICONS_APRS] = 0x2F80ED,
+        [ICONS_APRS] = 0x2F80ED,        [ICONS_IMAGE] = 0x27AE60,
     };
 
     return rgb[icon];

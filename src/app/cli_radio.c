@@ -28,7 +28,11 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include "sstv_rx.h"
+#include "sstv_store.h"
+#include "sstv_tx.h"
 #include "codeplug.h"
 #include "radio.h"
 #include "radio_hooks.h"
@@ -109,11 +113,36 @@ static void state_ysf(cli_out_t *out)
     cli_put(out, "ysf_lon", "%ld", (long)call.longitude_e5);
 }
 
+// "sstv": the receiver (wanted, its state, the image's mode, frames decoded / stored of all, sync %, offset Hz, images
+// begun, frames dropped), the sender (its state, the last result, frames sent / late), the slots (valid, mode,
+// frames written, end mark)
+static void state_sstv(cli_out_t *out)
+{
+    sstv_rx_status_t rx;
+    sstv_tx_status_t tx;
+    sstv_slot_info slot;
+
+    sstv_rx_status(&rx);
+    sstv_tx_status(&tx);
+    cli_put(out, "sstv_rx", "%d %d %d %u/%u/%u %u %d %lu %lu", sstv_rx_wanted() ? 1 : 0, (int)rx.state, (int)rx.mode,
+            (unsigned)rx.decoded, (unsigned)rx.stored, (unsigned)rx.frames, (unsigned)rx.sync, (int)rx.offset,
+            (unsigned long)rx.images, (unsigned long)rx.dropped);
+    cli_put(out, "sstv_tx", "%d %d %d %u/%u %lu %lu", (int)tx.state, (int)tx.result, (int)tx.mode, (unsigned)tx.sent,
+            (unsigned)tx.frames, (unsigned long)tx.late, (unsigned long)tx.sendings);
+    for (int i = 0; i < SSTV_SLOTS; i++) {
+        bool ok = sstv_store_info(i, &slot) && slot.valid;
+        cli_put(out, (i == SSTV_SLOT_RX) ? "sstv_slot_rx" : "sstv_slot_tx", "%d %d %u/%u %u", ok ? 1 : 0,
+                ok ? (int)slot.mode : -1, ok ? (unsigned)slot.written : 0u, ok ? (unsigned)slot.frames : 0u,
+                ok ? (unsigned)slot.end : 0xFFu);
+    }
+}
+
 const cli_state_t cli_radio_states[] = {
     {"radio", state_radio},
     {"aprs", state_aprs},
     {"sms", state_sms},
     {"ysf", state_ysf},
+    {"sstv", state_sstv},
     {NULL, NULL},
 };
 
@@ -474,6 +503,59 @@ static void run_spectrum(cli_args_t *args, cli_out_t *out)
     reply_accepted(out, radio_sweep_start(&sweep, 0));
 }
 
+/* ---- SSTV (#662) ---- */
+
+// sstv rx on|off: the SSTV receiver on (any FM channel: the APRS receiver's recording) or off; in RAM
+static void run_sstv_rx(cli_args_t *args, cli_out_t *out)
+{
+    bool on = (args->count == 1) && (strcmp(args->word[0], "on") == 0);
+
+    if ((args->count != 1) || (!on && (strcmp(args->word[0], "off") != 0))) {
+        cli_error(out, "args");
+        return;
+    }
+    sstv_rx_want(SSTV_RX_WHO_CABLE, on);
+    cli_ok(out);
+}
+
+// sstv send rx|tx: the image of that slot sent on the FM channel now (keys up); sstv stop: the sending ended
+static void run_sstv_send(cli_args_t *args, cli_out_t *out)
+{
+    bool rx = (args->count == 1) && (strcmp(args->word[0], "rx") == 0);
+
+    if ((args->count != 1) || (!rx && (strcmp(args->word[0], "tx") != 0))) {
+        cli_error(out, "args");
+        return;
+    }
+    reply_accepted(out, sstv_tx_send(rx ? SSTV_SLOT_RX : SSTV_SLOT_TX));
+}
+
+static void run_sstv_stop(cli_args_t *args, cli_out_t *out)
+{
+    (void)args;
+    sstv_tx_cancel();
+    cli_ok(out);
+}
+
+// sstv uplink FREQ: while sending, the carrier moved to FREQ (10 Hz), as the satellite page's Doppler does it
+static void run_sstv_uplink(cli_args_t *args, cli_out_t *out)
+{
+    char *end;
+    unsigned long freq;
+
+    if (args->count != 1) {
+        cli_error(out, "args");
+        return;
+    }
+    freq = strtoul(args->word[0], &end, 10);
+    if ((*end != '\0') || (freq == 0)) {
+        cli_error(out, args->word[0]);
+        return;
+    }
+    radio_tx_retune((uint32_t)freq);
+    cli_ok(out);
+}
+
 const cli_command_t cli_radio_commands[] = {
     {"aprs beacon", "", run_aprs_beacon},
     {"aprs position", "", run_aprs_position},
@@ -490,5 +572,9 @@ const cli_command_t cli_radio_commands[] = {
     {"ssb fm", "", run_ssb_fm},
     {"ssb off", "", run_ssb_off},
     {"spectrum", "", run_spectrum},
+    {"sstv rx", "", run_sstv_rx},
+    {"sstv send", "", run_sstv_send},
+    {"sstv stop", "", run_sstv_stop},
+    {"sstv uplink", "", run_sstv_uplink},
     {NULL, NULL, NULL},
 };
