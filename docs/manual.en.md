@@ -891,7 +891,7 @@ each in the source (`src/graphics/themes/`).
 | DMR beep | DMR transmit start / stop beeps |
 | RX beep | Beeps on receive: None / Carrier (when it ends) / Talker (when a DMR talker ends) / Talker+start (when it starts too) / Both (carrier and talker) / All |
 | FM Tx tones | FM transmit tones (below) |
-| Digital mic / FM mic | Microphone gain: Digital mic for all the digital modes (DMR, P25, NXDN, YSF, D-STAR, M17; default 16, 1 dB a step; lower it if you are told you sound too loud), FM mic for FM |
+| Digital mic / FM mic | Microphone gain: Digital mic for all the digital modes (DMR, P25, NXDN, YSF, D-STAR, M17; default 16, 1 dB a step; 10 dB quieter than up to 0.12.10, where it was louder than most stations: raise it if you are told you sound too quiet), FM mic for FM |
 | VOX Thres. / VOX Tail | VOX: 0 = off, smaller is more sensitive; how long it keeps transmitting after you stop |
 | Prompt | Silent (no key beeps, no prompt beeps) / Beep / No Keys (key beeps off, prompts still beep); no voice prompts yet |
 | Rx AGC | Automatic gain of digital voice receive: DMR, P25, YSF, D-STAR, M17, NXDN (Off / Very soft / Soft / Medium / Loud / Max: how loud it levels the voice; Loud suits most, Max is at the edge of clipping); FM is not processed |

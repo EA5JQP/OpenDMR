@@ -36,6 +36,7 @@
 #include "systime.h"
 #include "p25_phy.h"
 #include "trx.h"
+#include "modem.h"
 
 #define QSODATA_TIMER_TIMEOUT            2400
 #define QSODATA_RX_BEEP_TIMER_TIMEOUT   (QSODATA_TIMER_TIMEOUT - 1000)
@@ -341,8 +342,7 @@ void HRC7000FlushMusic(void)
 
 void HRC7000SetMicGainDMR(uint8_t gain)
 {
-	*GCR_ADCL = gain;
-	*GCR_ADCL |= BITSET(7);
+	modem_digital_mic_gain(gain); // every digital mode's transmission (radio_rf.c RF_SETUP), #673
 }
 
 static inline bool hrc7000CrcIsValid(void)
