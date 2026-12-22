@@ -580,6 +580,13 @@ APRS stations heard (the packets of an APRS channel) are in the list too. On one
 distance and direction from you, when it was heard, its position, locator and comment; ▲ ▼ the other stations. There
 the menu key (**QR**) shows its position as a QR code (Position QR code, under GPS).
 
+A station whose comment starts with a frequency (APRS frequency reporting, as repeaters and nets send it:
+`439.440MHz T107 -500 ...`) gets a **Freq** row: the frequency, the tone and the offset, e.g. `439.440 T107.2 -5M`
+(T a tone sent, C CTCSS, D a DCS code, a lower case letter narrow FM; "no offset" when the comment gives none). The menu
+key then opens a list: **Position QR** (with a position) and **QSY** with the frequency. QSY sets the VFO in use to
+it: FM, the offset (simplex when none is given: the region's usual offset isn't known), a T tone sent only, C / D
+both ways, 12.5 kHz for a lower case letter; then the VFO screen shows. Nothing changes without QSY.
+
 ### Messages
 
 Main menu → **Messages** (with the number of unread ones): **Inbox**, **Outbox**, **Write message**, **Quick texts**. Each box

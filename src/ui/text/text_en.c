@@ -554,4 +554,6 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_QR_MAP_GOOGLE] = "Google Maps",
     [TEXT_QR_MAP_AMAP] = "Amap",
     [TEXT_QR_MAP_OSM] = "OpenStreetMap",
+    [TEXT_QSY] = "QSY",
+    [TEXT_AFRS_NO_OFFSET] = "no offset",
 };
