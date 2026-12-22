@@ -730,6 +730,9 @@ with CPS".
 
 ### SSTV
 
+<img src="manual/en/sstv.png" alt="SSTV receive"> <img src="manual/en/sstv-zoom.png" alt="SSTV zoom">
+<img src="manual/en/sstv-menu.png" alt="SSTV menu"> <img src="manual/en/sstv-send.png" alt="SSTV send">
+
 Main menu → **SSTV** (after Satellite): slow-scan TV pictures, received and sent on the channel or VFO of the main
 screen, which must be **FM** (else: "Needs an FM channel"). The radio keeps **one received picture** and **one
 picture to send** (written by the OpenDMR CPS's SSTV page, see [13](#13-cps-hotspot-firmware-update)), both at full
@@ -744,8 +747,8 @@ its time and mode ("Last 12:11 PD120").
 
 **Looking at it.** The pictures are bigger than the screen (PD120 is 640 × 496). The **knob** opens the zoom view
 (clockwise at **1:1**, anticlockwise with the whole picture fitted); there the knob goes between the whole picture,
-**1:1** and **2:1**, **▲ ▼ ◀ ▶** move it, and a small map in the corner shows where you are. The zoom is in the status
-bar; the back key returns to the receive view.
+**1:1** and **2:1**, **▲ ▼ ◀ ▶** move it, and a small map in the corner shows where you are. The zoom shows in the status
+bar when there is room; the back key returns to the receive view.
 
 **Sending.** **PTT** on the page opens the send view: the picture (the CPS's one, or else the received one), its mode,
 how long it takes on the air and the channel. **PTT again sends it.** The send view shows a red line moving down the
