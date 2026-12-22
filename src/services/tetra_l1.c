@@ -1,0 +1,230 @@
+/*
+ * Copyright (C) 2026 Junqiang Shi, VA3BPF / BG8AM
+ *
+ * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+ * following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+ *    disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+ *    following disclaimer in the documentation and/or other materials provided with the distribution.
+ *
+ * 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+ *    products derived from this software without specific prior written permission.
+ *
+ * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden without the written
+ *    permission of the copyright holder. This includes, without limitation, incorporation in a commercial product or
+ *    incorporation into a product or project which allows commercial use.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDER AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+ * INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+ * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+/*
+ * OpenDMR, service: TETRA lower layer (tetra_l1.h), ETSI EN 300 392-2 V3.8.1.
+ *
+ * The error control of a signalling block (8.3.1), undone from the end: scrambling (8.2.5), a (K, a) block interleaver
+ * (8.2.4.1), the 16 state rate 1/4 mother code punctured to rate 2/3 (8.2.3.1), 4 tail bits, a 16 bit CRC (8.2.3.3).
+ */
+#include <string.h>
+#include "tetra_l1.h"
+
+#define STATES    16
+#define TAIL      4
+#define CRC_BITS  16
+#define K2_MAX    (TETRA_K1_MAX + CRC_BITS + TAIL)
+#define K_MAX     (K2_MAX * 3 / 2)
+
+// 8.2.5.2: the connection polynomial's powers 1, 2, 4, 5, 7, 8, 10, 11, 12, 16, 22, 23, 26, 32, bit i - 1 for power i
+#define SCRAMBLER 0x82608EDBu
+
+// (9.11)
+static const uint8_t STS[TETRA_STS_BITS] = {1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1,
+                                            0, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1};
+
+int tetra_sts_errors(const uint8_t bits[TETRA_STS_BITS])
+{
+    int errors = 0;
+
+    for (int i = 0; i < TETRA_STS_BITS; i++) {
+        errors += bits[i] != STS[i];
+    }
+    return errors;
+}
+
+static uint32_t parity(uint32_t x)
+{
+    x ^= x >> 16;
+    x ^= x >> 8;
+    x ^= x >> 4;
+    return (0x6996u >> (x & 15)) & 1;
+}
+
+// The next bit of the scrambling sequence; history bit i - 1 is p(k - i). Starts as e(1) .. e(30), 1, 1 (8.42)
+static uint32_t scramble_bit(uint32_t *history)
+{
+    uint32_t p = parity(*history & SCRAMBLER);
+
+    *history = (*history << 1) | p;
+    return p;
+}
+
+// The generators 1 + D + D^4, 1 + D^2 + D^3 + D^4 (8.3, 8.4): the input in bit 0 of reg, b(k - j) in bit j
+static uint32_t g1(uint32_t reg)
+{
+    return parity(reg & 0x13);
+}
+
+static uint32_t g2(uint32_t reg)
+{
+    return parity(reg & 0x1D);
+}
+
+// 8.2.3.3: preset to ones, the remainder complemented
+static uint16_t crc16(const uint8_t *bits, int n)
+{
+    uint16_t crc = 0xFFFF;
+
+    for (int i = 0; i < n; i++) {
+        uint16_t top = (uint16_t)((crc >> 15) ^ bits[i]);
+
+        crc = (uint16_t)(crc << 1);
+        if (top & 1) {
+            crc ^= 0x1021;
+        }
+    }
+    return (uint16_t)~crc;
+}
+
+// Rate 2/3 keeps the mother code bits 1, 2 and 5 of every 8 (8.8): G1 and G2 of each odd type-2 bit, G1 of each even
+// one. So the trellis takes two and one soft bits in turn, and nothing is depunctured first
+static void viterbi(const int8_t *soft, int steps, uint8_t *out)
+{
+    int32_t metric[2][STATES];
+    uint16_t from[K2_MAX]; // bit s: the older of the two ways into state s won
+    int now = 0;
+
+    for (int s = 0; s < STATES; s++) {
+        metric[0][s] = s ? INT32_MIN / 2 : 0;
+    }
+    for (int k = 0; k < steps; k++) {
+        int two = !(k & 1);
+        int32_t a = *soft++;
+        int32_t b = two ? *soft++ : 0;
+        uint16_t chosen = 0;
+
+        for (int s = 0; s < STATES; s++) {
+            int32_t best = 0;
+
+            // state s is b(k) .. b(k - 3); it comes from the two states that differ in b(k - 4)
+            for (int old = 0; old < 2; old++) {
+                uint32_t reg = (uint32_t)(s | (old << 4));
+                int32_t m = metric[now][reg >> 1] + (g1(reg) ? a : -a) + (g2(reg) ? b : -b);
+
+                if (!old || (m > best)) {
+                    best = m;
+                    chosen = (uint16_t)((chosen & ~(1u << s)) | ((uint32_t)old << s));
+                }
+            }
+            metric[now ^ 1][s] = best;
+        }
+        from[k] = chosen;
+        now ^= 1;
+    }
+    // the tail bits end it in state 0
+    for (int k = steps - 1, s = 0; k >= 0; k--) {
+        out[k] = (uint8_t)(s & 1);
+        s = (s >> 1) | (((from[k] >> s) & 1) << 3);
+    }
+}
+
+bool tetra_block_decode(const int8_t *soft, int k1, int k, int a, uint32_t colour, uint8_t *out)
+{
+    int8_t type4[K_MAX], type3[K_MAX];
+    uint8_t type2[K2_MAX];
+    uint32_t history = colour | 0xC0000000u;
+    int k2 = k1 + CRC_BITS + TAIL;
+    uint16_t crc = 0;
+
+    if ((k1 < 1) || (k1 > TETRA_K1_MAX) || (k * 2 != k2 * 3)) {
+        return false;
+    }
+    for (int i = 0; i < k; i++) {
+        int32_t v = soft[i] < -127 ? -127 : soft[i];
+
+        type4[i] = (int8_t)(scramble_bit(&history) ? -v : v);
+    }
+    for (int i = 1; i <= k; i++) {
+        type3[i - 1] = type4[(a * i) % k]; // (8.34)
+    }
+    viterbi(type3, k2, type2);
+    memcpy(out, type2, (size_t)k1);
+    for (int i = 0; i < CRC_BITS; i++) {
+        crc = (uint16_t)((crc << 1) | type2[k1 + i]);
+    }
+    return crc == crc16(out, k1);
+}
+
+void tetra_block_encode(const uint8_t *in, int k1, int k, int a, uint32_t colour, uint8_t *out)
+{
+    uint8_t type2[K2_MAX] = {0}, type3[K_MAX];
+    uint32_t history = colour | 0xC0000000u, reg = 0;
+    int k2 = k1 + CRC_BITS + TAIL, n = 0;
+    uint16_t crc = crc16(in, k1);
+
+    memcpy(type2, in, (size_t)k1);
+    for (int i = 0; i < CRC_BITS; i++) {
+        type2[k1 + i] = (crc >> (15 - i)) & 1;
+    }
+    for (int i = 0; i < k2; i++) {
+        reg = ((reg << 1) | type2[i]) & 31;
+        type3[n++] = (uint8_t)g1(reg);
+        if (!(i & 1)) {
+            type3[n++] = (uint8_t)g2(reg);
+        }
+    }
+    for (int i = 1; i <= k; i++) {
+        out[(a * i) % k] = type3[i - 1];
+    }
+    for (int i = 0; i < k; i++) {
+        out[i] ^= (uint8_t)scramble_bit(&history);
+    }
+}
+
+static uint32_t field(const uint8_t *bits, int *at, int n)
+{
+    uint32_t v = 0;
+
+    while (n--) {
+        v = (v << 1) | bits[(*at)++];
+    }
+    return v;
+}
+
+// 8.3.1.2: 60 bits, (120, 11), scrambled with an all zero colour code. The message: the SYNC PDU (table 21.76, 31
+// bits) with D-MLE-SYNC (table 18.17, 29 bits)
+bool tetra_bsch_decode(const int8_t soft[TETRA_SB1_BITS], tetra_sync_info *info)
+{
+    uint8_t bits[TETRA_BSCH_BITS];
+    int at = 0;
+
+    if (!tetra_block_decode(soft, TETRA_BSCH_BITS, TETRA_SB1_BITS, 11, 0, bits)) {
+        return false;
+    }
+    info->system_code = (uint8_t)field(bits, &at, 4);
+    info->colour_code = (uint8_t)field(bits, &at, 6);
+    info->timeslot = (uint8_t)(field(bits, &at, 2) + 1);
+    info->frame = (uint8_t)field(bits, &at, 5);
+    info->multiframe = (uint8_t)field(bits, &at, 6);
+    info->sharing = (uint8_t)field(bits, &at, 2);
+    at = 31;
+    info->mcc = (uint16_t)field(bits, &at, 10);
+    info->mnc = (uint16_t)field(bits, &at, 14);
+    return true;
+}
