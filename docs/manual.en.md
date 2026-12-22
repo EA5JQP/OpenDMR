@@ -698,6 +698,12 @@ with CPS".
   shows it. **#** switches the filter off (all passes) and on again. Set the threshold in **Options → General
   options → Sat filter elevation**: the radio saves it, from 0° to 89° with 20° as the default; 0° lists all the
   passes.
+- **Digital voice** (SO-131's digital voice days, for example): mark the satellite with a **Digital mode** on the CPS's
+  Satellites page (DMR, P25, D-STAR or C4FM). Its pass screen then shows the mode on the voice frequencies (FM at
+  first), and **#** switches them between FM and that mode, until the next pass is opened. A digital mode uses
+  simplex settings and no CTCSS: DMR colour code 1, TS1, TG 99, direct mode (the satellite repeats FM: no DMR repeater
+  to wait for); P25 NAC 293 to TG 1; C4FM DN, DG-ID 0; D-STAR to CQCQCQ, no repeater. Whether a satellite's
+  transponder passes a digital signal is up to the satellite: follow its operators' schedule.
 
 ### Radio info
 
