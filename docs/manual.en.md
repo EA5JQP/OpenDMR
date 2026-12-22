@@ -605,8 +605,8 @@ both ways, 12.5 kHz for a lower case letter; then the VFO screen shows. Nothing 
 ### Messages
 
 Main menu → **Messages** (with the number of unread ones): **Inbox**, **Outbox**, **Write message**, **Quick texts**. Each box
-keeps 32 messages; when full, the oldest is replaced. A DMR channel sends DMR messages, an M17 channel M17 messages; other
-modes can't send ("A DMR or M17 channel is needed"), nor can a channel the PTT may not transmit on ("Messages Rx Only",
+keeps 32 messages; when full, the oldest is replaced. A DMR channel sends DMR messages, an M17 channel M17 messages, an FM
+channel with an APRS configuration APRS messages (below); other channels can't send ("A DMR, M17 or APRS channel is needed"), nor can a channel the PTT may not transmit on ("Messages Rx Only",
 "Messages OUT OF BAND"), which sends no acknowledgement either; all receive.
 
 **Inbox / Outbox**: two lines a message: who (callsign or ID, a talk group as TG) and when (the outbox: its state, Sending /
@@ -622,17 +622,27 @@ many at once.
 **Writing**:
 
 - The top row is **To**: on DMR the ID typed with the digits, **#** switches between a talk group (TG) and a private
-  message, ◀ deletes a digit; it starts with the channel's transmit target. On M17 a callsign; empty sends to all.
+  message, ◀ deletes a digit; it starts with the channel's transmit target. On M17 a callsign; empty sends to all. On
+  APRS the callsign with its SSID (BG8XYZ-7): capitals first, "-" on **1**, **\*** to 123 for digits; it is needed.
 - Below is the text: the digits type letters (several presses), **\*** switches the letter set **abc** → **ABC** →
   **123** (shown in the title): in abc / ABC **0** gives a space first, **1** the symbols; in 123 each key types its
   digit at one press. **#** inserts a quick text. The back key deletes the character before the cursor, and leaves when
   there is none; held, it goes home. ◀ ▶ move the cursor, **SK2 + ◀** deletes too, **SK2 + ▶** inserts a space,
-  ◀ / ▶ held go to the start / end. The title counts the characters (140 at most). A text not sent stays: **Write
+  ◀ / ▶ held go to the start / end. The title counts the characters (140 at most; APRS counts octets, 67 at most, a Chinese character
+  is 3). A text not sent stays: **Write
   message** opens with it again.
 - ▲ ▼ move between To and the text, the left key sends. The result shows as a notice at the top, and in the outbox.
 
 **Quick texts**: written with the CPS's Messages page (any language). Pick one from the menu to start a new message with
 it; while writing, **#** inserts one at the cursor.
+
+**APRS messages** (AFSK 1200, the APRS 1.0.1 message format: Kenwood, APRSdroid ... understand them): on an FM channel
+with an APRS configuration whose frequency is empty or the channel's (where the APRS receiver runs), from the radio's
+name with the configuration's SSID, along its path, on the channel itself. Each has an id: **Delivered** once the other
+station acknowledges it; otherwise it is sent again every 30 s, 5 times at most, then **Sent** (**Not sent** when the
+channel was busy each time). A new message may be written meanwhile: the last one's resends stop. A message to this
+radio's callsign (with its SSID) goes into the inbox and is acknowledged; the other station's resends are stored once.
+Messages to others show only in the APRS banner. | ~ { in the text go out as spaces. Bulletins (BLN) are not taken.
 
 **A new message** shows a notice with a sound: the left key reads it, the right key closes the notice. The status bar shows
 the number of unread messages.

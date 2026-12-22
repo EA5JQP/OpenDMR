@@ -55,6 +55,7 @@
 #include "hotspot.h"
 #include "tones.h"
 #include "aprs.h"
+#include "aprs_parse.h"
 #include "extra_options.h"
 #include "crc.h"
 #include "util.h"
@@ -148,43 +149,54 @@ static char satellite_asked_name[APRS_NAME_LENGTH + 1]; // ... its satellite
 
 /* AX.25 (enqueue...() of aprs.c) */
 
-static struct {
+typedef struct {
     uint8_t buffer[BUFFER_SIZE];
     uint16_t bit;
     uint16_t stuffing;
     uint16_t crc;
     bool nrzi;
-} ax25;
+} ax25_t;
+
+// A beacon and a message (aprs_send_message()) each in its own: one may be with the radio task while the other is
+// built. put_...() write into the one ax25 points at (start())
+static ax25_t beacon_frame, message_frame;
+static ax25_t *ax25 = &beacon_frame;
+
+static void start(ax25_t *frame)
+{
+    memset(frame, 0, sizeof(*frame));
+    ax25 = frame;
+}
 
 static void put_bit(bool one)
 {
-    if ((ax25.bit / 8U) >= BUFFER_SIZE) {
+    if ((ax25->bit / 8U) >= BUFFER_SIZE) {
         return;
     }
     if (one) {
-        ax25.buffer[ax25.bit / 8U] |= (uint8_t)(1U << (ax25.bit % 8U));
+        ax25->buffer[ax25->bit / 8U] |= (uint8_t)(1U << (ax25->bit % 8U));
     }
-    ax25.bit++;
+    ax25->bit++;
 }
 
 static void put_char(uint8_t data, bool stuffing)
 {
-    ax25.crc = crc16_add(&CRC16_AX25, ax25.crc, &data, 1);
+    ax25->crc = crc16_add(&CRC16_AX25, ax25->crc, &data, 1);
     for (int i = 0; i < 8; i++) {
         bool bit = (data & 0x01);
 
         if (bit) {
-            put_bit(ax25.nrzi);
-            ax25.stuffing++;
-            if (stuffing && (ax25.stuffing == 5)) {
-                ax25.nrzi = !ax25.nrzi;
-                put_bit(ax25.nrzi);
-                ax25.stuffing = 0;
+            put_bit(ax25->nrzi);
+            ax25->stuffing++;
+            if (stuffing && (ax25->stuffing == 5)) {
+                ax25->nrzi = !ax25->nrzi;
+                put_bit(ax25->nrzi);
+                ax25->stuffing = 0;
             }
         } else {
-            ax25.nrzi = !ax25.nrzi;
-            put_bit(ax25.nrzi);
-            ax25.stuffing = 0;
+            ax25->nrzi = !ax25->nrzi;
+            put_bit(ax25->nrzi);
+            ax25->stuffing = 0;
         }
         data >>= 1;
     }
@@ -333,7 +345,7 @@ static void put_payload(const char *lat, const char *lon, const char *course_spe
 
 static void put_crc(void)
 {
-    uint16_t crc = ax25.crc ^ CRC16_AX25.xor_out;
+    uint16_t crc = ax25->crc ^ CRC16_AX25.xor_out;
     uint8_t lo = (uint8_t)crc;
     uint8_t hi = (uint8_t)(crc >> 8);
 
@@ -484,7 +496,7 @@ static uint16_t build_frame(const location_t *previous, const location_t *curren
     double lat;
     double lon;
 
-    memset(&ax25, 0, sizeof(ax25));
+    start(&beacon_frame);
     codeplug_get_radio_name(call);
     call[6] = 0;
     if (!codeplug_name_is_callsign(call)) {
@@ -538,12 +550,12 @@ static uint16_t build_frame(const location_t *previous, const location_t *curren
     }
 
     put_flags(32); // ~213 ms of flags: 16 flags (107 ms) cut the beginning at some receivers (tested on the air)
-    ax25.crc = CRC16_AX25.start; // the CRC over the data only
+    ax25->crc = CRC16_AX25.start; // the CRC over the data only
     put_header(call);
     put_payload(lat_text, lon_text, has_course ? course_speed : NULL);
     put_crc();
     put_flags(3);
-    return ax25.bit;
+    return ax25->bit;
 }
 
 // A frame for the APRS receiver's tests (cli "aprs beacon FREQ frame [FLAGS]"): the radio's name as the source, no
@@ -556,7 +568,7 @@ uint16_t aprs_test_frame(int flags, const uint8_t **frame)
     double lat;
     double lon;
 
-    memset(&ax25, 0, sizeof(ax25));
+    start(&beacon_frame);
     codeplug_get_radio_name(call);
     call[6] = 0;
     fixed_position(&lat, &lon);
@@ -572,7 +584,7 @@ uint16_t aprs_test_frame(int flags, const uint8_t **frame)
              (lat_h / 100) % 60, lat_h % 100, (lat >= 0) ? 'N' : 'S', lon_h / 6000, (lon_h / 100) % 60, lon_h % 100,
              (lon >= 0) ? 'E' : 'W');
     put_flags(flags);
-    ax25.crc = CRC16_AX25.start;
+    ax25->crc = CRC16_AX25.start;
     for (size_t i = 0; i < strlen(DESTINATION); i++) {
         put_char((uint8_t)(DESTINATION[i] << 1), true);
     }
@@ -583,8 +595,59 @@ uint16_t aprs_test_frame(int flags, const uint8_t **frame)
     put_string(text);
     put_crc();
     put_flags(3);
-    *frame = ax25.buffer;
-    return ax25.bit;
+    *frame = ax25->buffer;
+    return ax25->bit;
+}
+
+/* Messages (#663, APRS 1.0.1 chapter 14) */
+
+bool aprs_message_channel(void)
+{
+    codeplug_channel_t channel;
+
+    if (!aprs.has_config || !radio_get_channel(&channel) || (channel.mode != CODEPLUG_MODE_FM)) {
+        return false;
+    }
+    uint32_t frequency = aprs_config_frequency(&aprs.config);
+
+    return (frequency == 0) || (frequency == channel.rx_freq);
+}
+
+radio_request_t aprs_send_message(const char *to, const char *text, const char *id)
+{
+    char call[16];
+    size_t length = strlen(to);
+
+    if (!aprs_message_channel() || (length == 0) || (length > 9)) {
+        return 0;
+    }
+    codeplug_get_radio_name(call);
+    call[6] = 0;
+    if (!codeplug_name_is_callsign(call)) {
+        return 0;
+    }
+    start(&message_frame);
+    put_flags(32);
+    ax25->crc = CRC16_AX25.start;
+    put_header(call);
+    put_char(':', true);
+    for (size_t i = 0; i < 9; i++) { // the addressee: 9 characters, padded with spaces
+        put_char((i < length) ? (uint8_t)to[i] : ' ', true);
+    }
+    put_char(':', true);
+    for (size_t i = 0; text[i] && (i < APRS_MESSAGE_TEXT_MAX - 1); i++) {
+        uint8_t c = (uint8_t)text[i];
+
+        // not in a message's text: '|' '~' (TNC escapes), '{' (the id's start), control characters
+        put_char(((c == '|') || (c == '~') || (c == '{') || (c < 0x20)) ? (uint8_t)' ' : c, true);
+    }
+    if (id && id[0]) {
+        put_char('{', true);
+        put_string(id);
+    }
+    put_crc();
+    put_flags(3);
+    return radio_aprs_send(message_frame.buffer, message_frame.bit, (aprs.config.flags & 0x01) != 0, 0);
 }
 
 /* Beaconing */
@@ -785,7 +848,7 @@ static bool send_beacon(bool forced)
     // DMR channel, no retune. "Both" uses each path the selected channel can take.
     if (want_afsk && afsk_possible) {
         bits = build_frame(&aprs.previous, &aprs.current);
-        aprs.request = bits ? radio_aprs_send(ax25.buffer, bits, (aprs.config.flags & 0x01) != 0, frequency) : 0;
+        aprs.request = bits ? radio_aprs_send(beacon_frame.buffer, bits, (aprs.config.flags & 0x01) != 0, frequency) : 0;
         afsk_sent = (aprs.request != 0);
     }
 
@@ -954,7 +1017,7 @@ static bool send_satellite_beacon(void)
     if (aprs.has_config && position_now(&here)) {
         uint16_t bits = build_frame(&here, &here);
 
-        aprs.request = bits ? radio_aprs_send(ax25.buffer, bits, (aprs.config.flags & 0x01) != 0, 0) : 0;
+        aprs.request = bits ? radio_aprs_send(beacon_frame.buffer, bits, (aprs.config.flags & 0x01) != 0, 0) : 0;
         ok = (aprs.request != 0);
     }
     memcpy(&aprs.config, &channel_config, sizeof(aprs.config));

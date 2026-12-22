@@ -40,6 +40,7 @@
 #include "last_heard.h"
 #include "position.h"
 #include "ui.h"
+#include "sms.h"
 
 static uint32_t taken;         // aprs_radio_heard_n of the last frame taken
 static volatile int unread;    // stations new since the last heard screen was opened
@@ -60,6 +61,26 @@ static void news(const aprs_packet_t *p, int32_t lat_e5, int32_t lon_e5, bool ne
         position_format(right, sizeof(right), lat_e5, lon_e5); // "12.3 km NE", or the coordinates
     }
     ui_notify_banner(p->call, right, p->text, APRS_HEARD_BANNER_MS, extra_option(EXTRA_OPTION_APRS_POPUP_PAGE));
+}
+
+// An APRS message to this radio (its addressee our call, case blind) goes to the messages (#663); true: it did
+static bool to_us(const uint8_t *frame, int length)
+{
+    static aprs_message_t m; // not on the input task's stack
+
+    if (!aprs_parse_message(frame, length, &m) || aprs_is_own(m.from)) {
+        return false;
+    }
+    for (char *c = m.to; *c; c++) {
+        if ((*c >= 'a') && (*c <= 'z')) {
+            *c = (char)(*c - 'a' + 'A');
+        }
+    }
+    if (!aprs_is_own(m.to)) {
+        return false;
+    }
+    sms_aprs_message(&m);
+    return true;
 }
 
 void aprs_heard_tick(void)
@@ -85,6 +106,9 @@ void aprs_heard_tick(void)
         taken++;
         if ((aprs_radio_heard_n - taken) >= APRS_RADIO_HEARD) {
             continue; // written over while copied
+        }
+        if (to_us(frame, length)) { // a message, acknowledgement or rejection to us: the messages' (sms.c)
+            continue;
         }
         if (!aprs_parse(frame, length, &p) || aprs_is_own(p.call)) {
             continue;
