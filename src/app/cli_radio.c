@@ -82,10 +82,16 @@ static void state_aprs(cli_out_t *out)
     cli_put(out, "aprs_lon", "%ld", (long)lon);
 }
 
-// "sms": the DMR text messages' format (dmr_sms.h DMR_SMS_x), to read before a test changes it
+// "sms": the DMR text messages' format (dmr_sms.h DMR_SMS_x), to read before a test changes it; the mode the channel
+// sends in (-1 none), the last message's state (SMS_SENDING ..), the boxes
 static void state_sms(cli_out_t *out)
 {
     cli_put(out, "sms_format", "%u", (unsigned)sms_dmr_format());
+    cli_put(out, "sms_mode", "%d", sms_channel_mode());
+    cli_put(out, "sms_state", "%d", sms_sending_state());
+    cli_put(out, "sms_inbox", "%d", sms_count(SMS_INBOX));
+    cli_put(out, "sms_outbox", "%d", sms_count(SMS_OUTBOX));
+    cli_put(out, "sms_unread", "%d", sms_unread());
 }
 
 // "ysf": the last YSF call (the fields stay after it ends), its position from the DT fields
@@ -296,6 +302,26 @@ static void run_sms_send(cli_args_t *args, cli_out_t *out)
     reply_accepted(out, sms_send((uint32_t)id, strcmp(args->word[1], "group") == 0, "", text));
 }
 
+// sms call CALL TEXT...: a text message to a callsign (M17: "-" for all; APRS on an FM channel, #663)
+static void run_sms_call(cli_args_t *args, cli_out_t *out)
+{
+    char text[200];
+    size_t n = 0;
+
+    if (args->count < 2) {
+        cli_error(out, "args");
+        return;
+    }
+    text[0] = '\0';
+    for (int i = 1; i < args->count; i++) {
+        n += (size_t)snprintf(&text[n], sizeof(text) - n, "%s%s", (i > 1) ? " " : "", args->word[i]);
+        if (n >= sizeof(text)) {
+            break;
+        }
+    }
+    reply_accepted(out, sms_send(0, false, strcmp(args->word[0], "-") ? args->word[0] : "", text));
+}
+
 /* ---- SSB (test) ---- */
 
 // ssb tone HZ1 HZ2 usb|lsb PEAK: while transmitting FM (ptt on) it goes on as SSB of one tone (HZ2 0) or two, the
@@ -456,6 +482,7 @@ const cli_command_t cli_radio_commands[] = {
     {"aprs rx", "", run_aprs_rx},
     {"sms format", "", run_sms_format},
     {"sms send", "", run_sms_send},
+    {"sms call", "", run_sms_call},
     {"data", "", run_data},
     {"ssb tone", "", run_ssb_tone},
     {"ssb env", "", run_ssb_env},

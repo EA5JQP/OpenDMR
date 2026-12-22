@@ -73,6 +73,7 @@ r.mode('vfo')                         # the home screen in VFO mode ('channel'),
 | `aprs via afsk\|dmr\|both` | ok | Where positions go (**written to flash**) |
 | `sms format N` | ok | The DMR text messages' format, `dmr_sms.h` (**written to flash**) |
 | `sms send ID group\|private TEXT...` | ok / `refused` | A text message on the channel now |
+| `sms call CALL TEXT...` | ok / `refused` | A text message to a callsign: M17 (`-` for all), APRS on an FM channel with APRS |
 | `data MS [fail]` | ok / `refused` | A test data burst through the radio task (no DMR engine, no RF): "sent" for MS, or failing |
 | `ssb tone HZ1 HZ2 usb\|lsb PEAK` | ok / `refused` | Test: an FM transmission (`ptt on`) goes on as SSB of one tone (HZ2 0) or two, the envelope's peak PEAK % (1 - 100) of the PA curve's top (`src/services/ssb_tx.c`); refused: not transmitting, already on |
 | `ssb env LO HI HZ` | ok / `refused` | Test of the PA path, while transmitting FM: the frequency fixed, the PA drive a square wave between LO and HI (0 - 4095) at HZ |
@@ -154,7 +155,7 @@ set mode=FM rx_tone=88.5 tx_tone=D023N power=1 sql=5 bw=12.5
 | `channel` | VFO: `vfo rx tx mode scan`; channel: `channel name rx tx mode zone scan` (as stored); `use` (mode ts sql power bw tg in use); `on_rx on_tx on_name on_mode`: the channel the radio is on, key and `set` changes included, with its mode's value (`DMR cc=1`, `P25 NAC 293`, `NXDN ran=1 rate=48`, `M17 can=0`, `YSF dgid=0`, `FM rx_tone=none tx_tone=none`) |
 | `radio` | `receiving transmitting radio dbm signal noise lockouts rf_lock rf_chip rf_name rf_on_air` |
 | `aprs` | `aprs_via aprs_gateway aprs_flags aprs_lat aprs_lon` |
-| `sms` | `sms_format` |
+| `sms` | `sms_format`, `sms_mode` (channel's mode for messages, -1 none), `sms_state` (0 sending .. 3 failed), `sms_inbox`, `sms_outbox`, `sms_unread` |
 | `ysf` | `ysf_active ysf_src ysf_dst ysf_dgid ysf_has_location ysf_lat ysf_lon`: the last YSF call (the fields stay after it ends), its position from the DT fields |
 | `reset` | `reset`: why the radio started: `power_on` (nothing kept in RAM through it), `software` (`reboot`, the CPS's restart), `stall` or `exception` (the watchdog after one), `other` (RAM kept, no mark and no record: a quick power off and on, say). The first start after an update that changes the size of `.bss` reads `power_on` (the kept RAM moves); `reset_record`: for a stall what (1 tick, 2 main task) pc tick task ms, for an exception 0x100 + its number, pc psr lr ms (hex, 0 after the others); `watchdog_resets` since the power on; `uptime_ms` |
 | `counters` | Counted since the start where something is lost, 0 when all went well: `ui_drops` (posts the full UI queue refused; only refused key events are lost: a data change waits for the next one, knob steps are posted again), `flash_timeouts` (a flash erase or program still busy at its time limit), `cable_overruns` `gps_overruns` (times the cable's or the GPS's UART lost bytes, its receive FIFO full: events, not bytes, and a lower bound) |
