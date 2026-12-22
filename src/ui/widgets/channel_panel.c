@@ -90,15 +90,13 @@ static void draw_frequency(int32_t y, const char *frequency, bool tx)
                    text(tx ? TEXT_UI_TX : TEXT_UI_RX), &font_roboto12_bold, FONT_ALIGN_LEFT, colour);
     draw_text(FREQ_IN_X + FREQ_TALL_LABEL_X, text_y, frequency, font, FONT_ALIGN_LEFT,
               (tx ? THEME_COLOUR_TEXT_LABEL : THEME_COLOUR_TEXT));
-    if (frequency[0] != '-') {
-        draw_text(UNIT_RIGHT, y + ((FREQ_CARD_H - FREQ_UNIT_FONT->line_height) / 2), "MHz", FREQ_UNIT_FONT,
-                  FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_DIM);
-    }
+    draw_text(UNIT_RIGHT, y + ((FREQ_CARD_H - FREQ_UNIT_FONT->line_height) / 2), "MHz", FREQ_UNIT_FONT,
+              FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_DIM);
 }
 
 // A taller card (no last heard callers), RX and TX the same: the label and the frequency in the channel's style
 // (freq_text.h: its last two digits small) on one line, centred on the card, "MHz" in its top right corner (as the VFO
-// screen's: on the line it reached the digits); "--" (receive only) as on a slim card
+// screen's: on the line it reached the digits)
 static void draw_frequency_tall(int32_t y, int32_t h, const char *frequency, bool tx)
 {
     const freq_style_t *style = &FREQ_STYLE_CHANNEL;
@@ -112,11 +110,6 @@ static void draw_frequency_tall(int32_t y, int32_t h, const char *frequency, boo
     card_draw(y, y + h, CARD_RADIUS, true, colour);
     font_draw_text(FREQ_IN_X, baseline - font_roboto12_bold.ascent, text(tx ? TEXT_UI_TX : TEXT_UI_RX),
                    &font_roboto12_bold, FONT_ALIGN_LEFT, colour);
-    if (frequency[0] == '-') {
-        draw_text(FREQ_IN_X + FREQ_TALL_LABEL_X, baseline - font_roboto20.ascent, frequency, &font_roboto20,
-                  FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
-        return;
-    }
     (void)freq_text_draw(FREQ_IN_X + FREQ_TALL_LABEL_X, baseline - style->large->ascent, frequency, style,
                          (tx ? THEME_COLOUR_TEXT_LABEL : THEME_COLOUR_TEXT));
     draw_text(UNIT_RIGHT, y + 3, "MHz", FREQ_UNIT_FONT, FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_DIM);
@@ -138,7 +131,8 @@ static void fill_items(layout_item_t *items, const font_t *const **name_fonts, c
                        int chip_lines)
 {
     bool hidden = ((data->removed & CHANNEL_PANEL_FREQUENCIES) != 0);
-    bool tall = (data->frequency != NULL) && (data->tx_frequency != NULL);
+    bool tall = (data->frequency != NULL);
+    bool no_tx = (data->tx_frequency == NULL) && (data->scan == NULL); // receive only (#648): RX alone
 
     memset(items, 0, sizeof(layout_item_t) * ITEMS);
     for (int i = 0; i < ITEMS; i++) {
@@ -172,7 +166,7 @@ static void fill_items(layout_item_t *items, const font_t *const **name_fonts, c
         item_set(f, level, 20, FREQ_ROW, FREQ_ROW);
         f->weight = 2;
         f->group = 1;
-        f->removed = hidden;
+        f->removed = hidden || ((i == ITEM_TX) && no_tx);
     }
 
     int16_t line = (int16_t)(LINE_ROW + (CHIP_ROW_PITCH * ((chip_lines > 1) ? (chip_lines - 1) : 0)));
