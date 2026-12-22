@@ -762,7 +762,8 @@ static void group_name(uint32_t tg, char *out, size_t size)
 }
 
 // Who is calling on a path being received, for its panel: the callsign of an ID found in the ID list (*id the ID, shown
-// too), or the ID itself (*id 0); a callsign mode's callsign (M17, YSF, D-STAR); a P25 call with no identity: Unknown.
+// too), or the ID itself (*id 0); a callsign mode's callsign (M17, YSF, D-STAR); FM's MDC1200 unit ID; a P25 call with
+// no identity: Unknown.
 // false: not known yet (DMR before its LC, P25 before its LDU1, a late entry ...)
 static bool path_caller(const codeplug_channel_t *ch, char *who, size_t size, uint32_t *id)
 {
@@ -772,6 +773,7 @@ static bool path_caller(const codeplug_channel_t *ch, char *who, size_t size, ui
     m17_call_t m17;
     ysf_call_t ysf;
     dstar_call_t dstar;
+    mdc_rx_call_t mdc;
     uint32_t number;
 
     *id = 0;
@@ -818,6 +820,12 @@ static bool path_caller(const codeplug_channel_t *ch, char *who, size_t size, ui
                 return false;
             }
             snprintf(who, size, "%s", dstar.my1);
+            return true;
+        case CODEPLUG_MODE_FM: // an MDC1200 caller: its contact's name, else the 4 hex digits (as the call panel, #472)
+            if (!frame_mdc_call(&mdc)) {
+                return false;
+            }
+            mdc_rx_caller_text(mdc.unit_id, who, (int)size);
             return true;
         default:
             return false;
