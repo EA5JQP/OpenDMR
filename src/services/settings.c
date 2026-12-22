@@ -58,7 +58,7 @@ bool settings_valid(void)
 }
 
 // settingsRestoreDefaultSettings() of the main firmware, DM-32 build, with the values its enums have there. Not taken
-// over: the DMR mic gain is 16 (it was 11; with the 20 dB analog boost of modem.c 16 gives a normal level), the
+// over: the DMR mic gain is 16 (it was 11; with modem_digital_mic_gain() 16 gives the usual level on air), the
 // prompts are beeps (no voice prompts here), the VOX is off, APRS beaconing is off (all 0)
 static void restore_defaults(settings_t *s)
 {
