@@ -1136,16 +1136,13 @@ static void draw(void)
     // 5 decimals as the VFO's (the large ones: the last two small, freq_text.h); "MHz": channel_panel.c
     snprintf(freq, sizeof(freq), "%lu.%05lu", (unsigned long)(radio_ch.rx_freq / 100000),
              (unsigned long)(radio_ch.rx_freq % 100000));
-    if (codeplug_channel_rx_only(&radio_ch)) {
-        snprintf(tx_freq, sizeof(tx_freq), "--");
-    } else {
-        snprintf(tx_freq, sizeof(tx_freq), "%lu.%05lu", (unsigned long)(radio_ch.tx_freq / 100000),
-                 (unsigned long)(radio_ch.tx_freq % 100000));
-    }
+    snprintf(tx_freq, sizeof(tx_freq), "%lu.%05lu", (unsigned long)(radio_ch.tx_freq / 100000),
+             (unsigned long)(radio_ch.tx_freq % 100000));
     panel.zone = zone_text;
     panel.name = name;
     panel.frequency = freq;
-    panel.tx_frequency = tx_freq;
+    // receive only: no TX row, its room to the callers or the name (#648); the bottom bar says "Rx only"
+    panel.tx_frequency = codeplug_channel_rx_only(&radio_ch) ? NULL : tx_freq;
     // rows hidden by the display options: their room goes to the name (channel_panel.c)
     if (extra_option(EXTRA_OPTION_HIDE_FREQUENCY)) {
         panel.removed |= CHANNEL_PANEL_FREQUENCIES;

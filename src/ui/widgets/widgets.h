@@ -225,7 +225,7 @@ typedef struct {
     const char *name;
     uint8_t removed; // CHANNEL_PANEL_x rows left out (an option hides them): their room goes to the name
     const char *frequency;    // receive, e.g. "438.50000" ("MHz" and the RX label drawn after)
-    const char *tx_frequency; // transmit, e.g. "433.50000", or "--" (receive only); NULL: no line
+    const char *tx_frequency; // transmit, e.g. "433.50000"; NULL: no line, its room to the others (receive only, #648)
     const scan_card_t *scan;  // the scan's card in the transmit frequency's place; NULL: none
     icons_id_t line_icon;  // ICONS_COUNT: none (no line either, unless line_right)
     const char *line_text;
