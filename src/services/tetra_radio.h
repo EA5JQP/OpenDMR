@@ -27,10 +27,11 @@
  */
 
 // OpenDMR, service: TETRA monitor, receive only (#669, experimental): the recording at 32 kHz, the FD6818's filters
-// at their widest, tetra_demod.c. Started by radio_rx.c on a channel marked CODEPLUG_TETRA (tetra_screen.c).
+// at their widest, tetra_demod.c. Started by radio_rx.c on a channel in TETRA mode.
 #ifndef TETRA_RADIO_H
 #define TETRA_RADIO_H
 
+#include <stdbool.h>
 #include <stdint.h>
 #include "tetra_demod.h"
 
@@ -48,5 +49,13 @@ typedef struct {
 void tetra_radio_start(void); // from the radio task, the channel set up as DMR
 void tetra_radio_stop(void);
 void tetra_radio_get(tetra_radio_state *out);
+
+typedef struct {
+    uint32_t to, from; // the address the call's signalling went to, the party calling or talking (0: not given)
+} tetra_call_t;
+
+bool tetra_radio_call(tetra_call_t *out);                // a call set up or being talked in, the carrier heard
+bool tetra_radio_network(uint16_t *mcc, uint16_t *mnc); // the network of the carrier heard
+bool tetra_radio_has_codec(void);                       // built with ETSI's speech decoder: voice is heard
 
 #endif

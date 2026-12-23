@@ -44,7 +44,8 @@
 // The codeplug knows FM (0) and DMR (1). AM, USB and LSB (receive only) are stored as an analog channel (0, what the
 // CPS shows) with the mode in the byte the OpenGD77 format leaves unused (opendmr_mode: 0xA1 AM, 0xA2 USB, 0xA3 LSB,
 // anything else FM); P25 as a digital one (1: the CPS shows DMR) with opendmr_mode 0xA4, NXDN (NXDN48, receive only)
-// the same with 0xA5, M17 with 0xA6, YSF (System Fusion, V/D mode 2) with 0xA7
+// the same with 0xA5, M17 with 0xA6, YSF (System Fusion, V/D mode 2) with 0xA7, D-STAR with 0xA8, TETRA (receive only)
+// with 0xA9
 typedef enum {
     CODEPLUG_MODE_FM = 0,
     CODEPLUG_MODE_DMR = 1,
@@ -56,16 +57,18 @@ typedef enum {
     CODEPLUG_MODE_M17 = 7,
     CODEPLUG_MODE_YSF = 8,
     CODEPLUG_MODE_DSTAR = 9,
+    CODEPLUG_MODE_TETRA = 10,
     CODEPLUG_MODES
 } codeplug_mode_t;
 
 static inline bool codeplug_mode_is_analog(uint8_t mode)
 {
     return (mode != CODEPLUG_MODE_DMR) && (mode != CODEPLUG_MODE_P25) && (mode != CODEPLUG_MODE_NXDN) &&
-           (mode != CODEPLUG_MODE_M17) && (mode != CODEPLUG_MODE_YSF) && (mode != CODEPLUG_MODE_DSTAR);
+           (mode != CODEPLUG_MODE_M17) && (mode != CODEPLUG_MODE_YSF) && (mode != CODEPLUG_MODE_DSTAR) &&
+           (mode != CODEPLUG_MODE_TETRA);
 }
 
-// DMR, P25, NXDN, M17, YSF and D-STAR: the FD6818 set up as for DMR (the HR_C7000 demodulates 4FSK; the software
+// DMR, P25, NXDN, M17, YSF, D-STAR and TETRA: the FD6818 set up as for DMR (the HR_C7000 demodulates 4FSK; the software
 // receivers: it records the discriminator)
 static inline bool codeplug_mode_is_digital(uint8_t mode)
 {
@@ -85,7 +88,7 @@ static inline bool codeplug_mode_can_transmit(uint8_t mode)
            (mode == CODEPLUG_MODE_DSTAR) || codeplug_mode_is_ssb(mode); // SSB: a test (ssb_tx.c)
 }
 
-const char *codeplug_mode_name(uint8_t mode); // "FM", "DMR", "AM", "USB", "LSB", "P25", "NXDN", "M17", "YSF", "D-STAR"
+const char *codeplug_mode_name(uint8_t mode); // "FM", "DMR", "AM", "USB", "LSB", "P25", "NXDN", "M17", "YSF", "D-STAR", "TETRA"
 // the mode key's order: FM, AM, USB, LSB, DMR, P25, NXDN, M17, YSF, D-STAR
 uint8_t codeplug_mode_step(uint8_t mode, int direction);
 
@@ -128,8 +131,6 @@ typedef struct {
 
 // not_in_codeplug_flag: the channel only received to tell its digital mode (ident_radio.c, mode DMR for the RF set-up)
 #define CODEPLUG_IDENTIFY 0x80
-// ... or as a TETRA carrier (tetra_radio.c, the same way)
-#define CODEPLUG_TETRA 0x40
 
 // P25 channels (and VFOs): the NAC, 12 bits, in the bytes DMR's colour code and the unused one hold (P25 has no colour
 // code): low 8 bits in tx_colour, high 4 in unused2 with 0xA0 over them (0x00 / 0xFF from the CPS: not set, 293)

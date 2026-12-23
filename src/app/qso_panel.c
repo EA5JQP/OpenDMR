@@ -485,6 +485,25 @@ void qso_panel_draw_dstar(const dstar_call_t *call, const char *channel_name, co
                        call->msg[0] ? call->msg : channel_name, power, "12.5K");
 }
 
+static void tetra_number(char *out, size_t size, uint32_t number)
+{
+    out[0] = 0;
+    if (number) {
+        snprintf(out, size, "%lu", (unsigned long)number);
+    }
+}
+
+void qso_panel_draw_tetra(const tetra_call_t *call, const char *channel_name, const char *power)
+{
+    char from[12];
+    char to[12];
+
+    tetra_number(from, sizeof(from), call->from);
+    tetra_number(to, sizeof(to), call->to);
+    draw_callsign_call("TETRA", from, to, tetra_radio_has_codec() ? NULL : "NO CODEC", NULL, NULL, NULL, channel_name,
+                       power, "25K");
+}
+
 void qso_panel_draw_mdc(const mdc_rx_call_t *call, bool wide, const char *channel_name, const char *power)
 {
     static uint32_t frame = 0;
@@ -548,6 +567,7 @@ bool qso_panel_summary(uint8_t mode, uint8_t colour_code, qso_summary_t *out)
     m17_call_t m17;
     ysf_call_t ysf;
     dstar_call_t dstar;
+    tetra_call_t tetra;
     int n;
 
     memset(out, 0, sizeof(*out));
@@ -583,6 +603,11 @@ bool qso_panel_summary(uint8_t mode, uint8_t colour_code, qso_summary_t *out)
         snprintf(out->title, sizeof(out->title), "%s", dstar.my1);
         snprintf(out->text, sizeof(out->text), "%s", dstar.my2);
         snprintf(out->line, sizeof(out->line), "UR %s   %s", dstar.ur, dstar.rpt1);
+        return true;
+    }
+    if ((mode == CODEPLUG_MODE_TETRA) && frame_tetra_call(&tetra)) {
+        snprintf(out->title, sizeof(out->title), "%lu", (unsigned long)(tetra.from ? tetra.from : tetra.to));
+        snprintf(out->line, sizeof(out->line), "> %lu", (unsigned long)tetra.to);
         return true;
     }
     return false;

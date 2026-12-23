@@ -52,7 +52,6 @@
 #include "channel_actions.h"
 #include "dual_watch.h"
 #include "ident_screen.h"
-#include "tetra_screen.h"
 
 // Bits of settings.bitfield_options (the main firmware's BIT_x)
 #define BIT_DUAL_WATCH    (1UL << 10) // BIT_DUAL_WATCH
@@ -88,7 +87,6 @@ enum {
     A_ADD_TO_ZONE, // append this channel to a zone (channels, not a VFO)
     A_DETAILS,     // the channel details screen: every item of the channel or VFO
     A_IDENTIFY,    // the VFO's digital mode identified (ident_screen.c, #573)
-    A_TETRA,       // the VFO watched as a TETRA carrier (tetra_screen.c, #669)
     A_END
 };
 
@@ -99,8 +97,7 @@ static const uint8_t channel_items[] = {A_DUAL_WATCH,   A_FILTER,       A_DMR_FI
                                         A_ADD_TO_ZONE,  A_CHANNEL_TO_VFO, A_VFO_TO_CHANNEL, A_DETAILS};
 static const uint8_t vfo_items[] = {A_DUAL_WATCH, A_FILTER,    A_DMR_FILTER, A_CC_SCAN,   A_TS_FILTER,
                                     A_LOCKOUT,    A_VFO_AB,    A_TONE_SCAN,  A_SCAN_LOW,  A_SCAN_HIGH,
-                                    A_SWAP,       A_RX_TO_TX,  A_TX_TO_RX,   A_IDENTIFY,  A_TETRA,
-                                    A_VFO_TO_NEW,
+                                    A_SWAP,       A_RX_TO_TX,  A_TX_TO_RX,   A_IDENTIFY, A_VFO_TO_NEW,
                                     A_DETAILS};
 
 static const char *const dmr_filter_names[DMR_FILTERS] = {NULL, "TG", "Ct", "TGL"};
@@ -363,9 +360,6 @@ bool channel_actions_run(int item, bool confirmed)
         case A_IDENTIFY:
             ident_screen_open();
             break;
-        case A_TETRA:
-            tetra_screen_open();
-            break;
         case A_ADD_TO_ZONE:
             if (number_ref > 0) {
                 zone_list_add_to(number_ref);
@@ -415,9 +409,6 @@ void channel_actions_format(int item, char *label, size_t label_size, char *valu
         }
     }
     switch (item) {
-        case A_TETRA:
-            snprintf(label, label_size, "TETRA");
-            break;
         case A_VFO_AB:
             snprintf(label, label_size, "VFO");
             shown = (settings.current_vfo_number == 0) ? "A" : "B";

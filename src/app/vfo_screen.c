@@ -889,8 +889,8 @@ static bool do_action(keymap_action_t action)
         case KEYMAP_NUMBER_ENTRY:
             if (vfo()->mode == CODEPLUG_MODE_YSF) {
                 number_entry_open_dgid(codeplug_ysf_dgid(vfo()), set_dgid); // YSF has no TG: its DG-ID
-            } else if (vfo()->mode == CODEPLUG_MODE_DSTAR) {
-                // D-STAR: no TG; YOUR is in the D-STAR settings (the CPS)
+            } else if ((vfo()->mode == CODEPLUG_MODE_DSTAR) || (vfo()->mode == CODEPLUG_MODE_TETRA)) {
+                // D-STAR: no TG; YOUR is in the D-STAR settings (the CPS). TETRA: receive only
             } else {
                 ui_push(&number_entry_screen, (!v_is_fm()) ? NUMBER_ENTRY_TX_TARGET : NUMBER_ENTRY_DTMF);
             }
@@ -1561,6 +1561,7 @@ static void draw(void)
     m17_call_t m17;
     ysf_call_t ysf;
     dstar_call_t dstar;
+    tetra_call_t tetra;
     mdc_rx_call_t mdc;
 
     if ((v->mode == CODEPLUG_MODE_DMR) && !digit_entry_active(&entry) && frame_dmr_call(&call)) {
@@ -1591,6 +1592,11 @@ static void draw(void)
     if ((v->mode == CODEPLUG_MODE_DSTAR) && !digit_entry_active(&entry) && frame_dstar_call(&dstar)) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
         qso_panel_draw_dstar(&dstar, buffer, power_text(v));
+        return;
+    }
+    if ((v->mode == CODEPLUG_MODE_TETRA) && !digit_entry_active(&entry) && frame_tetra_call(&tetra)) {
+        snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
+        qso_panel_draw_tetra(&tetra, buffer, power_text(v));
         return;
     }
     if ((v->mode == CODEPLUG_MODE_FM) && !digit_entry_active(&entry) && frame_mdc_call(&mdc)) {
@@ -1672,6 +1678,17 @@ static void draw(void)
             snprintf(code, sizeof(code), "DG-ID %u", (unsigned)codeplug_ysf_dgid(v));
             chip_row_add(&chips, ICONS_COUNT, code, THEME_COLOUR_TEXT_DIM, false);
         }
+    } else if (v->mode == CODEPLUG_MODE_TETRA) {
+        uint16_t mcc;
+        uint16_t mnc;
+
+        if (tetra_radio_network(&mcc, &mnc)) {
+            snprintf(code, sizeof(code), "%u-%u", mcc, mnc);
+            chip_row_add(&chips, ICONS_TALKGROUP, code, THEME_COLOUR_ACCENT, true);
+        }
+        if (!tetra_radio_has_codec()) {
+            chip_row_add(&chips, ICONS_COUNT, "No codec", THEME_COLOUR_WARNING, false);
+        }
     } else {
         uint16_t tone = ((v->rx_tone != CODEPLUG_CSS_NONE) ? v->rx_tone : v->tx_tone);
         int sql = (v->sql != 0) ? v->sql : settings.squelch_defaults[radio_band_of(v->rx_freq)];
@@ -1709,6 +1726,9 @@ static void draw_mode_bar(const codeplug_channel_t *v)
     bottom.mode = codeplug_mode_name(v->mode);
     bottom.item1 = power_text(v);
     bottom.item2 = ((v->mode == CODEPLUG_MODE_FM) && (v->flag4 & FLAG4_BANDWIDTH_25K)) ? "25K" : "12.5K";
+    if (v->mode == CODEPLUG_MODE_TETRA) {
+        bottom.item2 = "25K";
+    }
     static char ts_cc[16];
     if (v->mode == CODEPLUG_MODE_DMR) { // the timeslot and the colour code (DMR's bandwidth is always 12.5K)
         snprintf(ts_cc, sizeof(ts_cc), "TS%d  CC%d", target.timeslot, codeplug_colour_code(v));

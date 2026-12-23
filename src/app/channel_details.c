@@ -335,7 +335,7 @@ static void change(int item, int direction, bool fast, uint8_t modifiers)
             vfo_screen_step_mode_changed(edit, old_mode);
             if ((edit->mode == CODEPLUG_MODE_DMR) || (edit->mode == CODEPLUG_MODE_NXDN) ||
                 (edit->mode == CODEPLUG_MODE_M17) || (edit->mode == CODEPLUG_MODE_YSF) ||
-                (edit->mode == CODEPLUG_MODE_DSTAR)) {
+                (edit->mode == CODEPLUG_MODE_DSTAR) || (edit->mode == CODEPLUG_MODE_TETRA)) {
                 set_bit(&edit->flag4, FLAG4_BANDWIDTH_25K, false);
             }
             if (edit->mode == CODEPLUG_MODE_NXDN) {

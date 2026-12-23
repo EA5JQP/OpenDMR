@@ -742,8 +742,8 @@ static bool do_action(keymap_action_t action)
         case KEYMAP_NUMBER_ENTRY:
             if (channel.mode == CODEPLUG_MODE_YSF) {
                 number_entry_open_dgid(codeplug_ysf_dgid(&channel), set_dgid); // YSF has no TG: its DG-ID
-            } else if (channel.mode == CODEPLUG_MODE_DSTAR) {
-                // D-STAR: no TG; YOUR is in the D-STAR settings (the CPS)
+            } else if ((channel.mode == CODEPLUG_MODE_DSTAR) || (channel.mode == CODEPLUG_MODE_TETRA)) {
+                // D-STAR: no TG; YOUR is in the D-STAR settings (the CPS). TETRA: receive only
             } else {
                 ui_push(&number_entry_screen, analog ? NUMBER_ENTRY_DTMF : NUMBER_ENTRY_TX_TARGET);
             }
@@ -1107,6 +1107,7 @@ static void draw(void)
     m17_call_t m17;
     ysf_call_t ysf;
     dstar_call_t dstar;
+    tetra_call_t tetra;
     mdc_rx_call_t mdc;
 
     if ((channel.mode == CODEPLUG_MODE_DMR) && frame_dmr_call(&call)) {
@@ -1137,6 +1138,11 @@ static void draw(void)
     if ((channel.mode == CODEPLUG_MODE_DSTAR) && frame_dstar_call(&dstar)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw_dstar(&dstar, name, power_text());
+        return;
+    }
+    if ((channel.mode == CODEPLUG_MODE_TETRA) && frame_tetra_call(&tetra)) {
+        format_names(zone_text, sizeof(zone_text), name, sizeof(name));
+        qso_panel_draw_tetra(&tetra, name, power_text());
         return;
     }
     if ((channel.mode == CODEPLUG_MODE_FM) && frame_mdc_call(&mdc)) {
@@ -1258,6 +1264,19 @@ static void draw(void)
         panel.line_text = text(TEXT_ALL);
         bottom.mode = "D-STAR";
         bottom.item2 = "12.5K";
+    } else if (channel.mode == CODEPLUG_MODE_TETRA) {
+        // TETRA: the network heard on the line, receive only
+        uint16_t mcc;
+        uint16_t mnc;
+
+        panel.line_icon = ICONS_TALKGROUP;
+        if (tetra_radio_network(&mcc, &mnc)) {
+            snprintf(line, sizeof(line), "%u-%u", mcc, mnc);
+            panel.line_text = line;
+        }
+        panel.line_right = tetra_radio_has_codec() ? NULL : "No codec";
+        bottom.mode = "TETRA";
+        bottom.item2 = "25K";
     } else {
         uint16_t tone = (channel.rx_tone != CODEPLUG_CSS_NONE) ? channel.rx_tone : channel.tx_tone;
 

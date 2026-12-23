@@ -206,6 +206,10 @@ static void samples(int16_t *x, int n)
     }
 }
 
+#define CARRIER_US 3000000
+
+static uint32_t carrier_good, carrier_us; // the blocks decoded, and when the last one was
+
 static void poll(void)
 {
     uint32_t now = systime_get_us(), n = halves, lost = state.lost;
@@ -219,6 +223,12 @@ static void poll(void)
         lost += due > got + 1 ? due - got - 1 : 0;
         first_us = now;
         first_halves = n;
+    }
+    uint32_t good = found.bsch + found.blocks_ok;
+
+    if (good != carrier_good) {
+        carrier_good = good;
+        carrier_us = now;
     }
     taskENTER_CRITICAL();
     state.found = found;
@@ -279,6 +289,7 @@ void tetra_radio_start(void)
     memset(&found, 0, sizeof(found));
     taskEXIT_CRITICAL();
     halves = busy_max = busy_sum = 0;
+    carrier_good = 0;
     for (unsigned i = 0; i < sizeof(wide) / sizeof(wide[0]); i++) {
         trx_spi_write(wide[i].reg, wide[i].value);
     }
@@ -310,6 +321,47 @@ void tetra_radio_stop(void)
     if (afrx_running(&ops)) {
         afrx_stop();
     }
+    taskENTER_CRITICAL();
+    state.found.have_sync = false;
+    taskEXIT_CRITICAL();
+}
+
+// The carrier decoded in the last 3 s: what was heard before it was lost says nothing now
+static bool heard(void)
+{
+    return state.found.have_sync && (systime_get_us() - carrier_us < CARRIER_US);
+}
+
+bool tetra_radio_call(tetra_call_t *out)
+{
+    taskENTER_CRITICAL();
+    const tetra_calls *c = &state.found.calls;
+    bool on = heard() && (c->state == TETRA_CALL_SETUP || c->state == TETRA_CALL_TALKING) && (c->to || c->from);
+
+    out->to = c->to;
+    out->from = c->from;
+    taskEXIT_CRITICAL();
+    return on;
+}
+
+bool tetra_radio_network(uint16_t *mcc, uint16_t *mnc)
+{
+    taskENTER_CRITICAL();
+    bool on = heard();
+
+    *mcc = state.found.sync.mcc;
+    *mnc = state.found.sync.mnc;
+    taskEXIT_CRITICAL();
+    return on;
+}
+
+bool tetra_radio_has_codec(void)
+{
+#ifdef TETRA_CODEC
+    return true;
+#else
+    return false;
+#endif
 }
 
 void tetra_radio_get(tetra_radio_state *out)
