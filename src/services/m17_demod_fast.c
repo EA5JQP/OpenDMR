@@ -25,8 +25,8 @@
  * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-// The 19.2 kHz M17 demodulator (m17_demod_fast.h), the PC prototype's (#669, lock3) in integer but for each frame's
-// equaliser solve (a 4 x 4 in double, once a frame)
+// The 19.2 kHz M17 demodulator (m17_demod_fast.h): from the PC prototype (#669, lock3), in integer but for each
+// frame's equaliser solve (a 4 x 4 in double, once a frame)
 #include <string.h>
 #include "m17_core.h"
 #include "m17_demod_fast.h"
@@ -38,12 +38,13 @@
 #define WIN       2                // the sync looked for this many samples either side of where it should be
 #define HUNT      3277             // Q12 correlations: hunting, the sync at m and a frame on, each 0.8 on average
 #define KEEP      2458             // locked: the sync taken (0.6), else a miss
-#define KEEP_GOOD 3277             // ... a sync this good not doubted (0.8)
-#define MARGIN    614              // a sync elsewhere this much better (0.15) twice in a row: the lock moves there
+#define KEEP_GOOD 3277             // ... a sync this good: no other looked for (0.8)
+#define MARGIN    614              // a sync elsewhere this much better (0.15): rival()
 #define GAIN      77               // the timing moved this much of the measured difference (0.3, Q8)
-#define MAX_MISS  4
+#define MAX_MISS  4                // verified: frames in a row without the sync
 #define LICH_BAD  2                // stream frames in a row with a bad LICH: hunting again
-#define CANDS     4                // hunting: the best this many tried for a LICH that decodes
+#define CANDS     4                // hunting: the best this many tried (try_frame())
+#define CLUSTER   23               // a candidate LSF's frame decoded only when this clustered (0.23, clustered())
 #define SIGNS     7                // hunting: a start's correlation computed when this many of its 8 signs (against
                                    // the slow DC) are a sync's (6: 3 times as many on noise, no better on weak signals)
 #define SIGN_MASK 0x11111111u      // the signs' history: a start's 8 symbols, bit 28 - 4 k (the newest bit 0)
@@ -205,9 +206,10 @@ static bool solve4(double a[4][4], double b[4], double w[4])
     return true;
 }
 
-// the frame at t (samples Q8): its 192 symbols, the levels (carried in d->cen), the equaliser; into z (x 16,
-// -126 .. 126); returns its sync's kind (of those allowed)
-static int frame(m17_fast *d, int64_t t, int8_t *z, unsigned allow)
+// the frame at t (samples Q8): its 192 symbols into z (x 16, -126 .. 126), the levels decision directed (from a fit
+// to the sync, or carried in d->cen), the 3-tap equaliser; returns its sync's kind (of those allowed). trial: a
+// candidate's frame: the levels fitted afresh, no equaliser, d left as it is
+static int frame(m17_fast *d, int64_t t, int8_t *z, unsigned allow, bool trial)
 {
     int32_t v[192];
     COUNT(m17_fast_n_frame);
@@ -228,7 +230,7 @@ static int frame(m17_fast *d, int64_t t, int8_t *z, unsigned allow)
         sd[k] = (s[k] + 3) / 2;
     }
     int32_t c[4];
-    if (d->have_cen) {
+    if (!trial && d->have_cen) {
         memcpy(c, d->cen, sizeof(c));
     } else { // gain and DC fitted to the sync
         int64_t sv = 0, sum = 0, ss = 0, sm = 0;
@@ -265,15 +267,20 @@ static int frame(m17_fast *d, int64_t t, int8_t *z, unsigned allow)
             memcpy(c, nc, sizeof(c));
         }
     }
-    if (d->have_cen) {
+    if (!trial) { // carried: the frame's and the last ones' average
         for (int j = 0; j < 4; j++) {
-            d->cen[j] = (d->cen[j] + c[j]) / 2;
+            d->cen[j] = d->have_cen ? ((d->cen[j] + c[j]) / 2) : c[j];
         }
-    } else {
-        memcpy(d->cen, c, sizeof(c));
         d->have_cen = true;
+        d->g = (c[3] - c[0]) / 6;
     }
-    d->g = (c[3] - c[0]) / 6;
+    if (trial) { // the levels alone (the equaliser's solve costs as much as all else: soft float)
+        for (int i = 0; i < 192; i++) {
+            int32_t zz = soft4(v[i], c);
+            z[i] = (int8_t)((zz > 126) ? 126 : (zz < -126) ? -126 : zz);
+        }
+        return kind;
+    }
     // the 3-tap equaliser (and a bias) fitted to the decisions: least squares in 32 bit (the samples / 16, 2^11 at
     // most: 190 products under 2^30), solved in double
     int32_t m[4][4] = {{0}}, r[4] = {0};
@@ -329,35 +336,87 @@ void m17_fast_init(m17_fast *d, m17_demod_cb cb, void *ctx)
     d->ctx = ctx;
 }
 
+// The lock. Unverified (its syncs by correlation only: noise's a few times a second): a miss ends it (hunting again
+// from just after its start), a better sync elsewhere takes it over at once, the LSF-like starts in its frames are
+// decoded (lsf_look(), lsf_check()) and one whose CRC is good taken. Verified (an LSF's CRC, or two LICHs in a row):
+// MAX_MISS misses, a better sync elsewhere two frames in a row, LICH_BAD bad LICHs in a row end it.
+
 static void unlock(m17_fast *d, uint32_t from)
 {
     TRACE("unlock at t %ld, hunt from %lu\n", (long)(d->t >> 8), (unsigned long)from);
     d->locked = false;
+    d->lsf_n = 0;
     d->lost++;
     d->cb(d->ctx, M17_DEMOD_LOST);
     d->n = from;
 }
 
-static void lock(m17_fast *d, uint32_t m)
+// locked at start m (verified: its LSF's CRC good). The LSF-like starts already seen kept for an unverified lock
+static void lock(m17_fast *d, uint32_t m, bool verified)
 {
+    TRACE("lock %lu%s\n", (unsigned long)m, verified ? " lsf" : "");
     d->t = ((int64_t)m << 8) + frac_peak(d, m);
-    TRACE("lock %lu\n", (unsigned long)m);
     d->locked = true;
-    d->misses = d->rivals = d->bad_run = 0;
-    d->found = 0;
-    d->confirmed = false;
+    d->verified = verified;
     d->lock_m = m;
     d->allow = ANY_SYNC;
-    d->lich_seen = false;
-    d->lich_run = 0;
-    d->lsf_n = 0;
+    d->misses = d->rivals = 0;
+    d->lich_good = d->lich_bad = 0;
     d->have_cen = false;
+    if (verified) {
+        d->lsf_n = 0;
+    }
     d->syncs++;
 }
 
+// the lock moved to start m: the frame receiver starts over
+static void move(m17_fast *d, uint32_t m, bool verified)
+{
+    d->moves++;
+    d->cb(d->ctx, M17_DEMOD_LOST);
+    lock(d, m, verified);
+}
+
+// the sync's peak within WIN of m (hunting's window may end just before it), in full: any kind
+static uint32_t peak(const m17_fast *d, uint32_t m)
+{
+    uint32_t at = m;
+    int32_t best = -1;
+    for (int k = -WIN; k <= WIN; k++) {
+        int kind;
+        int32_t c = corr(d, m + (uint32_t)k, &kind, ANY_SYNC);
+        if (c > best) {
+            best = c;
+            at = m + (uint32_t)k;
+        }
+    }
+    return at;
+}
+
+// a frame's soft symbols (x 16) near the 4 levels: their mean distance from the nearest under CLUSTER of the levels'
+// step (32). Noise's 0.26 .. 0.31, a signal's 0.08 (strong) .. 0.12 - 0.18 (-121 dBm)
+static bool clustered(const int8_t *z)
+{
+    int32_t sum = 0;
+    for (int i = 8; i < 192; i++) {
+        int32_t v = (z[i] < 0) ? -z[i] : z[i];
+        sum += (v < 32) ? ((v > 16) ? (v - 16) : (16 - v)) : ((v > 48) ? (v - 48) : (48 - v));
+    }
+    return sum * 100 <= CLUSTER * 32 * 184;
+}
+
+// a candidate start m's frame decoded (the lock's levels untouched): true: a stream frame whose LICH decodes, or an
+// LSF whose CRC is good (*verified; its Viterbi only for a frame clustered())
+static bool try_frame(m17_fast *d, uint32_t m, unsigned allow, bool *verified)
+{
+    int8_t z[192];
+    int kind = frame(d, ((int64_t)m << 8) + frac_peak(d, m), z, allow, true);
+    *verified = (kind == LSF) && clustered(z) && m17_lsf_check(&z[8]);
+    return *verified || ((kind == STREAM) && m17_lich_check(&z[8]));
+}
+
 // hunting over [n, n + FRAME): the starts whose sync is there a frame on too (the stream's, or after an LSF the
-// packet's), the best few, the first whose LICH decodes or an LSF whose CRC is good (else the best); false: none (n a
-// frame on)
+// packet's), the best CANDS tried: the first that try_frame() takes, else the best; false: none (n a frame on)
 static bool hunt(m17_fast *d)
 {
     d->hunts++;
@@ -384,8 +443,8 @@ static bool hunt(m17_fast *d)
         }
         d->excluded_set = false;
     }
-    uint32_t first = 0;
-    bool any = false;
+    uint32_t pick = 0;
+    bool any = false, verified = false;
     for (int cand = 0; cand < CANDS; cand++) {
         int best = 0;
         for (int k = 1; k < FRAME; k++) {
@@ -401,17 +460,13 @@ static bool hunt(m17_fast *d)
                 d->score[k] = -32768;
             }
         }
-        uint32_t m = d->n + (uint32_t)best;
+        uint32_t m = peak(d, d->n + (uint32_t)best);
         if (!any) {
-            first = m;
+            pick = m;
             any = true;
         }
-        int8_t z[192];
-        d->have_cen = false;
-        int64_t t = ((int64_t)m << 8) + frac_peak(d, m);
-        int kind = frame(d, t, z, ANY_SYNC);
-        if (((kind == STREAM) && m17_lich_check(&z[8])) || ((kind == LSF) && m17_lsf_check(&z[8]))) {
-            first = m;
+        if (try_frame(d, m, ANY_SYNC, &verified)) {
+            pick = m;
             break;
         }
     }
@@ -419,156 +474,187 @@ static bool hunt(m17_fast *d)
         d->n += FRAME;
         return false;
     }
-    TRACE("hunt [%lu ..) -> %lu\n", (unsigned long)d->n, (unsigned long)first);
-    lock(d, first);
+    TRACE("hunt [%lu ..) -> %lu\n", (unsigned long)d->n, (unsigned long)pick);
+    lock(d, pick, verified);
     return true;
 }
 
-// locked: the sync near where it should be, the timing; false: no frame now (lost: hunting again, or moved)
+// the sync within WIN of ti (of those that can come next: noise taken less often), in full (the signs' check would
+// drop a weak sync with 2 wrong): its correlation, *at where
+static int32_t sync_near(const m17_fast *d, int32_t ti, uint32_t *at)
+{
+    int32_t c = -1;
+    *at = (uint32_t)ti;
+    for (int k = -WIN; k <= WIN; k++) {
+        uint32_t m = (uint32_t)(ti + k);
+        int kind;
+        int32_t cm = corr(d, m, &kind, d->allow);
+        if (cm > c) {
+            c = cm;
+            *at = m;
+        }
+    }
+    return c;
+}
+
+// the EOT at ti (7 of its 8 symbols at the levels followed): its symbols out, the lock ended; true: so
+static bool eot_at(m17_fast *d, int32_t ti)
+{
+    if (!d->have_cen) {
+        return false;
+    }
+    int same = 0;
+    int32_t z[8];
+    for (int k = 0; k < 8; k++) {
+        int32_t v = d->x[((uint32_t)ti + SPS * k) & MASK] << 8;
+        z[k] = soft4(v, d->cen);
+        same += (nearest(v, d->cen) == (EOT[k] + 3) / 2);
+    }
+    if (same < 7) {
+        return false;
+    }
+    for (int k = 0; k < 8; k++) {
+        d->cb(d->ctx, (z[k] > 126) ? 126 : (z[k] < -126) ? -126 : (int)z[k]);
+    }
+    TRACE("eot at %d\n", ti);
+    d->eots++;
+    d->locked = false;
+    d->lsf_n = 0;
+    d->n = (uint32_t)ti + 8 * SPS;
+    return true;
+}
+
+// the LSF-like starts in [a, b) (HUNT or better; random data has them too), the best M17_FAST_LSF_CANDS, one a peak,
+// kept in time order for lsf_check()
+static void lsf_look(m17_fast *d, uint32_t a, uint32_t b)
+{
+    int32_t lc[M17_FAST_LSF_CANDS];
+    int n = 0;
+    for (uint32_t j = a; j < b; j++) {
+        int32_t v = -d->c[j & MASK];
+        if (v < HUNT) {
+            continue;
+        }
+        int i = n;
+        if (n && ((j - d->lsf_at[n - 1]) <= WIN)) { // the same peak: the better start
+            if (v <= lc[n - 1]) {
+                continue;
+            }
+            i = n - 1;
+        } else if (n == M17_FAST_LSF_CANDS) { // full: the weakest out, if weaker
+            int w = 0;
+            for (int q = 1; q < n; q++) {
+                w = (lc[q] < lc[w]) ? q : w;
+            }
+            if (v <= lc[w]) {
+                continue;
+            }
+            for (int q = w; q < n - 1; q++) {
+                lc[q] = lc[q + 1];
+                d->lsf_at[q] = d->lsf_at[q + 1];
+            }
+            i = n - 1;
+        } else {
+            n++;
+        }
+        lc[i] = v;
+        d->lsf_at[i] = j;
+    }
+    d->lsf_n = n;
+}
+
+// the starts lsf_look() kept, once their frames are all in: the first whose CRC is good: the lock moved there,
+// verified; true: moved
+static bool lsf_check(m17_fast *d)
+{
+    int n = d->lsf_n;
+    if (!n || ((int32_t)(d->cn - (d->lsf_at[n - 1] + FRAME)) < 0)) {
+        return false;
+    }
+    d->lsf_n = 0;
+    for (int i = 0; i < n; i++) {
+        bool verified;
+        if (try_frame(d, d->lsf_at[i], 1u << LSF, &verified) && verified) {
+            move(d, d->lsf_at[i], true);
+            return true;
+        }
+    }
+    return false;
+}
+
+// a sync in [a, b) better than ours (c, not KEEP_GOOD) by MARGIN: the lock moved there (unverified: at once, verified:
+// the second frame in a row); true: moved
+static bool rival(m17_fast *d, int32_t c, uint32_t a, uint32_t b)
+{
+    if (c >= KEEP_GOOD) {
+        d->rivals = 0;
+        return false;
+    }
+    uint32_t k = a;
+    int32_t kc = 0;
+    for (uint32_t j = a; j < b; j++) {
+        int32_t cj = (d->c[j & MASK] < 0) ? -d->c[j & MASK] : d->c[j & MASK];
+        if (cj > kc) {
+            kc = cj;
+            k = j;
+        }
+    }
+    if (kc <= c + MARGIN) {
+        d->rivals = 0;
+        return false;
+    }
+    if (++d->rivals < (d->verified ? 2 : 1)) {
+        return false;
+    }
+    move(d, k, false);
+    return true;
+}
+
+// locked, the frame's samples all in: its sync, the timing; false: no frame now (the lock ended or moved: its
+// frame once its samples are in)
 static bool track(m17_fast *d)
 {
     int32_t ti = (int32_t)((d->t + 128) >> 8);
-    uint32_t m = (uint32_t)ti;
-    int32_t c = -1;
-    for (int k = -WIN; k <= WIN; k++) { // in full here (the signs' check would drop a weak sync with 2 wrong)
-        uint32_t mk = (uint32_t)(ti + k);
-        int kind;
-        int32_t ck = corr(d, mk, &kind, d->allow); // only the syncs that can come next: noise taken less often
-        if (ck > c) {
-            c = ck;
-            m = mk;
-        }
-    }
+    uint32_t m;
+    int32_t c = sync_near(d, ti, &m);
     if (c >= KEEP) {
         int64_t meas = ((int64_t)m << 8) + frac_peak(d, m);
         d->t += (GAIN * (meas - d->t)) / 256;
         d->misses = 0;
-        if (++d->found >= 2) { // the first was hunting's own second frame: a third sync confirms the lock
-            d->confirmed = true;
-        }
-    } else {
-        // the stream's end: the EOT where the sync should be, at the levels followed
-        if (d->have_cen) {
-            int same = 0;
-            int32_t z[8];
-            for (int k = 0; k < 8; k++) {
-                int32_t v = d->x[((uint32_t)ti + SPS * k) & MASK] << 8;
-                z[k] = soft4(v, d->cen);
-                same += (nearest(v, d->cen) == (EOT[k] + 3) / 2);
-            }
-            if (same >= 7) {
-                for (int k = 0; k < 8; k++) {
-                    d->cb(d->ctx, (z[k] > 126) ? 126 : (z[k] < -126) ? -126 : (int)z[k]);
-                }
-                d->eots++;
-                TRACE("eot at %d\n", ti);
-                d->locked = false;
-                d->n = (uint32_t)ti + 8 * SPS;
-                return false;
-            }
-        }
-        if (!d->confirmed) { // noise taken for two syncs (a few times a second): its frames scanned again at once, a
-                             // short transmission (an SMS: an LSF, a packet frame, the EOT) not missed meanwhile
-            unlock(d, d->lock_m + WIN + 1);
-            return false;
-        }
-        if (++d->misses >= MAX_MISS) {
-            unlock(d, (uint32_t)ti);
-            return false;
-        }
-    }
-    ti = (int32_t)((d->t + 128) >> 8);
-    uint32_t a = (uint32_t)ti + WIN + 1, b = (uint32_t)ti + FRAME - WIN;
-    // an LSF elsewhere in the frame while no LICH has shown this lock a stream's (ours may be noise's): its frame
-    // decoded once all in (lsf_check()), the lock moved there if its CRC is good (an LSF comes once; an SMS is an LSF, a
-    // packet frame and the EOT: no time for a second look)
-    if (!d->lich_seen && !d->lsf_n) { // the best few (random data has LSF-like starts too), each a peak
-        int32_t lc[M17_FAST_LSF_CANDS];
-        for (uint32_t j = a; j < b; j++) {
-            int32_t v = -d->c[j & MASK];
-            if (v < HUNT) {
-                continue;
-            }
-            int i = d->lsf_n;
-            if (i && ((j - d->lsf_at[i - 1]) <= WIN)) { // the same peak
-                if (v <= lc[i - 1]) {
-                    continue;
-                }
-                i--;
-            } else if (i == M17_FAST_LSF_CANDS) { // the weakest left out
-                int w = 0;
-                for (int q = 1; q < i; q++) {
-                    w = (lc[q] < lc[w]) ? q : w;
-                }
-                if (v <= lc[w]) {
-                    continue;
-                }
-                for (int q = w; q < i - 1; q++) {
-                    lc[q] = lc[q + 1];
-                    d->lsf_at[q] = d->lsf_at[q + 1];
-                }
-                i--;
-            } else {
-                d->lsf_n++;
-            }
-            lc[i] = v;
-            d->lsf_at[i] = j;
-        }
-    }
-    // a stronger sync elsewhere in the frame (ours not good): a false lock, moved there the second time in a row
-    if (c < KEEP_GOOD) {
-        uint32_t k = a;
-        int32_t kc = 0;
-        for (uint32_t j = a; j < b; j++) {
-            int32_t cj = (d->c[j & MASK] < 0) ? -d->c[j & MASK] : d->c[j & MASK];
-            if (cj > kc) {
-                kc = cj;
-                k = j;
-            }
-        }
-        if (kc > c + MARGIN) {
-            if (++d->rivals >= (d->confirmed ? 2 : 1)) { // the frames before not this signal's: the frame receiver over, a
-                                    // new lock there (any sync next: it may be an LSF)
-                d->moves++;
-                d->cb(d->ctx, M17_DEMOD_LOST);
-                lock(d, k);
-                return false; // its frame once all its samples are in, its sync checked there first
-            }
-        } else {
-            d->rivals = 0;
-        }
-    } else {
-        d->rivals = 0;
-    }
-    return true;
-}
-
-// the LSFs track() saw, once their frames are all in: its CRC good: the lock moved there; true: moved
-static bool lsf_check(m17_fast *d)
-{
-    int n = d->lsf_n;
-    if (!n || ((int32_t)(d->cn - (d->lsf_at[n - 1] + FRAME)) < 0)) { // in time order: the last one's frame all in
+    } else if (eot_at(d, ti)) {
+        return false;
+    } else if (!d->verified) { // its frames scanned again at once: a short transmission (an SMS) not missed
+        unlock(d, d->lock_m + WIN + 1);
+        return false;
+    } else if (++d->misses >= MAX_MISS) {
+        unlock(d, (uint32_t)ti);
         return false;
     }
-    d->lsf_n = 0;
-    int32_t cen[4];
-    bool have = d->have_cen;
-    memcpy(cen, d->cen, sizeof(cen));
-    for (int i = 0; i < n; i++) {
-        uint32_t m = d->lsf_at[i];
-        int8_t z[192];
-        d->have_cen = false;
-        TRACE("lsf cand %lu\n", (unsigned long)m);
-        if ((frame(d, ((int64_t)m << 8) + frac_peak(d, m), z, 1u << LSF) == LSF) && m17_lsf_check(&z[8])) {
-            TRACE("lsf at %lu\n", (unsigned long)m);
-            d->moves++;
-            d->cb(d->ctx, M17_DEMOD_LOST);
-            lock(d, m);
-            return true;
-        }
+    ti = (int32_t)((d->t + 128) >> 8);
+    uint32_t a = (uint32_t)ti + WIN + 1, b = (uint32_t)ti + FRAME - WIN; // the rest of the frame
+    if (!d->verified && !d->lsf_n) {
+        lsf_look(d, a, b);
     }
-    d->have_cen = have;
-    memcpy(d->cen, cen, sizeof(cen));
+    return !rival(d, c, a, b);
+}
+
+// a stream frame's LICH: two decoding in a row verify the lock (one decodes from random data 1 time in 10: Golay
+// corrects 3), LICH_BAD bad in a row end it (hunting again, this lock left out); false: ended
+static bool lich(m17_fast *d, const int8_t *z, uint32_t ti)
+{
+    if (m17_lich_check(&z[8])) {
+        d->lich_bad = 0;
+        d->verified = d->verified || (++d->lich_good >= 2);
+        return true;
+    }
+    d->lich_good = 0;
+    if (++d->lich_bad < LICH_BAD) {
+        return true;
+    }
+    d->lich_drops++;
+    d->excluded = ti;
+    d->excluded_set = true;
+    unlock(d, ti);
     return false;
 }
 
@@ -626,37 +712,22 @@ void m17_fast_samples(m17_fast *d, const int16_t *x, int count)
             }
         } else {
             int32_t ti = (int32_t)((d->t + 128) >> 8);
-            // the rival search's starts and the frame's samples all in
-            if ((int32_t)(d->cn - ((uint32_t)ti + FRAME)) < 0) {
+            if ((int32_t)(d->cn - ((uint32_t)ti + FRAME)) < 0) { // the frame's samples, its starts' correlations
                 return;
             }
-            if (lsf_check(d)) {
-                continue;
-            }
-            if (!track(d)) {
+            if (lsf_check(d) || !track(d)) {
                 continue;
             }
         }
         int8_t z[192];
         uint32_t ti = (uint32_t)((d->t + 128) >> 8);
-        int kind = frame(d, d->t, z, d->allow);
+        int kind = frame(d, d->t, z, d->allow, false);
+        TRACE("frame %lu kind %d\n", (unsigned long)ti, kind);
         // the next frame's sync: a stream's after a stream frame, a stream's or a packet's after the LSF, a packet's
         // after a packet frame
         d->allow = (kind == STREAM) ? (1u << STREAM) : (kind == LSF) ? ((1u << STREAM) | (1u << PACKET)) : (1u << PACKET);
-        TRACE("frame %lu kind %d\n", (unsigned long)ti, kind);
-        if (kind == STREAM) { // the LICH bad twice in a row: hunting again, this lock left out
-            if (m17_lich_check(&z[8])) {
-                d->bad_run = 0;
-                // a stream's lock: two LICHs in a row (one decodes from random data 1 time in 10: Golay corrects 3)
-                d->lich_seen = d->lich_seen || (++d->lich_run >= 2);
-                d->confirmed = true;
-            } else if (d->lich_run = 0, ++d->bad_run >= LICH_BAD) {
-                d->lich_drops++;
-                d->excluded = ti;
-                d->excluded_set = true;
-                unlock(d, ti);
-                continue;
-            }
+        if ((kind == STREAM) && !lich(d, z, ti)) {
+            continue;
         }
         for (int i = 0; i < 192; i++) {
             d->cb(d->ctx, z[i]);

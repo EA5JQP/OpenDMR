@@ -28,9 +28,10 @@
 // M17 4FSK demodulation from the fast recording (afrec_start_fast(): the discriminator at 38.4 kHz, two samples in a
 // row averaged: 19.2 kHz, 4 samples a symbol, a frame 768): no OS, no hardware; also built on the PC. A fixed
 // equaliser first (9 taps).
-// The syncs by correlation (each start's, once); hunting: the sync there a frame later too, the best few tried, the
-// first whose LICH decodes taken; locked: the timing to a fraction of a sample (smoothed), a stronger sync elsewhere
-// in the frame taken over, the LICH bad twice in a row: hunting again; per frame the 4 levels decision directed and a
+// The syncs by correlation (each start's, once). Hunting: the starts whose sync is there a frame later too, the best
+// few decoded, one whose LICH decodes or whose LSF's CRC is good taken. Locked: the timing to a fraction of a sample
+// (smoothed); a lock verified (an LSF's CRC, two LICHs in a row) or not (maybe noise's: a miss ends it, the LSF-like
+// starts in its frames decoded and one with a good CRC taken over). Per frame the 4 levels decision directed and a
 // 3-tap equaliser fitted to the decisions. Soft symbols out as m17_demod.h's (the level x M17_SOFT_ONE).
 #ifndef M17_DEMOD_FAST_H
 #define M17_DEMOD_FAST_H
@@ -57,13 +58,11 @@ typedef struct {
     uint32_t n;                // hunting: from here
     bool locked;
     int64_t t;                 // locked: the frame's start, samples Q8
-    int misses, rivals, bad_run;
-    int found;                 // syncs found tracking since the lock
-    bool confirmed;            // a third sync or a LICH decoded: else a miss ends the lock at once
+    bool verified;             // locked: by an LSF's CRC or two LICHs in a row (else its syncs maybe noise's)
+    int misses, rivals;        // locked: frames in a row without the sync, with a better one elsewhere
+    int lich_good, lich_bad;   // locked: stream frames in a row whose LICH decodes, does not
     unsigned allow;            // locked: the syncs the next frame can start with (1 << kind each)
-    int lich_run;              // locked: LICHs decoded in a row
-    bool lich_seen;            // locked: two in a row once (a stream's lock: an LSF elsewhere not taken over)
-    int lsf_n;                 // locked: LSFs seen elsewhere, their CRC checked once their frames are in
+    int lsf_n;                 // unverified: LSF-like starts seen elsewhere, their CRC checked once their frames are in
     uint32_t lsf_at[M17_FAST_LSF_CANDS]; // ... where (in time order)
     uint32_t lock_m;           // the lock's first frame (hunting again from there)
     bool have_cen;
