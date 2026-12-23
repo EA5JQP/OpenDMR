@@ -177,3 +177,136 @@ def ndb(bkn1_216, bb30, bkn2_216, train2=False):
 def dphi_of(bits):
     """the phase changes (units of pi/4) of a burst's 255 symbols"""
     return [DPHI[(bits[2 * k], bits[2 * k + 1])] for k in range(len(bits) // 2)]
+
+# EN 300 395-2 clause 5.5: the speech traffic channel, full slot (TCH/S, 8.3.1.3.6): two speech frames (A, B) of 137
+# bits (the codec's output order, B1 first) -> 432 type-4 bits. Table 4 / table 5: the bits of each sensitivity class
+# (numbers in the speech frame, 1 ..), A and B alternating
+TCH_CLASS0 = [35, 36, 37, 38, 39, 40, 41, 42, 43, 47, 48, 56, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 74, 75, 83, 88,
+              89, 90, 91, 92, 93, 94, 95, 96, 97, 101, 102, 110, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 128,
+              129, 137]
+TCH_CLASS1 = [58, 85, 112, 54, 81, 108, 135, 50, 77, 104, 131, 45, 72, 99, 126, 55, 82, 109, 136, 5, 13, 34, 8, 16, 17,
+              22, 23, 24, 25, 26, 6, 14, 7, 15, 60, 87, 114, 46, 73, 100, 127, 44, 71, 98, 125, 33, 49, 76, 103, 130,
+              59, 86, 113, 57, 84, 111]
+TCH_CLASS2 = [18, 19, 20, 21, 31, 32, 53, 80, 107, 134, 1, 2, 3, 4, 9, 10, 11, 12, 27, 28, 29, 30, 52, 79, 106, 133, 51,
+              78, 105, 132]
+TCH_G = [(1, 1, 1, 1, 1), (1, 1, 0, 1, 1), (1, 0, 1, 0, 1)]  # (48): G1, G2, G3, g(i, j) for D^j
+
+
+def tch_crc(c2):
+    """5.5.1: the 7 parity bits of G(X) = 1 + X^3 + X^7 over I(X) = C(1) + C(2) X + ... (F(X) = X^7 I(X) mod G(X), f(0)
+    first), and an overall parity bit"""
+    poly = [0] * 7 + list(c2)  # coefficient of X^d
+    for d in range(len(poly) - 1, 6, -1):
+        if poly[d]:
+            poly[d] ^= 1
+            poly[d - 4] ^= 1  # X^3 * X^(d - 7)
+            poly[d - 7] ^= 1
+    f = poly[:7]
+    return f + [(sum(c2) + sum(f)) & 1]
+
+
+def tch_rcpc(bits, n1):
+    """5.4.3: the mother code of rate 1/3, punctured: rate 8/12 over the first n1 bits (P = 1, 2, 4 of 6), 8/18 after
+    (P = 1, 2, 3, 4, 5, 7, 8, 10, 11 of 12), the puncturing restarting with class 2"""
+    v, reg = [], [0] * 5
+    for b in bits:
+        reg = [b] + reg[:4]
+        v.append([sum(r & c for r, c in zip(reg, g)) & 1 for g in TCH_G])
+    out = []
+    for k, three in enumerate(v):
+        if k < n1:
+            out += three[:2] if (k % 2) == 0 else three[:1]
+        else:
+            out += three if ((k - n1) % 4) == 0 else three[:2]
+    return out
+
+
+def tch_s_type4(frame_a, frame_b):
+    """5.5: two 137-bit speech frames -> the 432 type-4 bits"""
+    c0, c1, c2 = [], [], []
+    for cls, out in ((TCH_CLASS0, c0), (TCH_CLASS1, c1), (TCH_CLASS2, c2)):
+        for n in cls:
+            out += [frame_a[n - 1], frame_b[n - 1]]
+    c2 = c2 + tch_crc(c2) + [0, 0, 0, 0]
+    c3 = c0 + tch_rcpc(c1 + c2, len(c1))
+    assert len(c3) == 432
+    c4 = [0] * 432
+    for line in range(24):  # 5.5.3 (52): the (24, 18) matrix transposed
+        for col in range(18):
+            c4[col * 24 + line] = c3[line * 18 + col]
+    return c4
+
+
+def tch_s_block(frame_a, frame_b, e30):
+    """8.3.1.3.6: two 137-bit speech frames -> the 432 type-5 bits (block 1 = the first 216)"""
+    return xor(tch_s_type4(frame_a, frame_b), scrambling(e30, 432))
+
+
+
+# Clause 21 / 22 / 18 / 14: the signalling of a group call (MAC-RESOURCE, LLC, MLE, CMCE), as type-1 bits
+
+def d_setup(call_id, calling_ssi, e2e=0, grant=3):
+    """14.7.1.12: D-SETUP of a speech group call (basic service: speech, encryption flag e2e, point-to-multipoint),
+    the calling party's SSI in its type 2 elements"""
+    b = bits_of(7, 5) + bits_of(call_id, 14) + bits_of(3, 4) + [0, 0]
+    b += bits_of(0, 3) + [e2e] + bits_of(1, 2) + bits_of(0, 2)  # basic service information (14.8.2)
+    b += bits_of(grant, 2) + [0] + bits_of(0, 4)
+    b += [1, 0, 0, 1] + bits_of(1, 2) + bits_of(calling_ssi, 24)  # O-bit; P: no notification, no temporary address,
+    return b + [0]  # calling party SSI; no type 3 elements (M-bit 0)
+
+
+def d_tx_granted(call_id, talker_ssi):
+    """14.7.1.15: to all of a call: transmission granted to another user, the transmitting party's SSI"""
+    b = bits_of(11, 5) + bits_of(call_id, 14) + bits_of(3, 2) + [0, 0, 0]
+    return b + [1, 0, 1] + bits_of(1, 2) + bits_of(talker_ssi, 24) + [0]
+
+
+def d_release(call_id, cause=0):
+    """14.7.1.9"""
+    return bits_of(6, 5) + bits_of(call_id, 14) + bits_of(cause, 5) + [0]
+
+
+def llc_mle_cmce(cmce):
+    """22 / 21.2.1: BL-UDATA (0010) without FCS, 18.5.21: CMCE (010)"""
+    return bits_of(2, 4) + bits_of(2, 3) + list(cmce)
+
+
+def chan_alloc(tn_mask_slot1_msb, carrier):
+    """21.5.2: replace the channel, the timeslots (bit map, timeslot 1 the MSB), both links, the carrier, one monitoring
+    pattern"""
+    return bits_of(0, 2) + bits_of(tn_mask_slot1_msb, 4) + bits_of(3, 2) + [0, 0] + bits_of(carrier, 12) + [0] + \
+        bits_of(1, 2)
+
+
+def mac_resource(ssi, sdu, ca=None, enc=0):
+    """21.4.3.1: a MAC-RESOURCE to an SSI (address type 001), a TM-SDU, its length in octets (fill bits: a 1, then 0s)"""
+    hdr_tail = bits_of(1, 3) + bits_of(ssi, 24) + [0, 0] + ([1] + ca if ca else [0])
+    n = 2 + 1 + 1 + 2 + 1 + 6 + len(hdr_tail) + len(sdu)
+    octets = (n + 7) // 8
+    fill = octets * 8 - n
+    b = bits_of(0, 2) + [1 if fill else 0, 0] + bits_of(enc, 2) + [0] + bits_of(octets, 6) + hdr_tail + list(sdu)
+    if fill:
+        b += [1] + [0] * (fill - 1)
+    assert len(b) == octets * 8
+    return b
+
+
+NULL_PDU = bits_of(0, 2) + [0, 0, 0, 0, 0] + bits_of(2, 6) + bits_of(0, 3)  # 21.4.3.1: a null PDU, 2 octets
+
+
+def mac_block(pdus, n):
+    """a MAC block of n bits: the PDUs, then a null PDU, then zeros"""
+    b = []
+    for q in pdus:
+        b += q
+    if len(b) + 16 <= n:
+        b += NULL_PDU
+    assert len(b) <= n, len(b)
+    return b + [0] * (n - len(b))
+
+
+def schf_block(type1_268, e30):
+    """8.3.1.4.5: 268 bits -> CRC (284) + 4 tail (288) -> rate 2/3 (432) -> (432, 103) -> scrambled"""
+    b2 = crc16_block(list(type1_268)) + [0, 0, 0, 0]
+    b4 = interleave(rcpc_23(b2), 103)
+    return xor(b4, scrambling(e30, 432))

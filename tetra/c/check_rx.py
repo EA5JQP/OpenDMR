@@ -1,6 +1,8 @@
 """src/services/tetra_phy.c (tetra/c/tetra_rx.c) on recordings made by tetra/py/tetra_tx.py's discriminator model:
 the cell's SYNC and SYSINFO decoded from a clean signal, at 15 dB SNR, inverted, 3 kHz off frequency and after the
-signal is gone for 3 s. Built with the PC's gcc (GCC=... for another one), nothing written in the tree.
+signal is gone for 3 s; a group call (tetra_mac.c, tetra_codec.c): found from its set-up, its speech frames decoded
+bit for bit, its talker and its release; at 12 dB; end-to-end encrypted (nothing decoded); found by its speech alone
+(late entry). Built with the PC's gcc (GCC=... for another one), nothing written in the tree.
 
   python tetra/c/check_rx.py
 
@@ -36,7 +38,8 @@ def build(cc, out_dir):
     if os.path.dirname(cc):  # its DLLs and cc1 found by the PATH on Windows
         env['PATH'] = os.path.dirname(cc) + os.pathsep + env.get('PATH', '')
     cmd = [cc, '-O2', '-Wall', '-Wextra', '-Werror', '-I', SERVICES, '-o', exe, os.path.join(HERE, 'tetra_rx.c'),
-           os.path.join(SERVICES, 'tetra_phy.c'), '-lm']
+           os.path.join(SERVICES, 'tetra_phy.c'), os.path.join(SERVICES, 'tetra_mac.c'),
+           os.path.join(SERVICES, 'tetra_codec.c'), os.path.join(SERVICES, 'tetra_codebooks.c'), '-lm']
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, errors='replace', env=env)
     except OSError as e:
@@ -48,14 +51,57 @@ def build(cc, out_dir):
     return exe, env
 
 
-def run(exe, env, path):
-    out = subprocess.run([exe, path], capture_output=True, text=True, errors='replace', env=env).stdout
+def run(exe, env, path, *extra):
+    out = subprocess.run([exe, path, *extra], capture_output=True, text=True, errors='replace', env=env).stdout
     got = {k: int(v) for k, v in re.findall(r'\b([a-z]+) (\d+)', out)}
     m = re.search(r'sync (\d+)/(\d+) sysinfo (\d+)', out)
     got['sync_ok'], got['sync_seen'], got['sysinfo'] = (int(x) for x in m.groups())
     m = re.search(r'lost (\d+)', out)
     got['lost'] = int(m.group(1))
     return out, got
+
+
+CALL_FRAMES = 160  # 80 slots: about 4.8 s
+
+
+def calls(exe, env, tmp):
+    """the call cases: how many went wrong"""
+    # (name, tetra_tx.py options, the call line wanted, its end wanted (clear / encrypted; None: no release sent),
+    # decoded frames: 'all' bit exact, 'tail' the last ones sent bit exact, a fraction at least, or 0)
+    cases = (('call', [], 'id 77 to 1001 from 2620001, timeslots 0x2, set up\n', 'clear', 'all'),
+             ('call 12 dB', ['--snr', '12'], 'id 77 to 1001 from 2620001, timeslots 0x2, set up\n', 'clear', 0.9),
+             ('encrypted', ['--e2e'], 'id 77 to 1001 from 2620001, timeslots 0x2, set up, encrypted\n', 'encrypted',
+              0),
+             ('late entry', ['--late'], 'id 0 to 0 from 0, timeslots 0x2, found by its speech', None, 'tail'))
+    bad = 0
+    for name, opts, want_call, want_end, want_frames in cases:
+        raw, sent_path, got_path = (os.path.join(tmp, 'call' + x) for x in ('.raw', '.sent', '.got'))
+        subprocess.run([sys.executable, '-B', TX, 'disc', raw, '9', '--call', '1.5', '--call-frames', str(CALL_FRAMES),
+                        '--frames-out', sent_path, '--seed', '5', *opts], check=True, capture_output=True)
+        out, got = run(exe, env, raw, '256', os.path.join(tmp, 'call.pcm'), got_path)
+        sent = np.fromfile(sent_path, np.uint8).reshape(-1, 274)
+        dec = np.fromfile(got_path, np.uint8).reshape(-1, 274)
+        wrong = []
+        if not re.search(r'call at [\d.]+ s: ' + re.escape(want_call), out):
+            wrong.append('the call')
+        if want_end and not re.search(r'call ended at [\d.]+ s, talker was 2620002, ' + want_end, out):
+            wrong.append('its end')
+        if want_frames == 'all':
+            if dec.shape != sent.shape or not np.array_equal(dec, sent):
+                wrong.append('frames (%d of %d slots)' % (len(dec), len(sent)))
+        elif want_frames == 'tail':
+            k = len(sent) - len(dec)
+            if len(dec) < len(sent) * 0.8 or not np.array_equal(dec, sent[k:]):
+                wrong.append('frames (%d of %d slots)' % (len(dec), len(sent)))
+        elif want_frames:
+            if len(dec) < len(sent) * want_frames:
+                wrong.append('frames (%d of %d slots)' % (len(dec), len(sent)))
+        elif len(dec):
+            wrong.append('%d slots decoded' % len(dec))
+        print('%-10s %s' % (name, 'ok' if not wrong else 'WRONG ' + ', '.join(wrong)))
+        print('    ' + out.strip().splitlines()[-1])
+        bad += bool(wrong)
+    return bad
 
 
 def main():
@@ -85,6 +131,7 @@ def main():
             print('%-10s %s' % (name, 'ok' if not wrong else 'WRONG ' + ', '.join(wrong)))
             print('    ' + out.strip().splitlines()[-1])
             bad += bool(wrong)
+        bad += calls(exe, env, tmp)
         return 1 if bad else 0
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

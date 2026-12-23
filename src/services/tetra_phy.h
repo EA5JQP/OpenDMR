@@ -28,9 +28,10 @@
 
 // TETRA downlink receive (#669), from the FM discriminator recorded at 38.4 kHz (p25_phy.c AFREC_38K4): pi/4-DQPSK
 // at 18000 symbols/s demodulated from the discriminator's samples (their sum over a symbol is its phase change), the
-// continuous downlink's bursts followed, the BSCH (SYNC PDU) and SCH/HD blocks (SYSINFO PDU on the BNCH) decoded.
+// continuous downlink's bursts followed, the BSCH (SYNC PDU) and SCH/HD blocks (SYSINFO PDU on the BNCH) decoded, the
+// other signalling blocks (SCH/F, SCH/HD, STCH) and the full slot speech (TCH/S, tetra_codec.c) given above it.
 // Written from ETSI EN 300 392-2 V3.8.1 (clauses 5, 8, 9, 18, 21). No OS, no hardware: also built on the PC
-// (tetra/c). Receive only, signalling only: no traffic, no speech.
+// (tetra/c). Receive only.
 #ifndef TETRA_PHY_H
 #define TETRA_PHY_H
 
@@ -65,13 +66,24 @@ typedef struct {
     uint32_t hunts;        // acquisitions (a synchronization burst found while hunting)
     uint32_t lost;         // locks lost
     uint32_t train_syms, train_errs; // the training sequences' symbols decided, wrong (the signal's quality)
+    uint32_t schf_ok;      // SCH/F blocks decoded (full slot signalling)
+    uint32_t speech_ok;    // full slot speech (TCH/S) decoded, its CRC good
+    uint32_t speech_bad;   // ... tried, its CRC wrong
 } tetra_stats;
+
+// what the receiver gives above it (set after tetra_phy_init(); NULL: nothing): a signalling block's type-1 bits (its
+// CRC good: SCH/F 268, SCH/HD and STCH 124), one bit a byte; a full slot's two speech frames (137 bits each, B1
+// first), good: their CRC right
+typedef void (*tetra_signal_fn)(void *ctx, const uint8_t *b, int n, uint8_t tn);
+typedef void (*tetra_speech_fn)(void *ctx, uint8_t tn, const uint8_t *frame_a, const uint8_t *frame_b, bool good);
 
 typedef struct {
     // the samples: their running sum (wraps), ring[n % TETRA_RING] after sample n
     uint32_t ring[TETRA_RING];
     uint32_t n;            // samples in so far
     uint32_t sum;
+    uint32_t clock;        // the time in bursts (544 samples), locked or not (the calls' time-outs)
+    uint16_t clock_part;   // ... and samples
     // the time line: in 1/15 of a sample (a symbol is 32, a burst 8160)
     bool locked;
     bool inverted;         // the discriminator's polarity (found hunting)
@@ -90,6 +102,12 @@ typedef struct {
     uint32_t e30;          // the extended colour code (MCC, MNC, colour code): the scrambling of all but the BSCH
     tetra_cell cell;
     tetra_stats stats;
+    tetra_signal_fn on_signal;
+    tetra_speech_fn on_speech;
+    void *ctx;
+    uint8_t speech_mask;   // the timeslots (bit tn) whose normal bursts are tried as speech ...
+    bool speech_first;     // ... before SCH/F (the call's channel known from its set-up)
+    uint8_t signal_mask;   // the timeslots (bit tn) whose normal bursts are tried as SCH/F (tetra_phy_init(): all)
     // the last burst's phase changes (Q8 of pi/4), for tests
     int16_t z[255];
 } tetra_phy;

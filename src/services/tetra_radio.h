@@ -32,23 +32,31 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "tetra_mac.h"
 #include "tetra_phy.h"
 
 // TETRA downlink receive (#669): the discriminator recorded at 38.4 kHz with the FD6818's widest filters
 // (trx_wide_baseband()), the receiver tetra_phy.c on it: the cell's SYNC and SYSINFO. Its state in the overlay RAM
 // (OVERLAY_TETRA). Started by radio_rx.c on a TETRA channel or VFO (CODEPLUG_MODE_TETRA, receive only); a new SYNC or
-// SYSINFO, a lock found or lost: the screens told (UI_DATA_SIGNAL).
+// SYSINFO, a lock found or lost, a call's change: the screens told (UI_DATA_SIGNAL).
+// The calls on the cell followed from its signalling (tetra_mac.c); with the voice on (tetra_radio_set_voice(), off at
+// power on and never saved) the speech of a call on this carrier played (tetra_codec.c), unless the call or the cell
+// is encrypted: encrypted speech is never decoded.
 
 typedef struct {
     bool locked;       // the cell's bursts followed
     tetra_cell cell;   // as last decoded (sync_valid, sysinfo_valid: anything yet)
     tetra_stats stats;
     uint8_t tn, fn, mn; // the next burst's timeslot (0 .. 3), frame, multiframe
-    uint32_t seq;      // counts the SYNC / SYSINFO PDUs decoded (the screen redraws on a new one)
+    tetra_call_t call; // the call followed (call.active)
+    bool aie;          // the cell offers air interface encryption
+    bool playing;      // the call's speech played
+    uint32_t seq;      // counts the changes (the screen redraws on a new one)
 } tetra_result_t;
 
 typedef struct {
     uint32_t halves, missed, busy_us_max, busy_us_sum; // afrx (the CPU: busy_us_sum / halves of 6.67 ms)
+    uint32_t calls_played, frames, frames_lost, pcm_drops, underruns, decode_us_max, decode_us_sum; // the speech
 } tetra_radio_stats_t;
 extern volatile tetra_radio_stats_t tetra_radio_stats;
 extern volatile tetra_result_t tetra_radio_view; // the result (over the cable too)
@@ -59,6 +67,9 @@ extern volatile uint32_t tetra_radio_inject_at, tetra_radio_inject_n;
 void tetra_radio_start(void);
 void tetra_radio_stop(void);
 void tetra_radio_result(tetra_result_t *out);
+// The voice: a call's speech played (not saved: off at power on)
+void tetra_radio_set_voice(bool on);
+bool tetra_radio_voice(void);
 // The cell the receiver follows (it runs, is locked and has decoded a SYNC): its result; false: none
 bool tetra_radio_cell(tetra_result_t *out);
 
