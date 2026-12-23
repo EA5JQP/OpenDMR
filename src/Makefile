@@ -134,6 +134,25 @@ $(TARGET).bin: check-formats
 
 $(BUILD)/services/timezone_data.o: services/timezone-data/tzdb.bin
 
+# TETRA_CODEC=folder: ETSI's speech decoder built in (services/tetra_codec.h; tools/tetra/fetch_codec.py), for a build of
+# one's own, never a release. Its sections are renamed, so the linker script puts them into the TETRA receiver's RAM
+TETRA_CODEC ?=
+ifneq ($(TETRA_CODEC),)
+TETRA_CODEC_OBJS := $(addprefix $(BUILD)/tetra_codec/,sdec_tet.o sub_sc_d.o sub_dsp.o fbas_tet.o fexp_tet.o \
+                                                       fmat_tet.o tetra_op.o)
+OBJS += $(TETRA_CODEC_OBJS)
+$(BUILD)/services/tetra_codec.o $(BUILD)/services/tetra_radio.o: CFLAGS += -DTETRA_CODEC
+$(BUILD)/services/tetra_codec.o: CFLAGS += -I$(TETRA_CODEC)
+$(TETRA_CODEC_OBJS): $(BUILD)/tetra_codec/%.o: $(TETRA_CODEC)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -w -c -o $@ $<
+	$(OBJCOPY) --prefix-alloc-sections=.tetra_codec $@
+endif
+# the two files that differ with it rebuilt when it is given or left out
+$(shell mkdir -p $(BUILD); echo '$(TETRA_CODEC)' | cmp -s - $(BUILD)/tetra_codec.flag || \
+        echo '$(TETRA_CODEC)' > $(BUILD)/tetra_codec.flag)
+$(BUILD)/services/tetra_codec.o $(BUILD)/services/tetra_radio.o: $(BUILD)/tetra_codec.flag
+
 $(TARGET).elf: $(OBJS) ckcpu.ld
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LIBS)
 

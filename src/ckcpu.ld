@@ -200,8 +200,22 @@ SECTIONS
 		. = ALIGN(0x4) ;
 		__ident_ram_end = . ;
 	}
-	/* The TETRA receiver (services/tetra_radio.c, claimed as OVERLAY_IDENT): the same */
-	.tetra_rx ADDR(.vocoder_overlay) (NOLOAD) : {
+	/* ETSI's TETRA speech decoder, in a build made with it (Makefile TETRA_CODEC; empty otherwise): its code, tables and
+	   variables, copied in by services/tetra_radio.c; in the flash after the overlays */
+	.tetra_codec ADDR(.vocoder_overlay) : AT(LOADADDR(.m17_overlay) + SIZEOF(.m17_overlay)) {
+		__tetra_codec_start = . ;
+		*(.tetra_codec.text* .tetra_codec.rodata* .tetra_codec.data* .tetra_codec.sdata*)
+		. = ALIGN(0x4) ;
+		__tetra_codec_end = . ;
+	}
+	__tetra_codec_flash = LOADADDR(.tetra_codec) ;
+	.tetra_codec_bss __tetra_codec_end (NOLOAD) : {
+		*(.tetra_codec.bss* .tetra_codec.sbss*)
+		. = ALIGN(0x4) ;
+		__tetra_codec_bss_end = . ;
+	}
+	/* The TETRA receiver (services/tetra_radio.c, claimed as OVERLAY_IDENT): after the decoder */
+	.tetra_rx __tetra_codec_bss_end (NOLOAD) : {
 		*(.tetra_bss*)
 		. = ALIGN(0x4) ;
 		__tetra_ram_end = . ;

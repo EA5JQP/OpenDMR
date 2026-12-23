@@ -75,7 +75,7 @@ SETUP = (field(7, 5) + field(7, 14) + field(0, 4 + 1 + 1 + 8 + 2 + 1 + 4) + [1, 
 TX_GRANTED = field(11, 5) + field(7, 14) + field(0, 2 + 1 + 1 + 1) + [1, 0, 1] + field(1, 2) + field(2002, 24) + [0]
 
 
-def coded_blocks(freq):
+def coded_blocks(freq, speech_file=None):
     """for each slot: synchronization block 1, block 2 and the broadcast block, the test cell's SYNC, SYSINFO and
     ACCESS-ASSIGN encoded by the firmware's tetra_l1.c"""
     import ctypes
@@ -128,10 +128,14 @@ def coded_blocks(freq):
         # speech in timeslot 2, random bits as its frames: a whole slot, then one whose first half is stolen. Timeslot 4
         # is marked as traffic too but keeps its uncoded data: bad frames
         frames = np.random.default_rng(2).integers(0, 2, 2 * 137).astype(np.uint8)
+        other = frames[137:]
+        if speech_file:  # three frames of it, as ETSI's speech encoder writes them: the flag, then the 137 bits
+            sent = np.fromfile(speech_file, '<i2').reshape(-1, 138)[:, 1:].astype(np.uint8)
+            frames, other = np.concatenate((sent[len(sent) // 2], sent[len(sent) // 2 + 1])), sent[len(sent) // 2 + 2].copy()
         speech, half = np.zeros(432, np.uint8), np.zeros(216, np.uint8)
         lib.tetra_tch_encode(frames.ctypes.data_as(ctypes.c_void_p), ctypes.c_uint32(colour),
                              speech.ctypes.data_as(ctypes.c_void_p))
-        lib.tetra_tch_half_encode(frames[137:].ctypes.data_as(ctypes.c_void_p), ctypes.c_uint32(colour),
+        lib.tetra_tch_half_encode(other.ctypes.data_as(ctypes.c_void_p), ctypes.c_uint32(colour),
                                   half.ctypes.data_as(ctypes.c_void_p))
         slots[1] = slots[1][:3] + ((NTS1, list(speech[:216]), list(speech[216:])),)
         slots[5] = slots[5][:3] + ((NTS2, encode(null, 216, 101, colour), list(half)),)
@@ -238,7 +242,7 @@ def transmit(args):
     import adi
     sdr = adi.Pluto(args.uri)
     rate = SPS * SYMBOL_RATE
-    coded = coded_blocks(args.freq) if args.coded else None
+    coded = coded_blocks(args.freq, args.speech) if args.coded else None
     x = baseband(cycle_bits(args.seed, coded, args.sync_slots), SPS)
     x = x * np.exp(2j * np.pi * LO_OFFSET * np.arange(len(x)) / rate)
     sdr.sample_rate = rate
@@ -273,6 +277,7 @@ def main():
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--coded', action='store_true', help='coded synchronization messages and SYSINFO')
     ap.add_argument('--sync-slots', type=int, default=1, choices=(1, 2, 4, 8))
+    ap.add_argument('--speech', metavar='FILE', help='with --coded: speech frames from ETSI\'s speech encoder (scoder\'s serial file)')
     ap.add_argument('--any-frequency', action='store_true')
     ap.add_argument('--selftest', action='store_true')
     ap.add_argument('--check', nargs='+', metavar='FILE')

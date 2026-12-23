@@ -37,10 +37,18 @@
 #include "p25_phy.h"
 #include "afrx.h"
 #include "tetra_radio.h"
+#ifdef TETRA_CODEC
+#include "tetra_codec.h"
+#include "voice_play.h"
+#endif
 
 #define HALF_US 8000 // 256 samples at 32 kHz
 
+#ifdef TETRA_CODEC
+#define DECODE_WORDS 1536 // 6 KB: the speech decoder's frames on top of the Viterbi's
+#else
 #define DECODE_WORDS 768 // 3 KB: the Viterbi's two blocks of metrics and bits ~2 KB
+#endif
 
 static tetra_rx rx __attribute__((section(".tetra_bss"))); // in the overlay's RAM while running
 // The decoding's task, below the recording's: a burst takes longer to decode than the next half may wait. Its stack in
@@ -57,15 +65,103 @@ static uint32_t first_us, first_halves;
 // [4] training sequences, [5] synchronization messages, [6] SYSINFO, [7] bursts dropped, [8] the decoder's stack
 // never used (words), [9] timeslots followed, [10] access assignments, [11 - 14] the timeslots' usage, [15] signalling
 // blocks, [16] their CRC passed, [17] addressed PDUs, [18] call control messages, [19] blocks lost to a full queue,
-// [20] encrypted PDUs, [21] speech frames with their CRC passed, [22] failed
-volatile uint32_t tetra_debug[23];
+// [20] encrypted PDUs, [21] speech frames with their CRC passed, [22] failed; with the speech decoder: [23] frames
+// decoded, [24] the longest (us), [25] all of them summed (us), [26] frames dropped, the queue full, [27] blocks of
+// silence played for want of a frame, [28] blocks written
+volatile uint32_t tetra_debug[29];
 static volatile uint32_t halves, busy_max, busy_sum;
+
+#ifdef TETRA_CODEC
+#define AUDIO_FRAMES 8        // 240 ms
+#define AUDIO_START  4        // 120 ms: a slot brings 60 ms each 57, and none in the 18th frame
+#define CALL_GAP_US  600000   // this long without a good block: the call is over
+
+extern uint8_t __tetra_codec_start[], __tetra_codec_end[], __tetra_codec_bss_end[];
+extern const uint8_t __tetra_codec_flash[];
+
+static int16_t audio[AUDIO_FRAMES * TETRA_PCM_SAMPLES] __attribute__((section(".tetra_bss")));
+static volatile uint32_t underruns, writes;
+static int playing = -1; // the timeslot heard
+static uint32_t heard_us;
+
+static void audio_frame(const uint8_t *bits, bool bad)
+{
+    static int16_t spare[TETRA_PCM_SAMPLES]; // decoded all the same: the decoder's state goes on
+    int16_t *out = voice_play_frame();
+    uint32_t start = systime_get_us();
+
+    tetra_codec_decode(bits, bad, out ? out : spare);
+    uint32_t took = systime_get_us() - start;
+
+    tetra_debug[23]++;
+    tetra_debug[24] = took > tetra_debug[24] ? took : tetra_debug[24];
+    tetra_debug[25] += took;
+    if (out) {
+        voice_play_put();
+    } else {
+        tetra_debug[26]++;
+    }
+}
+
+// One timeslot's call at a time: the first heard, until it falls silent
+static void audio_block(const tetra_rx_result *r)
+{
+    if (!r->speech_frames || (playing >= 0 && playing != r->speech_slot) || (playing < 0 && r->speech_bad)) {
+        return;
+    }
+    if (playing < 0) {
+        playing = r->speech_slot;
+        tetra_codec_init();
+        voice_play_prepare();
+    }
+    if (!r->speech_bad) {
+        heard_us = systime_get_us();
+    }
+    if (r->speech_frames == 1) {
+        audio_frame(r->speech[1], true); // the stolen one
+    } else {
+        audio_frame(r->speech[0], r->speech_bad);
+    }
+    audio_frame(r->speech[1], r->speech_bad);
+}
+
+static void audio_check(void)
+{
+    if (playing >= 0 && systime_get_us() - heard_us > CALL_GAP_US) {
+        playing = -1;
+        voice_play_end();
+    }
+    tetra_debug[27] = underruns;
+    tetra_debug[28] = writes;
+}
+
+// Into the RAM the receiver has claimed, then the playback
+static void audio_start(void)
+{
+    static const voice_play_cfg_t cfg = {.frames = audio,
+                                         .count = AUDIO_FRAMES,
+                                         .frame_samples = TETRA_PCM_SAMPLES,
+                                         .start = AUDIO_START,
+                                         .underruns = &underruns,
+                                         .writes = &writes,
+                                         .agc = true};
+
+    memcpy(__tetra_codec_start, __tetra_codec_flash, (size_t)(__tetra_codec_end - __tetra_codec_start));
+    memset(__tetra_codec_end, 0, (size_t)(__tetra_codec_bss_end - __tetra_codec_end));
+    underruns = writes = 0;
+    for (int i = 23; i < 29; i++) {
+        tetra_debug[i] = 0;
+    }
+    playing = -1;
+    voice_play_start(&cfg);
+}
+#endif
 
 static void decode_task(void *arg)
 {
     (void)arg;
     for (;;) {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(100));
         decoding = true;
         while (!stopping && (rx.ready || rx.head != rx.tail)) {
             static tetra_rx_result r; // off the stack; this task's only
@@ -77,12 +173,22 @@ static void decode_task(void *arg)
                 }
                 rx.ready = 0;
             }
-            tetra_queue_decode(&rx, &r);
+            bool block = tetra_queue_decode(&rx, &r);
+#ifdef TETRA_CODEC
+            if (block) {
+                audio_block(&r);
+            }
+#else
+            (void)block;
+#endif
             taskENTER_CRITICAL();
             found = r;
             taskEXIT_CRITICAL();
             tetra_debug[8] = uxTaskGetStackHighWaterMark(NULL);
         }
+#ifdef TETRA_CODEC
+        audio_check();
+#endif
         decoding = false;
     }
 }
@@ -178,6 +284,9 @@ void tetra_radio_start(void)
     }
     stopping = false;
     if (afrx_start(&ops) && !decoder) { // the overlay claimed, rx set up
+#ifdef TETRA_CODEC
+        audio_start();
+#endif
         decoder = xTaskCreateStatic(decode_task, "tetra", DECODE_WORDS, NULL, tskIDLE_PRIORITY + 2, decode_stack,
                                     &decode_tcb);
     }
@@ -194,6 +303,9 @@ void tetra_radio_stop(void)
             vTaskDelay(1);
         }
         vTaskDelete(task);
+#ifdef TETRA_CODEC
+        voice_play_stop(); // done with the frames before their RAM goes
+#endif
     }
     if (afrx_running(&ops)) {
         afrx_stop();

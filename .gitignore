@@ -10,4 +10,5 @@ dstar/data/
 dstar/c/*.exe
 tools/aprs/data/
 tools/aprs/c/*.exe
+tetra/codec/
 
