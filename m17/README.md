@@ -13,7 +13,6 @@
 | 文件 | 内容 |
 |---|---|
 | `src/services/m17_demod_fast.c` | 接收用的 4FSK 解调，19.2 kHz（每符号 4 点） |
-| `src/services/m17_demod.c` | 旧的 4FSK 软件解调（现在只有识别模式用）：8 kHz 上按分数时间三次插值取符号，同步字最小二乘拟合时序、增益、直流；输出软符号（电平 ×16） |
 | `src/services/m17_core.c` | 帧：同步、去扰码、QPP 解交织、软判决 Viterbi（P1/P2 打孔）、CRC、LICH（Golay 24,12）拼 LSF、呼号；发射方向的卷积编码、打孔、交织、加扰、LICH、LSF |
 | `src/services/c2dec.c` | Codec 2 3200 定点解码，算法见 [codec2-3200.md](codec2-3200.md) 第 1–8 节 |
 | `src/services/c2enc.c` | Codec 2 3200 定点编码，同上第 9 节 |
@@ -22,16 +21,16 @@
 ## PC 上的测试（`C:/msys64/ucrt64/bin/gcc`）
 
 ```sh
-gcc -O2 -Isrc/services -o m17/out/m17_demod_test.exe m17/c/m17_demod_test.c src/services/m17_demod.c src/services/m17_core.c
-gcc -O2 -Isrc/services -o m17/out/m17_core_test.exe m17/c/m17_core_test.c src/services/m17_core.c
+gcc -O2 -Isrc/services -o m17/out/m17_demod_test.exe m17/c/m17_demod_test.c src/services/m17_demod_fast.c src/services/m17_core.c src/services/crc.c
+gcc -O2 -Isrc/services -o m17/out/m17_core_test.exe m17/c/m17_core_test.c src/services/m17_core.c src/services/crc.c
 gcc -O2 -Isrc/services -o m17/out/c2dec_run.exe m17/c/c2dec_run.c src/services/c2dec.c
 gcc -O2 -Isrc/services -o m17/out/c2enc_run.exe m17/c/c2enc_run.c src/services/c2enc.c src/services/c2dec.c
-gcc -O2 -Isrc/services -o m17/out/m17_tx_test.exe m17/c/m17_tx_test.c src/services/m17_core.c
+gcc -O2 -Isrc/services -o m17/out/m17_tx_test.exe m17/c/m17_tx_test.c src/services/m17_core.c src/services/crc.c
 ```
 
-- `m17_demod_test in.raw [out.c2]`：8 kHz 16 位录音 → 解调 → 帧。`data/real_stream.raw`（收音机录的流，中途开始）、
-  `data/call_start.raw`（一次发射的开头，前后共 1.5 s）。
-- `py/m17_sim.py frames.txt out.raw [--snr --dc --ppm]`：按帧文件仿真 8 kHz 鉴频器录音（40 ms 标准前导码、RRC α=0.5、
+- `m17_demod_test in.raw [out.c2]`：19.2 kHz 16 位录音 → 解调 → 帧。`data/real_stream.raw`（收音机录的流，中途开始）、
+  `data/call_start.raw`（一次发射的开头，前后共 1.5 s）；两份原是 8 kHz 录音，已插值到 19.2 kHz。
+- `py/m17_sim.py frames.txt out.raw [--snr --dc --ppm]`：按帧文件仿真 19.2 kHz 鉴频器录音（40 ms 标准前导码、RRC α=0.5、
   噪声、直流、时钟偏差）。
 - `m17_core_test in.dibits [out.c2] [--preamble] [--gap FROM N] [--flip K]`：直接喂 dibit，可模拟擦除和误码。
 - `c2dec_run in.c2 out.raw`；`py/c2_3200_model.py`：Codec 2 3200 的浮点模型（与参考解码器核对过）；

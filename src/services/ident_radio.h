@@ -33,9 +33,9 @@
 #include <stdint.h>
 
 // Which digital mode is on the channel (#573): the discriminator recorded as for the software receivers, and the
-// demodulators of all the modes on the same samples, each with its own filter and sync hunt (dmr_demod, p25_demod for
-// P25 and YSF, m17_demod, dstar_demod, nxdn_core at both rates). No vocoder: the state in the overlay RAM
-// (OVERLAY_IDENT). Started by radio_rx.c on a channel marked CODEPLUG_IDENTIFY (ident_screen.c), never transmits.
+// demodulators of all the modes on the same samples, each with its own sync hunt (dmr_demod, p25_demod for P25 and
+// YSF: their receive filter shared; m17_demod_fast, dstar_demod, nxdn_core at both rates). No vocoder: the state in
+// the overlay RAM (OVERLAY_IDENT). Started by radio_rx.c on a channel marked CODEPLUG_IDENTIFY (ident_screen.c), never transmits.
 
 typedef enum {
     IDENT_NONE = 0,
@@ -57,7 +57,7 @@ typedef struct {
 } ident_result_t;
 
 typedef struct {
-    uint32_t halves, missed, busy_us_max, busy_us_sum; // afrx (the CPU: busy_us_sum / halves of 32 ms)
+    uint32_t halves, missed, busy_us_max, busy_us_sum; // afrx (the CPU: busy_us_sum / halves of 6.67 ms)
     uint32_t switches;                                 // the two groups of demodulators taken in turn
 } ident_radio_stats_t;
 extern volatile ident_radio_stats_t ident_radio_stats;
