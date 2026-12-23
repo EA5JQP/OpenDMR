@@ -81,4 +81,8 @@ bool sstv_store_begin(sstv_store_writer *w, int slot, sstv_mode mode, uint32_t t
 bool sstv_store_put(sstv_store_writer *w, int frame, const uint8_t *record);
 bool sstv_store_end(sstv_store_writer *w, uint8_t end);
 
+// Clear a slot: erase its header sector so it is no longer a valid image (the data under it is left, but the slot
+// reads as empty: no header "SSTV"). A new reception or a CPS write begins over it again.
+bool sstv_store_clear(int slot);
+
 #endif

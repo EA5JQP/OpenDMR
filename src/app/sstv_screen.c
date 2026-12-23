@@ -701,11 +701,25 @@ static void beep_change(int direction, uint8_t modifiers)
     extra_option_set(EXTRA_OPTION_SSTV_BEEP_OFF, !extra_option(EXTRA_OPTION_SSTV_BEEP_OFF));
 }
 
+static const ui_custom_t beep_item = {.format = beep_format, .change = beep_change, .is_bool = true};
+
+// Delete the received image: erase its slot in the flash so a new reception starts over it
+static void clear_select(void)
+{
+    if (!slot_has_image(SSTV_SLOT_RX)) {
+        return;
+    }
+    sstv_store_clear(SSTV_SLOT_RX);
+    info_read[SSTV_SLOT_RX] = false; // force re-read of the now-empty slot
+    ui_pop();
+    ui_notify(TEXT_SSTV_CLEAR, TEXT_SSTV_DELETED, UI_NOTICE_OK, 2000);
+}
+
 static const ui_custom_t view_item = {.format = action_format, .select = view_select};
 static const ui_custom_t send_rx_item = {.format = action_format, .select = send_rx_select};
 static const ui_custom_t send_tx_item = {.format = action_format, .select = send_tx_select};
 static const ui_custom_t rx_item = {.format = rx_switch_format, .change = rx_switch_change, .is_bool = true};
-static const ui_custom_t beep_item = {.format = beep_format, .change = beep_change, .is_bool = true};
+static const ui_custom_t clear_item = {.format = action_format, .select = clear_select};
 
 static const ui_item_t menu_items[] = {
     {TEXT_SSTV_VIEW, ICONS_COUNT, UI_ITEM_CUSTOM, &view_item, NULL},
@@ -713,6 +727,7 @@ static const ui_item_t menu_items[] = {
     {TEXT_SSTV_SEND_LOADED, ICONS_COUNT, UI_ITEM_CUSTOM, &send_tx_item, NULL},
     {TEXT_SSTV_RX_ON, ICONS_COUNT, UI_ITEM_CUSTOM, &rx_item, NULL},
     {TEXT_SSTV_BEEP, ICONS_COUNT, UI_ITEM_CUSTOM, &beep_item, NULL},
+    {TEXT_SSTV_CLEAR, ICONS_COUNT, UI_ITEM_CUSTOM, &clear_item, NULL},
 };
 
 static const ui_list_t menu = {
