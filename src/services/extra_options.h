@@ -59,14 +59,9 @@
                                                     // still decoded (#542; radio_rx.c; off: they play as FM)
 #define EXTRA_OPTION_APRS_POPUP_PAGE     (1UL << 15) // an APRS station heard opens its page over the home screens
                                                     // (#472; aprs_station.c; off: the banner)
-#define EXTRA_OPTION_APRS_EVERY_BEACON   (1UL << 27) // each beacon heard shown (#472; off: a station again only
-                                                    // after APRS_HEARD_QUIET_MS)
-#define EXTRA_OPTION_SSTV_BEEP_OFF       (1UL << 28) // no beep when an SSTV image is in (#662; off: the message beep)
-
 // Bits 16 - 23: the scan's signal threshold (scan.c), minus dBm; 0: none (the block has no byte left for it)
 #define EXTRA_OPTIONS_SCAN_THRESHOLD_SHIFT 16
 #define EXTRA_OPTIONS_SCAN_THRESHOLD_MASK  (0xFFUL << EXTRA_OPTIONS_SCAN_THRESHOLD_SHIFT)
-
 // Bits 24 - 26: the map of the position QR codes (qr_screen.c), QR_MAP_x; another value: QR_MAP_GEO
 #define EXTRA_OPTIONS_QR_MAP_SHIFT 24
 #define EXTRA_OPTIONS_QR_MAP_MASK  (0x7UL << EXTRA_OPTIONS_QR_MAP_SHIFT)
@@ -76,6 +71,15 @@
 #define QR_MAP_AMAP   3u // Amap (China; it converts the WGS-84 position itself)
 #define QR_MAP_OSM    4u // OpenStreetMap
 #define QR_MAPS       5u
+#define EXTRA_OPTION_APRS_EVERY_BEACON   (1UL << 27) // each beacon heard shown (#472; off: a station again only
+                                                    // after APRS_HEARD_QUIET_MS)
+#define EXTRA_OPTION_SSTV_BEEP_OFF       (1UL << 28) // no beep when an SSTV image is in (#662; off: the message beep)
+// Bits 29..30: the menu font size (extra_options_font_size()): Normal or Large. Lists of menus then show fewer,
+// taller rows (list_view.c list_view_rows_shown())
+#define EXTRA_OPTION_FONT_SIZE_MASK      (3UL << 29)
+#define EXTRA_OPTION_FONT_SIZE_NORMAL    0u
+#define EXTRA_OPTION_FONT_SIZE_LARGE     1u
+#define EXTRA_OPTIONS_FONT_SIZES         2
 
 #define EXTRA_OPTIONS_SAT_ELEVATION_MAX 89 // 90 degrees is the highest possible pass
 
@@ -129,6 +133,8 @@ void extra_options_set_sat_elevation(uint8_t degrees);    // saved at once; at m
 uint8_t extra_options_p25_hang(void);                     // its step, 0 .. EXTRA_OPTIONS_P25_HANGS - 1
 void extra_options_set_p25_hang(uint8_t step);            // saved at once
 uint32_t extra_options_p25_hang_ms(void);                 // the step's time
+uint8_t extra_options_font_size(void);                    // EXTRA_OPTION_FONT_SIZE_x: the menus' font size
+void extra_options_set_font_size(uint8_t size);           // saved at once; at most EXTRA_OPTION_FONT_SIZE_LARGE
 void extra_options_keep_block(uint32_t sector_address, uint8_t *sector); // a CPS sector write keeps the block
 
 #endif

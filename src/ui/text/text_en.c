@@ -596,4 +596,7 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_SSTV_NO_IMAGE] = "No image",
     [TEXT_SSTV_SENT] = "Image sent",
     [TEXT_SSTV_NOT_SENT] = "Not sent",
+    [TEXT_FONT_SIZE] = "Font size",
+    [TEXT_FONT_SIZE_NORMAL] = "Normal",
+    [TEXT_FONT_SIZE_LARGE] = "Large",
 };
