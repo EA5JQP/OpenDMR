@@ -26,8 +26,8 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-// M17 4FSK demodulation from FM discriminator audio at 8 kHz (the HR_C7000's recording, as NXDN's): no OS, no
-// hardware, all integer; also built on the PC (m17/c). Soft symbols out (the level x M17_SOFT_ONE, m17_core.h) for
+// M17 4FSK demodulation from FM discriminator audio at 8 kHz (now only for ident_radio.c; M17 receive itself uses
+// m17_demod_fast.c at 19.2 kHz): no OS, no hardware, all integer; also built on the PC (m17/c). Soft symbols out (the level x M17_SOFT_ONE, m17_core.h) for
 // m17_core.c.
 #ifndef M17_DEMOD_H
 #define M17_DEMOD_H

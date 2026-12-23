@@ -353,9 +353,15 @@ static void poll(void)
     ident_radio_stats.switches++;
 }
 
+// the recording's samples until the task reads them (p25_phy.c afrec_ring(): the 1 ms tick writes)
+#define REC_RING 1024
+static int16_t rec_ring[REC_RING] IDENT_BSS;
+
 static const afrx_ops_t ops = {
     .bw = AFREC_BW_FLAT, // no band-pass, no de-emphasis (each demodulator its own filter)
-    .read_parts = true,
+    .rate = AFREC_8K_FSK, // the recording resampled to 8 kHz (p25_phy.c)
+    .ring = rec_ring,
+    .ring_n = REC_RING,
     .overlay = OVERLAY_IDENT,
     .rx_init = rx_init,
     .samples = samples,

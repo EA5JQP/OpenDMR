@@ -1081,9 +1081,15 @@ void dmr_soft_data_cancel(void)
     data_cancel = true;
 }
 
+// the recording's samples until the task reads them (p25_phy.c afrec_ring(): the 1 ms tick writes)
+#define REC_RING 512 // 64 ms (the overlay full)
+static int16_t rec_ring[REC_RING] OVERLAY_BSS;
+
 static const afrx_ops_t ops = {
     .bw = AFREC_BW_FLAT, // no band-pass, no de-emphasis (the RRC is ours)
-    .read_parts = true, // read every 1 ms as it comes: the voice out sooner
+    .rate = AFREC_8K_FSK, // the recording resampled to 8 kHz (p25_phy.c)
+    .ring = rec_ring,
+    .ring_n = REC_RING,
     .overlay = OVERLAY_AMBE,
     .play = &play_cfg,
     .rx_init = rx_init,

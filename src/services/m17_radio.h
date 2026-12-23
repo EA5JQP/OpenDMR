@@ -67,6 +67,7 @@ typedef struct {
     uint32_t gain_sum;      // the demodulator's gain at each stream frame (Q8, per symbol level): over streams, the
                             // deviation as received (tests: m17/py/m17_tx_check.py)
     uint32_t packets;       // packets received whole (packet mode)
+    uint32_t busy_us_sum;   // the receiving task's time in all (its CPU load over time)
 } m17_radio_stats_t;
 extern volatile m17_radio_stats_t m17_radio_stats;
 
