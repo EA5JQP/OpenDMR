@@ -75,8 +75,9 @@ static uint32_t clk_lost;             // samples lost since receive_again() (the
 static uint32_t lost_at_start;        // afrec_stats[1] then
 static int16_t half[256]; // off the stack
 // over the cable: [0] running | busy << 1 | tx_want << 2 | tx_busy << 3 | a receiver set << 4; [1] the recording not
-// started again after a transmission; [2] transmissions; [3] stops; [4] the stack never used (bytes, the least seen)
-volatile uint32_t afrx_debug[5] = {0, 0, 0, 0, UINT32_MAX};
+// started again after a transmission; [2] transmissions; [3] stops; [4] the stack never used (bytes, the least seen);
+// [5] the time in the receivers' samples() (us, all of them: their CPU load)
+volatile uint32_t afrx_debug[6] = {0, 0, 0, 0, UINT32_MAX, 0};
 
 // the stack's bytes still as FreeRTOS filled them (0xA5) from its bottom. Once a second: the walk over the unused
 // part took ~0.4 ms, every 1 ms with precise_clock 40 % of the CPU, the UI starved (the DMR scan at 4 steps a
@@ -213,6 +214,7 @@ static void task_main(void *arg)
             clk_samples += (uint32_t)n;
             o->samples(half, n);
             uint32_t took = systime_get_us() - t0;
+            afrx_debug[5] += took;
             if (s->busy_us_sum) {
                 *s->busy_us_sum += took;
             }

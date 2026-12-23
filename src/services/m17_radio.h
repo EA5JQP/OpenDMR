@@ -32,10 +32,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// The M17 receiver and transmitter (m17/README.md): the HR_C7000's recording of the discriminator (8 kHz, as NXDN's) demodulated in
-// software (m17_demod.c), the dibits into m17_core.c, the Codec 2 3200 frames through c2dec.c (all in the M17 overlay
-// RAM) to the speaker through the prompt FIFO. Started by radio.c on an M17 channel, once the RF and the modem are set
-// up as for DMR.
+// The M17 receiver and transmitter (m17/README.md): the HR_C7000's recording of the discriminator (19.2 kHz, as the other
+// software receivers') demodulated in software (m17_demod_fast.c), the dibits into m17_core.c, the Codec 2 3200
+// frames through c2dec.c (all in the M17 overlay RAM) to the speaker through the prompt FIFO. Started by radio.c on an
+// M17 channel, once the RF and the modem are set up as for DMR.
 
 typedef struct {
     bool active;   // a stream is being received

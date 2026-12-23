@@ -133,10 +133,9 @@ extern volatile uint32_t p25_phy_txlog_n;
 // for each of the modem's halves (256 samples at 38.4 kHz, 6.67 ms). bw: the recording's FM_BANDWIDTH
 #define AFREC_BW_FLAT 0x0F // no band-pass, no de-emphasis
 enum {
-    AFREC_19K2, // the high bytes, pairs averaged (8 bit, x 128): the 4FSK receivers
-    AFREC_8K,   // the samples whole, resampled to 8 kHz (low-pass to 3.3 kHz): audio
-    AFREC_8K_FSK, // the same from the high bytes: the 4FSK / GMSK receivers made for 8 kHz
-    AFREC_38K4, // the samples whole
+    AFREC_19K2, // the high bytes, pairs averaged (8 bit, x 128): the digital receivers
+    AFREC_8K,   // the samples whole, resampled to 8 kHz (low-pass to 3.3 kHz): audio (SSB, APRS)
+    AFREC_38K4, // the samples whole (TETRA)
 };
 bool afrec_start(uint32_t bw, uint8_t rate);
 void afrec_ring(int16_t *ring, uint32_t n);

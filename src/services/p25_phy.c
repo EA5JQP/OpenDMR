@@ -234,12 +234,11 @@ int nxdn_af_capture(int halves, uint32_t fm_bandwidth, int work_mode)
    (afrec_tick(), the FreeRTOS tick hook): the samples written 2 ms before, the rest of a half once the modem switches.
    Into the receiver's ring (afrec_ring(), in its overlay) at one of three rates:
    - AFREC_19K2: each sample's high byte (the modem's RAM answers byte loads only, each ~0.6 us: the low byte below
-     the noise of the digital modes), two in a row averaged (M17, the 4FSK receivers);
+     the noise of the digital modes), two in a row averaged (the digital receivers: DMR, P25, YSF, NXDN, D-STAR, M17,
+     the mode identification);
    - AFREC_8K: the samples whole, resampled to 8 kHz by a polyphase low-pass (5 up, 24 down: 56 taps a phase, flat to
      3.3 kHz within 0.4 dB, -49 dB from 4.7 kHz; 0.73 ms late): the audio played (SSB, the APRS channel's FM), its
      level as the old 8 kHz recording's (measured: the same within 0.3 dB);
-   - AFREC_8K_FSK: the same from the high bytes only (half the modem's RAM reads, the tick's time 10.7 -> ~6 % of the
-     CPU): the receivers made for the old 8 kHz recording (DMR, P25, YSF, NXDN, D-STAR);
    - AFREC_38K4: the samples whole (TETRA).
    The samples' clock: afrec_edge() times the end of a half (spinning for it) against the input samples' count. */
 #define NXDN_FM_WORK_MODE 0x80
@@ -387,10 +386,6 @@ static void RAM_CODE take(const volatile uint8_t *src, int from, int to)
         for (int i = from; i < to; i++) {
             rs_in(rg, &w, (int16_t)((src[2 * i] << 8) | src[2 * i + 1]));
         }
-    } else if (rate == AFREC_8K_FSK) {
-        for (int i = from; i < to; i++) {
-            rs_in(rg, &w, (int8_t)src[2 * i] * 256);
-        }
     } else {
         for (int i = from; i < to; i++) {
             put(rg, &w, (int16_t)((src[2 * i] << 8) | src[2 * i + 1]));
@@ -503,8 +498,7 @@ int64_t afrec_in_q4(int64_t out_q4)
     switch (rate) {
     case AFREC_19K2: // a pair's second
         return 2 * out_q4 + 16;
-    case AFREC_8K:
-    case AFREC_8K_FSK: // the resampler's output m at input 24 m / 5, its delay (5 x 56 - 1) / 10 = 27.9 samples
+    case AFREC_8K: // the resampler's output m at input 24 m / 5, its delay (5 x 56 - 1) / 10 = 27.9 samples
         return (out_q4 * 24) / 5 - (279 * 16) / 10 + 16;
     default:
         return out_q4 + 16;
