@@ -57,8 +57,8 @@ static uint32_t first_us, first_halves;
 // [4] training sequences, [5] synchronization messages, [6] SYSINFO, [7] bursts dropped, [8] the decoder's stack
 // never used (words), [9] timeslots followed, [10] access assignments, [11 - 14] the timeslots' usage, [15] signalling
 // blocks, [16] their CRC passed, [17] addressed PDUs, [18] call control messages, [19] blocks lost to a full queue,
-// [20] encrypted PDUs
-volatile uint32_t tetra_debug[21];
+// [20] encrypted PDUs, [21] speech frames with their CRC passed, [22] failed
+volatile uint32_t tetra_debug[23];
 static volatile uint32_t halves, busy_max, busy_sum;
 
 static void decode_task(void *arg)
@@ -142,6 +142,8 @@ static void poll(void)
     tetra_debug[18] = found.calls.cmce;
     tetra_debug[19] = rx.overflowed;
     tetra_debug[20] = found.calls.encrypted;
+    tetra_debug[21] = found.voice_ok;
+    tetra_debug[22] = found.voice_bad;
     for (int i = 0; i < 4; i++) {
         tetra_debug[11 + i] = (uint32_t)rx.usage[i];
     }

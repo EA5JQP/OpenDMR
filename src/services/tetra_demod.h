@@ -40,6 +40,7 @@
 #include <stdint.h>
 #include "tetra_l1.h"
 #include "tetra_mac.h"
+#include "tetra_tch.h"
 
 #define TETRA_RING    512 // samples of phase kept: a synchronization burst is ~360
 #define TETRA_TIMINGS 8   // searched: every other grid point of a symbol
@@ -61,13 +62,15 @@ typedef struct {
 #define TETRA_USE_ASSIGNED 1 // assigned control
 #define TETRA_USE_COMMON   2 // common control (3: common and assigned), 4 up: traffic, its usage marker
 
-#define TETRA_QUEUE 4 // signalling blocks waiting for the decoding
+#define TETRA_QUEUE 4 // blocks waiting for the decoding
 
 // The bits of a normal burst's two blocks, from the search to the decoding
 typedef struct {
     int8_t soft[2 * TETRA_HD_BITS];
     uint32_t colour;
-    uint8_t halves; // two logical channels of a half slot each (training sequence 2), else one of a slot
+    uint8_t halves;  // two logical channels of a half slot each (training sequence 2), else one of a slot
+    uint8_t traffic; // the slot carries a call's voice: a whole one is speech, of halves the second may be
+    uint8_t slot;    // 0 - 3
 } tetra_block;
 
 typedef struct {
@@ -78,6 +81,12 @@ typedef struct {
     tetra_cell_info cell;
     uint32_t blocks, blocks_ok; // signalling blocks tried, and those whose CRC passed
     tetra_calls calls;
+    // speech (tetra_tch.h): the frames of the last traffic block decoded, those with their CRC passed and failed so far
+    uint8_t speech[2][TETRA_SPEECH_BITS];
+    uint8_t speech_frames; // of speech, from that block: 0, 1 (the second) or 2
+    uint8_t speech_slot;   // 0 - 3
+    bool speech_bad;
+    uint32_t voice_ok, voice_bad;
 } tetra_rx_result;
 
 typedef struct {
@@ -101,6 +110,7 @@ typedef struct {
     tetra_burst burst;
     // the timeslots followed, from the last synchronization message
     uint32_t next_slot;   // the point the next one's training sequence would start if it were a synchronization burst
+    uint32_t done;        // the last one followed, so that an anchor taken late does not bring it again
     uint32_t colour;
     uint8_t slot, frame;  // that one's: timeslot 0 - 3, frame 1 - 18
     uint16_t unanchored;  // slots since the last synchronization message; TETRA_LOST and up: none followed
@@ -117,7 +127,8 @@ void tetra_rx_init(tetra_rx *rx);
 void tetra_rx_samples(tetra_rx *rx, const int16_t *x, int n);
 // The burst's blocks decoded into result (kept between bursts: the cell's colour code); interruptible, slow
 bool tetra_burst_decode(const tetra_burst *burst, tetra_rx_result *result); // true: a new synchronization message
-// One block of rx->queue decoded and its messages read into result, if one waits: true. Interruptible, slow
+// One block of rx->queue decoded into result, if one waits: true. Its messages read, or its speech frames.
+// Interruptible, slow
 bool tetra_queue_decode(tetra_rx *rx, tetra_rx_result *result);
 // ... which then places the timeslots (from any task, between two tetra_burst_decode() at least a few ms apart)
 void tetra_rx_anchor(tetra_rx *rx, uint32_t point, const tetra_sync_info *sync);

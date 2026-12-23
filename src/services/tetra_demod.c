@@ -179,6 +179,18 @@ static void take(tetra_rx *rx)
     rx->ready = 1;
 }
 
+static void speech(tetra_rx_result *result, const tetra_block *b, bool good, int frames)
+{
+    result->speech_frames = (uint8_t)frames;
+    result->speech_slot = b->slot;
+    result->speech_bad = !good;
+    if (good) {
+        result->voice_ok += (uint32_t)frames;
+    } else {
+        result->voice_bad += (uint32_t)frames;
+    }
+}
+
 bool tetra_queue_decode(tetra_rx *rx, tetra_rx_result *result)
 {
     uint8_t bits[TETRA_K1_MAX];
@@ -188,14 +200,23 @@ bool tetra_queue_decode(tetra_rx *rx, tetra_rx_result *result)
     }
     const tetra_block *b = &rx->queue[rx->tail % TETRA_QUEUE];
 
+    result->speech_frames = 0;
     if (b->halves) { // SCH/HD or STCH (124, 216, 101)
         for (int i = 0; i < 2; i++) {
-            result->blocks++;
-            if (tetra_block_decode(b->soft + i * TETRA_HD_BITS, 124, TETRA_HD_BITS, 101, b->colour, bits)) {
+            const int8_t *soft = b->soft + i * TETRA_HD_BITS;
+
+            if (tetra_block_decode(soft, 124, TETRA_HD_BITS, 101, b->colour, bits)) {
+                result->blocks++;
                 result->blocks_ok++;
                 tetra_mac_block(&result->calls, bits, 124);
+            } else if (i && b->traffic) { // the second half not stolen too: a speech frame
+                speech(result, b, tetra_tch_half_decode(soft, b->colour, result->speech[1]), 1);
+            } else {
+                result->blocks++;
             }
         }
+    } else if (b->traffic) {
+        speech(result, b, tetra_tch_decode(b->soft, b->colour, result->speech), 2);
     } else { // SCH/F (268, 432, 103)
         result->blocks++;
         if (tetra_block_decode(b->soft, 268, 2 * TETRA_HD_BITS, 103, b->colour, bits)) {
@@ -208,9 +229,9 @@ bool tetra_queue_decode(tetra_rx *rx, tetra_rx_result *result)
     return true;
 }
 
-// The signalling blocks of a normal burst at rx->next_slot, queued: its first block is 108 symbols ending where the
+// The blocks of a normal burst at rx->next_slot, queued: its first block is 108 symbols ending where the
 // broadcast block starts, its second follows the broadcast block
-static void queue_blocks(tetra_rx *rx, uint32_t at, int32_t offset, bool halves)
+static void queue_blocks(tetra_rx *rx, uint32_t at, int32_t offset, bool halves, bool traffic)
 {
     if ((uint8_t)(rx->head - rx->tail) >= TETRA_QUEUE) {
         rx->overflowed++;
@@ -222,6 +243,8 @@ static void queue_blocks(tetra_rx *rx, uint32_t at, int32_t offset, bool halves)
     soft_bits(rx, at + (BB2_AT + BB2_STEPS) * SYMBOL, BKN_STEPS, offset, b->soft + TETRA_HD_BITS);
     b->colour = rx->colour;
     b->halves = halves;
+    b->traffic = traffic;
+    b->slot = rx->slot;
     __asm__ volatile("" ::: "memory");
     rx->head++;
 }
@@ -282,7 +305,8 @@ static void slot(tetra_rx *rx)
             soft_symbol(step_at(rx, at + symbol * SYMBOL, offset), &soft[2 * k]);
         }
         rx->slots++;
-        bool traffic = false; // by this slot's own access assignment
+        // by this slot's own access assignment, or, unreadable, the timeslot's usual one
+        bool traffic = rx->frame != 18 && rx->usage[rx->slot] > 3;
 
         if (tetra_aach_decode(soft, rx->colour, &message) >= 0) {
             traffic = rx->frame != 18 && (message >> 12) && ((message >> 6) & 63) > 3;
@@ -296,13 +320,13 @@ static void slot(tetra_rx *rx)
                 rx->seen[rx->slot] = use;
             }
         }
-        // signalling: a whole slot under training sequence 1 unless it is traffic, half slots under 2 (a synchronization
-        // burst's is decoded with it)
-        if (kind == 1 || (kind == 0 && !traffic)) {
-            queue_blocks(rx, at, offset, kind == 1);
+        // a whole slot under training sequence 1, half slots under 2 (a synchronization burst's is decoded with it)
+        if (kind == 0 || kind == 1) {
+            queue_blocks(rx, at, offset, kind == 1, traffic);
         }
         rx->next_slot += (uint32_t)(move / 2); // half of it: noise moves it less
     }
+    rx->done = rx->next_slot;
     rx->next_slot += SLOT;
     if (++rx->slot == 4) {
         rx->slot = 0;
@@ -321,7 +345,9 @@ static void follow(tetra_rx *rx)
         rx->frame = rx->anchor.frame;
         rx->anchor.set = 0;
         rx->unanchored = 0;
-        while ((int32_t)(rx->point - rx->next_slot) > 150 * SYMBOL) {
+        // past what is over, and what has been followed already: the anchor comes about when its next slot is due
+        while ((int32_t)(rx->point - rx->next_slot) > 150 * SYMBOL ||
+               (uint32_t)(rx->done - rx->next_slot + SLOT / 2) < 4 * SLOT) {
             rx->next_slot += SLOT;
             if (++rx->slot == 4) {
                 rx->slot = 0;

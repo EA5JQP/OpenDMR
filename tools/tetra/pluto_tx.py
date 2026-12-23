@@ -13,7 +13,8 @@ normal bursts, pi/4-DQPSK at 18000 symbols/s, root raised cosine 0.35. The block
 --seed, not coded data: it measures the demodulator, a protocol decoder reads nothing in it.
 
 With --coded the synchronization bursts carry coded messages (needs a host cc), for the firmware's TETRA monitor: the
-test network MCC 1 MNC 1, colour code 1, location area 1, the carrier that of --freq. --sync-slots N sends N of them in
+test network MCC 1 MNC 1, colour code 1, location area 1, the carrier that of --freq; a call to group 1001 set up and
+handed over; speech frames (random bits) in timeslot 2. --sync-slots N sends N of them in
 the 8 slots (about 9 a second each).
 """
 import argparse
@@ -98,7 +99,8 @@ def coded_blocks(freq):
     put(cell, 82, 14, 1)  # location area
     with tempfile.TemporaryDirectory() as directory:
         so = os.path.join(directory, 'l1.so')
-        subprocess.run(['cc', '-O2', '-shared', '-fPIC', os.path.join(services, 'tetra_l1.c'), '-o', so], check=True)
+        subprocess.run(['cc', '-O2', '-shared', '-fPIC', os.path.join(services, 'tetra_l1.c'),
+                        os.path.join(services, 'tetra_tch.c'), '-o', so], check=True)
         lib = ctypes.CDLL(so)
         lib.tetra_colour.restype = ctypes.c_uint32
 
@@ -123,6 +125,16 @@ def coded_blocks(freq):
         null = np.array(field(0, 7) + field(2, 6) + field(0, 3) + [1] + [0] * 107, np.uint8)
         slots[6] = slots[6][:3] + ((NTS2, encode(resource(1001, TX_GRANTED, 124), 216, 101, colour),
                                     encode(null, 216, 101, colour)),)
+        # speech in timeslot 2, random bits as its frames: a whole slot, then one whose first half is stolen. Timeslot 4
+        # is marked as traffic too but keeps its uncoded data: bad frames
+        frames = np.random.default_rng(2).integers(0, 2, 2 * 137).astype(np.uint8)
+        speech, half = np.zeros(432, np.uint8), np.zeros(216, np.uint8)
+        lib.tetra_tch_encode(frames.ctypes.data_as(ctypes.c_void_p), ctypes.c_uint32(colour),
+                             speech.ctypes.data_as(ctypes.c_void_p))
+        lib.tetra_tch_half_encode(frames[137:].ctypes.data_as(ctypes.c_void_p), ctypes.c_uint32(colour),
+                                  half.ctypes.data_as(ctypes.c_void_p))
+        slots[1] = slots[1][:3] + ((NTS1, list(speech[:216]), list(speech[216:])),)
+        slots[5] = slots[5][:3] + ((NTS2, encode(null, 216, 101, colour), list(half)),)
         return slots
 
 
