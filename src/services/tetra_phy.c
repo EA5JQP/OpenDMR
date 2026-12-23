@@ -69,6 +69,11 @@
 #define COARSE_R2  300               // ... every other sample this, then that on it and either side
 #define TRAIN_R2   360               // a locked burst's known symbols, at least
 #define FOUND_R2   300               // a hunt's find: all the synchronization burst's known symbols (70), at least
+// the y sequence's 19 phase changes (/ 64) spread at least so much (19^2 x their variance; measured 2026-12-23: a
+// cell's some 2^23 - 2^24, at -117 dBm too, noise the same; an unmodulated carrier's 0 - 2^20 by its level): a few
+// quantisation steps' correlation passed anywhere on a carrier, the hunt took every sample's full checks, more CPU
+// than there is (the radio froze for seconds, #695)
+#define Y_SPREAD_MIN (1 << 20)
 #define TRY_MULTIFRAMES 8            // a find whose BSCH did not decode: kept so long for one that does
 #define TRACK      6                 // a burst's timing looked for within +-6/15 sample of where it is due
 #define MAX_MISSES 72                // a multiframe's frame 18 at most
@@ -279,7 +284,7 @@ static bool y_hit(const tetra_phy *p, uint32_t i0, uint32_t k, int32_t *c_out)
     int32_t nc = 19 * c - sd * y_ss;
     int32_t ne = 19 * dd - sd * sd;
     *c_out = nc;
-    if (ne <= 0) {
+    if (ne < Y_SPREAD_MIN) {
         return false;
     }
     // nc^2 >= k ne, both / 1024 (32 bits: |nc| < 2^21, ne < 2^29)
