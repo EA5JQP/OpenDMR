@@ -94,6 +94,7 @@ void fd68xx_fsk_rx(const uint8_t sync[4], uint8_t length, bool on);
 bool fd68xx_fsk_rx_poll(uint8_t *data, uint8_t length);
 void fd68xx_tx_baseband(bool on);
 void fd68xx_ssb_baseband(void);
+void fd68xx_wide_baseband(bool on);
 void fd68xx_rf_gain(uint16_t gains);
 void fd68xx_af_out(bool on);
 void fd68xx_read_signal(uint8_t *signal, uint8_t *noise);

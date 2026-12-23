@@ -381,6 +381,7 @@ As the channel's editing screen (see [3](#editing-hold-the-menu-key)); after the
 | Tx <-> Rx › | Swap the frequencies |
 | Rx -> Tx › / Tx -> Rx › | Copy the receive frequency to transmit / the other way |
 | Identify › | Which digital mode is on the receive frequency, and its colour code / NAC / RAN / DG-ID / CAN; Apply puts it into the VFO (see [Identify](#shortcuts-on-the-main-screens-defaults)) |
+| TETRA › | The TETRA cell on the receive frequency (a base station's main carrier, receive only): its network (MCC / MNC), colour code, location area (LA) and main carrier's downlink frequency (DL). "Looking for a TETRA cell..." until its first synchronization burst (one a second), "No TETRA cell" after 3 s without one; it keeps looking. No speech, no talkgroups yet (#669). The radio only receives while this screen is shown |
 | New chan › | Save the VFO as a new channel ("New channel N"); also appended to the zone in use, unless All Channels is selected; asks first |
 | Details › | All the settings of this VFO (as the channel details) |
 

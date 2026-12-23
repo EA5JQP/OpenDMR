@@ -56,7 +56,7 @@
 // The screens with a name in the state (the others: "other")
 extern const ui_screen_t channel_screen, vfo_screen, dual_watch_screen, channel_details_screen, fm_radio_screen,
     gps_screen, rssi_screen, satellite_screen, last_heard_screen, number_entry_screen, pin_screen, cps_screen,
-    hotspot_screen, message_box_screen, calibration_screen, freq_cal_screen, ident_screen;
+    hotspot_screen, message_box_screen, calibration_screen, freq_cal_screen, ident_screen, tetra_screen;
 
 static const struct {
     const ui_screen_t *screen;
@@ -84,6 +84,7 @@ static const struct {
     {&calibration_screen, "calibration"},
     {&freq_cal_screen, "freq_cal"},
     {&ident_screen, "ident"},
+    {&tetra_screen, "tetra"},
     {&firmware_info_screen, "firmware_info"},
     {&radio_info_screen, "radio_info"},
 };

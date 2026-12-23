@@ -64,6 +64,7 @@
 #include "dmr_soft.h"
 #include "ssb_radio.h"
 #include "ident_radio.h"
+#include "tetra_radio.h"
 #include "mdc_rx.h"
 #include "radio_internal.h"
 
@@ -588,6 +589,10 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
         ident_radio_stop();
         rs.ident_running = false;
     }
+    if (rs.tetra_running) {
+        tetra_radio_stop();
+        rs.tetra_running = false;
+    }
 
     if (valid) {
         if (!rs.has_channel || (next->rx_freq != rs.channel.rx_freq) || (next->mode != rs.channel.mode)) {
@@ -667,6 +672,13 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
             ident_radio_start();
             rs.ident_running = true;
         }
+        // TETRA (tetra_screen.c, the channel's mode DMR too): its receiver on the recording at 38.4 kHz, the FD6818's
+        // filters widest
+        bool tetra = (rs.channel.not_in_codeplug_flag & CODEPLUG_TETRA) != 0;
+        if (tetra) {
+            tetra_radio_start();
+            rs.tetra_running = true;
+        }
         // P25: the DMR engine set the modem up for 4FSK; the P25 receiver takes it over (physical layer receive)
         if (rs.channel.mode == CODEPLUG_MODE_P25) {
             p25_radio_start();
@@ -697,7 +709,7 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
             rs.dstar_running = true;
         }
         // DMR: received in software the same way (dmr_soft.c); the engine stands aside but transmits
-        if (!identify && (rs.channel.mode == CODEPLUG_MODE_DMR) && dmr_soft_wanted()) {
+        if (!identify && !tetra && (rs.channel.mode == CODEPLUG_MODE_DMR) && dmr_soft_wanted()) {
             dmr_soft_start();
             rs.dmrs_running = true;
         }
