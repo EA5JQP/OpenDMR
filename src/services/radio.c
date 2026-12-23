@@ -263,7 +263,7 @@ static void fsm_pass(void)
     uint16_t id;
 
     // 1. what was asked
-    rfsm_scan(&fsm, rs.is_scanning);
+    rfsm_scan(&fsm, scan_blocks_tx()); // the dual watch held for a beacon (aprs.c): it goes, on the selected path
     if (aprs_take_request(&id)) {
         rfsm_event(&fsm, RFSM_BEACON_REQ, id);
     }

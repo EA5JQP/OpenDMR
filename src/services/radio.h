@@ -154,12 +154,20 @@ bool radio_monitoring_channel(const codeplug_channel_t *channel); // on, for thi
 
 /* Scanning (scan.c, the dual watch) */
 
-void radio_set_scanning(bool on); // scanning: no receive beeps, no beacons or bursts, fast readings on DMR
+void radio_set_scanning(bool on); // scanning: no receive beeps, no beacons or bursts (but the dual watch's: on the
+                                  // selected path), fast readings on DMR
 bool radio_is_scanning(void);
 // The scan is the dual watch's: P25 trunk following allowed in it (radio_p25_follow_allowed())
 void radio_set_dual_watch(bool on);
 // The dual watch stays on the path it is on (a signal there, the hang after it): the APRS receiver may start (#541)
 void radio_set_dual_watch_held(bool held);
+bool radio_is_dual_watch(void);
+// The radio is on the selected path (the PTT's) and settled there: the dual watch tells, each tick (#686)
+void radio_set_dual_watch_on_selected(bool on);
+bool radio_dual_watch_on_selected(void);
+// An APRS beacon wants the selected path: the dual watch goes there and stays while asked (aprs.c, #686)
+void radio_dual_watch_hold_selected(bool hold);
+bool radio_dual_watch_holding(void);
 // Scanning a digital channel: the strongest reading since the last retune settled, and how many (0: none yet)
 uint8_t radio_scan_peak(uint16_t *samples);
 
