@@ -37,6 +37,7 @@
 #include "afrx.h"
 #include "p25_phy.h"
 #include "trx.h"
+#include "ui.h"
 #include "tetra_radio.h"
 
 #define TETRA_BSS __attribute__((section(".tetra_bss"))) // the overlay RAM (ckcpu.ld .tetra_rx), not zeroed
@@ -83,8 +84,14 @@ static void poll(void)
         (r.stats.sysinfo_ok != tetra_radio_view.stats.sysinfo_ok) || (r.locked != tetra_radio_view.locked)) {
         r.seq++;
     }
+    bool changed = (r.seq != tetra_radio_view.seq);
     memcpy((void *)&tetra_radio_view, &r, sizeof(r));
     taskEXIT_CRITICAL();
+    if (changed) {
+        ui_event_t ev = {.type = UI_EVENT_DATA, .what = UI_DATA_SIGNAL};
+
+        ui_post(&ev); // the screens redraw the cell
+    }
 }
 
 // the recording's samples until the task reads them (p25_phy.c afrec_ring(): the 1 ms tick writes); 53 ms
@@ -130,4 +137,13 @@ void tetra_radio_result(tetra_result_t *out)
     taskENTER_CRITICAL();
     memcpy(out, (const void *)&tetra_radio_view, sizeof(*out));
     taskEXIT_CRITICAL();
+}
+
+bool tetra_radio_cell(tetra_result_t *out)
+{
+    if (!afrx_running(&ops)) {
+        return false;
+    }
+    tetra_radio_result(out);
+    return out->locked && out->cell.sync_valid;
 }

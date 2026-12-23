@@ -67,7 +67,7 @@ typedef enum {
     RADIO_TX_OK,
     RADIO_TX_NO_CHANNEL,
     RADIO_TX_RX_ONLY,
-    RADIO_TX_RX_MODE,     // AM, USB, LSB: receive only
+    RADIO_TX_RX_MODE,     // AM, USB, LSB, TETRA: receive only
     RADIO_TX_OUT_OF_BAND, // not a frequency of the radio, or out of the band limits of the settings
     RADIO_TX_RF_NO_LOCK,  // the FD6818's synthesizer didn't lock at power on (trx_locked()): no transmitting
     RADIO_TX_NO_CALLSIGN, // M17, YSF, D-STAR: the radio name, sent as the callsign, has no letter or digit

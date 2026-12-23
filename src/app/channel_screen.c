@@ -1108,6 +1108,7 @@ static void draw(void)
     ysf_call_t ysf;
     dstar_call_t dstar;
     mdc_rx_call_t mdc;
+    tetra_result_t tetra;
 
     if ((channel.mode == CODEPLUG_MODE_DMR) && frame_dmr_call(&call)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
@@ -1137,6 +1138,11 @@ static void draw(void)
     if ((channel.mode == CODEPLUG_MODE_DSTAR) && frame_dstar_call(&dstar)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw_dstar(&dstar, name, power_text());
+        return;
+    }
+    if ((channel.mode == CODEPLUG_MODE_TETRA) && frame_tetra_cell(&tetra)) {
+        format_names(zone_text, sizeof(zone_text), name, sizeof(name));
+        qso_panel_draw_tetra(&tetra, name);
         return;
     }
     if ((channel.mode == CODEPLUG_MODE_FM) && frame_mdc_call(&mdc)) {
@@ -1258,6 +1264,11 @@ static void draw(void)
         panel.line_text = text(TEXT_ALL);
         bottom.mode = "D-STAR";
         bottom.item2 = "12.5K";
+    } else if (channel.mode == CODEPLUG_MODE_TETRA) {
+        // receive only: no cell followed yet (the cell's panel once there is, qso_panel_draw_tetra())
+        panel.line_text = text(TEXT_TETRA_SEARCHING);
+        bottom.mode = "TETRA";
+        bottom.item2 = "25K";
     } else {
         uint16_t tone = (channel.rx_tone != CODEPLUG_CSS_NONE) ? channel.rx_tone : channel.tx_tone;
 
