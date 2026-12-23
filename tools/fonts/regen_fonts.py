@@ -22,6 +22,7 @@ FONTS = [
     ('font_roboto17', 17, 'Medium', ['--latin-ext']),
     ('font_roboto17_bold', 17, 'Bold', ['--latin-ext']),
     ('font_roboto20', 20, 'Medium', ['--latin-ext']),
+    ('font_roboto20_bold', 20, 'Bold', ['--chars', '0123456789°\'"NSEW ']),  # the FM GPS position
     ('font_roboto22', 22, 'Medium', ['--latin-ext']),
     ('font_roboto24_bold', 24, 'Bold', ['--latin-ext']),  # dual watch: a path's channel name
     ('font_roboto32_bold', 32, 'Bold', ['--latin-ext']),

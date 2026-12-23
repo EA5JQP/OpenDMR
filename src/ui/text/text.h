@@ -600,6 +600,7 @@ typedef enum {
     TEXT_SSTV_NO_IMAGE,
     TEXT_SSTV_SENT,
     TEXT_SSTV_NOT_SENT,
+    TEXT_FM_GPS,
     TEXT_COUNT
 } text_id_t;
 

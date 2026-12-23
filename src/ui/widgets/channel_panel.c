@@ -46,6 +46,7 @@ enum {
     ITEM_RX,
     ITEM_TX,
     ITEM_LINE,
+    ITEM_POSITION,
     ITEM_RECENT,
     ITEMS = ITEM_RECENT + CHANNEL_PANEL_RECENT
 };
@@ -139,7 +140,7 @@ static void fill_items(layout_item_t *items, const font_t *const **name_fonts, c
         items[i].importance = 1;
     }
     item_set(&items[ITEM_ZONE], 0, 17, ZONE_ROW, ZONE_ROW);
-    items[ITEM_ZONE].drop = CHANNEL_PANEL_RECENT + 1; // after the callers
+    items[ITEM_ZONE].drop = CHANNEL_PANEL_RECENT + 2; // after the position and the callers
     items[ITEM_ZONE].removed = ((data->removed & CHANNEL_PANEL_ZONE) != 0);
 
     // the name: its importance 2, so RX and TX go slim before it goes down; the frequencies hidden, all room to it
@@ -173,6 +174,10 @@ static void fill_items(layout_item_t *items, const font_t *const **name_fonts, c
 
     item_set(&items[ITEM_LINE], 0, 17, line, line);
     items[ITEM_LINE].removed = ((data->removed & CHANNEL_PANEL_LINE) != 0);
+
+    item_set(&items[ITEM_POSITION], 0, 20, 26, 26);
+    items[ITEM_POSITION].drop = CHANNEL_PANEL_RECENT + 1; // before the zone, after the callers
+    items[ITEM_POSITION].removed = (data->fm_position == NULL) || ((data->removed & CHANNEL_PANEL_POSITION) != 0);
 
     for (int i = 0; i < CHANNEL_PANEL_RECENT; i++) {
         layout_item_t *r = &items[ITEM_RECENT + i];
@@ -228,6 +233,7 @@ void channel_panel_draw(const channel_panel_data_t *data)
     const layout_item_t *rx = &items[ITEM_RX];
     const layout_item_t *tx = &items[ITEM_TX];
     const layout_item_t *line = &items[ITEM_LINE];
+    const layout_item_t *position = &items[ITEM_POSITION];
 
     if (data->zone && layout_item_shown(zone) && fb_window_rows(zone->y - 4, zone->y + zone->height + 4)) {
         draw_text(x, zone->y, data->zone, &font_roboto17, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
@@ -267,6 +273,18 @@ void channel_panel_draw(const channel_panel_data_t *data)
     if (layout_item_shown(line) && (chips.count > 0)) {
         chip_row_draw(&chips, WIDGET_SAFE, line->y + ((LINE_ROW - WIDGET_CHIP_HEIGHT) / 2), CHIPS_WIDTH,
                       &font_roboto17);
+    }
+
+    if (data->fm_position && layout_item_shown(position) &&
+        fb_window_rows(position->y - 2, position->y + position->height + 2)) {
+        // the fix: 20 px bold, centred, in the warning colour; a status (no fix / off) or a very long value: 17 px bold
+        const font_t *font = (data->fm_position_fix &&
+                              (font_text_width(&font_roboto20_bold, data->fm_position) <= CHIPS_WIDTH))
+                                 ? &font_roboto20_bold
+                                 : &font_roboto17_bold;
+
+        draw_text(FB_WIDTH / 2, position->y + ((position->height - font->line_height) / 2), data->fm_position, font,
+                  FONT_ALIGN_CENTER, THEME_COLOUR_WARNING);
     }
 
     // The last heard callers: the chips above are the channel's TX contact, not the caller's talk group, so each row

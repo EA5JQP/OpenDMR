@@ -37,6 +37,8 @@
  * are for now: never written, gone with another channel, the VFO, the channel details or power off (temp); only the
  * channel details change the channel. The screen doesn't tune the radio: it gives its channel (radio_channel()) when
  * the UI task asks, after each event (ui_tune()), also while screens without their own channel (the menus) are over it.
+ * An FM channel shows the radio's own GPS position in degrees, minutes and seconds under the chips (the display option
+ * "FM GPS", on by default; a timer refreshes it once a second).
  */
 
 #include <math.h>
@@ -81,9 +83,12 @@
 #include "fm_radio.h"
 #include "contacts.h"
 #include "aprs.h"
+#include "gps.h"
+#include "position.h"
 #include "scan_zones.h"
 
 #define S_METER_Y 250 // the compact one over the bottom bar, as on the VFO screen
+#define GPS_REFRESH_MS 1000 // the FM channel's own GPS position row
 
 #define POWER_LEVEL_MAX      8 // 10 W; 9 is the user power ("+W-")
 #define POWER_USER           9
@@ -512,6 +517,7 @@ static void format_names(char *zone_text, size_t zone_size_bytes, char *name, si
 
 // At the start, and back from the menus: the zone of the settings (the zone list may have changed it)
 static int position_of(int number);
+static bool fm_gps_refresh(void);
 
 static void enter(void *arg)
 {
@@ -542,6 +548,9 @@ static void enter(void *arg)
         }
     }
     load(); // the channel may have been written (channel details, VFO --> channel) or the zone changed (zone list)
+    if (fm_gps_refresh()) {
+        ui_timer_start(GPS_REFRESH_MS);
+    }
     scan_on_boot_enter(dual_watch_show()); // dual watch on: shown over this screen, its selected path this channel
 }
 
@@ -553,6 +562,17 @@ void channel_screen_zone_changed(void)
 static void leave(void)
 {
     scan_stop(&scan); // a screen over it: the scan ends
+}
+
+// The FM channel screen shows the radio's own GPS position in degrees, minutes and seconds
+static bool fm_gps_shown(void)
+{
+    return has_channel && (channel.mode == CODEPLUG_MODE_FM) && !extra_option(EXTRA_OPTION_FM_GPS_OFF);
+}
+
+static bool fm_gps_refresh(void)
+{
+    return fm_gps_shown() && (settings.gps >= GPS_MODE_ON);
 }
 
 static void channel_changed(int new_position)
@@ -990,7 +1010,7 @@ static bool handle_key(const ui_event_t *ev)
     }
 }
 
-static bool handle(const ui_event_t *ev)
+static bool handle_event(const ui_event_t *ev)
 {
     scan_on_boot_input(ev);
     if (lock_screen_filter(ev)) {
@@ -1051,7 +1071,12 @@ static bool handle(const ui_event_t *ev)
                 redraw = scan_view_changed(&scan) || redraw;
                 if (scan.active) {
                     ui_timer_start(SCAN_TICK_MS);
+                } else if (fm_gps_refresh()) {
+                    ui_timer_start(GPS_REFRESH_MS);
                 }
+            } else if (fm_gps_refresh()) {
+                ui_timer_start(GPS_REFRESH_MS);
+                redraw = true;
             }
             return redraw;
         }
@@ -1070,6 +1095,19 @@ static bool handle(const ui_event_t *ev)
         default:
             return false;
     }
+}
+
+static bool handle(const ui_event_t *ev)
+{
+    bool redraw = handle_event(ev);
+
+    bool key = (ev->type == UI_EVENT_KEY_PRESS) || (ev->type == UI_EVENT_KEY_REPEAT) ||
+               (ev->type == UI_EVENT_KEY_LONG) || (ev->type == UI_EVENT_KEY_RELEASE) || (ev->type == UI_EVENT_ROTARY);
+
+    if (redraw && key && fm_gps_refresh() && !scan.active) {
+        ui_timer_start(GPS_REFRESH_MS); // the mode or channel may have changed: keep the GPS row current
+    }
+    return redraw;
 }
 
 // The power of the bottom bar: the channel's, else the settings'; "Rx only" when it can't transmit
@@ -1097,6 +1135,7 @@ static void draw(void)
     char cc_text[20];
     char detail[24];
     char squelch[24];
+    char fm_position[40];
     scan_card_t scan_card;
     char scan_title[32];
     char scan_right[24];
@@ -1174,6 +1213,19 @@ static void draw(void)
     panel.frequency = freq;
     // receive only: no TX row, its room to the callers or the name (#648); the bottom bar says "Rx only"
     panel.tx_frequency = codeplug_channel_rx_only(&radio_ch) ? NULL : tx_freq;
+    if (fm_gps_shown()) {
+        int32_t latitude, longitude;
+
+        if (gps_position(&latitude, &longitude)) {
+            position_format_dms(fm_position, sizeof(fm_position), latitude * 10, longitude * 10); // 1/10000 -> 1/100000 deg
+            panel.fm_position_fix = true;
+        } else if (settings.gps >= GPS_MODE_ON) {
+            snprintf(fm_position, sizeof(fm_position), "%s --", text(TEXT_GPS));
+        } else {
+            snprintf(fm_position, sizeof(fm_position), "%s %s", text(TEXT_GPS), text(TEXT_OFF));
+        }
+        panel.fm_position = fm_position;
+    }
     // rows hidden by the display options: their room goes to the name (channel_panel.c)
     if (extra_option(EXTRA_OPTION_HIDE_FREQUENCY)) {
         panel.removed |= CHANNEL_PANEL_FREQUENCIES;

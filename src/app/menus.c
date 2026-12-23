@@ -289,6 +289,24 @@ static const ui_custom_t recent_callers = {
     .is_bool = true,
 };
 
+// Own GPS position (degrees, minutes, seconds) on the FM channel screen
+static void fm_gps_format(char *buffer, size_t size)
+{
+    snprintf(buffer, size, "%s", text(extra_option(EXTRA_OPTION_FM_GPS_OFF) ? TEXT_OFF : TEXT_ON));
+}
+
+static void fm_gps_change(int direction, uint8_t modifiers)
+{
+    (void)modifiers;
+    extra_option_set(EXTRA_OPTION_FM_GPS_OFF, direction < 0); // LEFT: off, RIGHT: on
+}
+
+static const ui_custom_t fm_gps = {
+    .format = fm_gps_format,
+    .change = fm_gps_change,
+    .is_bool = true,
+};
+
 // Channels with only their name (and zone, talk group...), without the RX / TX frequencies: Off, in Dual Watch only
 // (the single channel screen has room for them, #252), or All (the channel screen too). The VFO keeps its own
 // frequency: there is nothing to tune without it.
@@ -359,6 +377,7 @@ static const ui_item_t display_options_items[] = {
     {TEXT_CALLER_PLACE, ICONS_COUNT, UI_ITEM_CUSTOM, &caller_place, NULL},
     {TEXT_P25_ID_LOOKUP, ICONS_COUNT, UI_ITEM_CUSTOM, &p25_lookup, NULL},
     {TEXT_SHOW_RECENT_CALLERS, ICONS_COUNT, UI_ITEM_CUSTOM, &recent_callers, NULL},
+    {TEXT_FM_GPS, ICONS_COUNT, UI_ITEM_CUSTOM, &fm_gps, NULL},
     {TEXT_HIDE_FREQUENCY, ICONS_COUNT, UI_ITEM_CUSTOM, &hide_frequency, NULL},
     {TEXT_STYLE, ICONS_COUNT, UI_ITEM_CUSTOM, &style, NULL},
     {TEXT_THEME, ICONS_COUNT, UI_ITEM_CUSTOM, &theme_item, NULL},

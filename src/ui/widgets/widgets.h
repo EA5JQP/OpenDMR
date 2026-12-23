@@ -235,6 +235,8 @@ typedef struct {
     const char *line_right;  // right aligned on the line, in the label colour (P25: the NAC); NULL: none
     bool line_right_squelch; // line_right is the squelch: ICONS_SQUELCH before it
     bool line_right_monitor; // and the monitor is on (#313): ICONS_SOUND instead, both in the warning colour
+    const char *fm_position; // own GPS position in DMS on an FM channel (channel_screen.c); NULL: none
+    bool fm_position_fix;    // fm_position is a fix (not "GPS --"): use the larger bold font
     const char *recent[CHANNEL_PANEL_RECENT];        // the last heard callers ("EA1ABC John"); NULL: no row
     const char *recent_detail[CHANNEL_PANEL_RECENT]; // after the caller: the talk group or "PC"; NULL: none
     const char *recent_when[CHANNEL_PANEL_RECENT];   // right aligned on the row, e.g. "3 min"
@@ -247,6 +249,7 @@ typedef struct {
 #define CHANNEL_PANEL_FREQUENCIES 0x02 // RX and TX
 #define CHANNEL_PANEL_LINE        0x04 // the separator and the talk group / tone line
 #define CHANNEL_PANEL_RECENT_ROWS 0x08
+#define CHANNEL_PANEL_POSITION    0x10 // the FM channel's own GPS position row
 
 void channel_panel_draw(const channel_panel_data_t *data);
 
