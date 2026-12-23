@@ -312,6 +312,11 @@ void trx_ssb_baseband(void)
     drv->ssb_baseband();
 }
 
+void trx_wide_baseband(bool on)
+{
+    drv->wide_baseband(on);
+}
+
 void trx_rf_gain(uint16_t gains)
 {
     drv->rf_gain(gains);

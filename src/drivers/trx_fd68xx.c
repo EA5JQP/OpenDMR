@@ -406,6 +406,32 @@ void fd68xx_ssb_baseband(void)
     trx_spi_write(REG_AF, (uint16_t)((AF_SSB << 8) | 0x40));
 }
 
+// TETRA through the baseband (tetra_radio.c, the DMR settings otherwise; #669, measured 2026-12-22 at 38.4 kHz): the
+// filters at their widest (0x43 |= 0x7E20) and 0x47 0x6140: the discriminator flat to 4 kHz, -6 dB at 8, -10.5 at 10,
+// -20 at 12, 6 dB lower overall (DMR's 0x4048: nothing above 7 kHz). Off: both as they were
+#define BANDWIDTH_WIDEST 0x7E20
+#define AF_WIDE          0x6140
+
+void fd68xx_wide_baseband(bool on)
+{
+    static uint16_t bandwidth, af;
+    static bool saved;
+
+    if (on) {
+        if (!saved) {
+            bandwidth = trx_spi_read(REG_BANDWIDTH);
+            af = trx_spi_read(REG_AF);
+            saved = true;
+        }
+        trx_spi_write(REG_BANDWIDTH, (uint16_t)(bandwidth | BANDWIDTH_WIDEST));
+        trx_spi_write(REG_AF, AF_WIDE);
+    } else if (saved) {
+        trx_spi_write(REG_BANDWIDTH, bandwidth);
+        trx_spi_write(REG_AF, af);
+        saved = false;
+    }
+}
+
 // The RF gain set by the caller: the AGC fixed at index 3 (0x7E bit 15 fixed, 14:12 the index) and that index's
 // gains (0x13: bits 9:8 LNA short, 7:5 LNA, 4:3 mixer, 2:0 PGA, as the BK4819's 0x10 .. 0x14). The FM / DMR tables
 // write 0x7E and 0x13 back

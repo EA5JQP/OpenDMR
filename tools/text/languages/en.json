@@ -570,6 +570,8 @@
     "TEXT_IDENTIFY": "Identify",
     "TEXT_IDENTIFYING": "Identifying...",
     "TEXT_NO_DIGITAL_SIGNAL": "No digital signal",
+    "TEXT_TETRA_SEARCHING": "Looking for a TETRA cell...",
+    "TEXT_TETRA_NO_CELL": "No TETRA cell",
     "TEXT_ENCRYPTED": "Encrypted",
     "TEXT_APPLY": "Apply",
     "TEXT_SSTV": "SSTV",
