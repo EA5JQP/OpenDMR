@@ -39,6 +39,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "tetra_l1.h"
+#include "tetra_mac.h"
 
 #define TETRA_RING    512 // samples of phase kept: a synchronization burst is ~360
 #define TETRA_TIMINGS 8   // searched: every other grid point of a symbol
@@ -60,12 +61,23 @@ typedef struct {
 #define TETRA_USE_ASSIGNED 1 // assigned control
 #define TETRA_USE_COMMON   2 // common control (3: common and assigned), 4 up: traffic, its usage marker
 
+#define TETRA_QUEUE 4 // signalling blocks waiting for the decoding
+
+// The bits of a normal burst's two blocks, from the search to the decoding
+typedef struct {
+    int8_t soft[2 * TETRA_HD_BITS];
+    uint32_t colour;
+    uint8_t halves; // two logical channels of a half slot each (training sequence 2), else one of a slot
+} tetra_block;
+
 typedef struct {
     uint32_t bsch;     // bursts with their synchronization message decoded
     uint32_t sysinfo;  // ... and the cell's SYSINFO
     bool have_sync, have_cell;
     tetra_sync_info sync; // the last of each
     tetra_cell_info cell;
+    uint32_t blocks, blocks_ok; // signalling blocks tried, and those whose CRC passed
+    tetra_calls calls;
 } tetra_rx_result;
 
 typedef struct {
@@ -95,6 +107,9 @@ typedef struct {
     uint32_t slots, aach; // timeslots with their training sequence seen; ... and their access assignment read
     int16_t usage[4];     // timeslots 1 - 4: TETRA_USE_...
     int16_t seen[4];      // ... each one's last reading
+    tetra_block queue[TETRA_QUEUE];
+    volatile uint8_t head, tail; // blocks put by the search, taken by the decoding
+    uint32_t overflowed;         // blocks lost to a full queue
 } tetra_rx;
 
 void tetra_rx_init(tetra_rx *rx);
@@ -102,6 +117,8 @@ void tetra_rx_init(tetra_rx *rx);
 void tetra_rx_samples(tetra_rx *rx, const int16_t *x, int n);
 // The burst's blocks decoded into result (kept between bursts: the cell's colour code); interruptible, slow
 bool tetra_burst_decode(const tetra_burst *burst, tetra_rx_result *result); // true: a new synchronization message
+// One block of rx->queue decoded and its messages read into result, if one waits: true. Interruptible, slow
+bool tetra_queue_decode(tetra_rx *rx, tetra_rx_result *result);
 // ... which then places the timeslots (from any task, between two tetra_burst_decode() at least a few ms apart)
 void tetra_rx_anchor(tetra_rx *rx, uint32_t point, const tetra_sync_info *sync);
 

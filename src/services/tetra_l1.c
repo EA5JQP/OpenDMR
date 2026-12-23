@@ -256,18 +256,14 @@ uint32_t tetra_colour(uint16_t mcc, uint16_t mnc, uint8_t colour_code)
 
 // SCH/HD coding: (216, 101) (8.3.1.4.1). The message: the SYSINFO PDU (table 21.65) ending in D-MLE-SYSINFO (table
 // 18.19). The downlink frequency (21.4.4.1): the band times 100 MHz, the carrier times 25 kHz, the offset
-int tetra_sysinfo_decode(const int8_t soft[TETRA_HD_BITS], uint32_t colour, tetra_cell_info *info)
+bool tetra_sysinfo_parse(const uint8_t *bits, tetra_cell_info *info)
 {
     static const int32_t offset[4] = {0, 6250, -6250, 12500};
-    uint8_t bits[124];
     int at = 0;
 
-    if (!tetra_block_decode(soft, 124, TETRA_HD_BITS, 101, colour, bits)) {
-        return -1;
-    }
     // MAC PDU type broadcast, broadcast type SYSINFO
     if (field(bits, &at, 4) != 0x8) {
-        return 0;
+        return false;
     }
     info->main_carrier = (uint16_t)field(bits, &at, 12);
     info->frequency = field(bits, &at, 4) * 100000000u + info->main_carrier * 25000u;
@@ -276,7 +272,17 @@ int tetra_sysinfo_decode(const int8_t soft[TETRA_HD_BITS], uint32_t colour, tetr
     info->location_area = (uint16_t)field(bits, &at, 14);
     info->subscriber_class = (uint16_t)field(bits, &at, 16);
     info->services = (uint16_t)field(bits, &at, 12);
-    return 1;
+    return true;
+}
+
+int tetra_sysinfo_decode(const int8_t soft[TETRA_HD_BITS], uint32_t colour, tetra_cell_info *info)
+{
+    uint8_t bits[124];
+
+    if (!tetra_block_decode(soft, 124, TETRA_HD_BITS, 101, colour, bits)) {
+        return -1;
+    }
+    return tetra_sysinfo_parse(bits, info);
 }
 
 // 8.2.3.2: the (30, 14) shortened Reed-Muller code's parity bits for each message bit, the first bit's row first; in a

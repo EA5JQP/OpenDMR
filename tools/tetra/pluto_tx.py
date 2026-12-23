@@ -37,6 +37,7 @@ def bits(text):
 
 
 NTS1 = bits('1101000011101001110100')
+NTS2 = bits('0111101001000011011110')
 NTS3 = bits('1011011100000110101101')
 STS = bits('11000001100111001110100111000001100111')
 FCF = [1] * 8 + [0] * 64 + [1] * 8
@@ -49,6 +50,28 @@ def put(out, at, n, value):
 
 # the access assignments sent, timeslots 1 - 4 (21.4.7.2): common control; traffic, marker 5; unallocated; marker 9
 AACH = [0, 1 << 12 | 5 << 6 | 5, 1 << 12, 1 << 12 | 9 << 6 | 9]
+
+
+def field(value, n):
+    return [(value >> (n - 1 - i)) & 1 for i in range(n)]
+
+
+def resource(ssi, message, n):
+    """a block of n bits: a MAC-RESOURCE PDU to ssi (table 21.55) with a CMCE message in a BL-UDATA, then a null PDU"""
+    sdu = field(2, 4) + field(2, 3) + message
+    used = 43 + len(sdu)
+    octets = (used + 7) // 8
+    fill = octets * 8 - used
+    out = (field(0, 2) + field(fill > 0, 1) + field(0, 4) + field(octets, 6) + field(1, 3) + field(ssi, 24) +
+           field(0, 3) + sdu + ([1] + [0] * (fill - 1) if fill else []))
+    out += field(0, 7) + field(2, 6) + field(0, 3)
+    return np.array(out + [1] + [0] * (n - len(out) - 1), np.uint8)
+
+
+# call 7 of group 1001: D-SETUP (table 14.15) from 2001, then D-TX GRANTED (table 14.18) to 2002
+SETUP = (field(7, 5) + field(7, 14) + field(0, 4 + 1 + 1 + 8 + 2 + 1 + 4) + [1, 0, 0, 1] + field(1, 2) +
+         field(2001, 24) + [0])
+TX_GRANTED = field(11, 5) + field(7, 14) + field(0, 2 + 1 + 1 + 1) + [1, 0, 1] + field(1, 2) + field(2002, 24) + [0]
 
 
 def coded_blocks(freq):
@@ -93,7 +116,13 @@ def coded_blocks(freq):
             bb = np.zeros(30, np.uint8)
             lib.tetra_aach_encode(ctypes.c_uint16(AACH[slot % 4]), ctypes.c_uint32(colour),
                                   bb.ctypes.data_as(ctypes.c_void_p))
-            slots.append((encode(sync, 120, 11, 0), encode(cell, 216, 101, colour), list(bb)))
+            slots.append((encode(sync, 120, 11, 0), encode(cell, 216, 101, colour), list(bb), None))
+        # signalling in two normal bursts: a whole slot (timeslot 1) and two half slots (timeslot 3)
+        full = encode(resource(1001, SETUP, 268), 432, 103, colour)
+        slots[4] = slots[4][:3] + ((NTS1, full[:216], full[216:]),)
+        null = np.array(field(0, 7) + field(2, 6) + field(0, 3) + [1] + [0] * 107, np.uint8)
+        slots[6] = slots[6][:3] + ((NTS2, encode(resource(1001, TX_GRANTED, 124), 216, 101, colour),
+                                    encode(null, 216, 101, colour)),)
         return slots
 
 
@@ -106,13 +135,14 @@ def cycle_bits(seed, coded=None, sync_slots=1):
     head, tail = NTS3[10:], NTS3[:10]
     out = []
     for slot in range(SLOTS):
-        sb1, block2, bb = coded[slot] if coded else (None, None, None)
+        sb1, block2, bb, normal = coded[slot] if coded else (None, None, None, None)
         if slot % (SLOTS // sync_slots) == 0:
             out += (head + data(2) + FCF + (sb1 or data(120)) + STS + (bb or data(30)) + (block2 or data(216)) +
                     data(2) + tail)
         else:
-            out += (head + data(2) + data(216) + (bb[:14] if bb else data(14)) + NTS1 +
-                    (bb[14:] if bb else data(16)) + data(216) + data(2) + tail)
+            training, first, second = normal or (NTS1, data(216), None)
+            out += (head + data(2) + first + (bb[:14] if bb else data(14)) + training +
+                    (bb[14:] if bb else data(16)) + (second or data(216)) + data(2) + tail)
         assert len(out) == 510 * (slot + 1)
     # the phase must come round to where it began, or the repeated buffer jumps: the last burst's phase adjustment
     at = len(out) - 12

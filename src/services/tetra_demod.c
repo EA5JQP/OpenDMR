@@ -59,6 +59,7 @@
 #define BB1_STEPS  7
 #define BB2_AT     26
 #define BB2_STEPS  8
+#define BKN_STEPS  (TETRA_HD_BITS / 2)
 #define TETRA_LOST 144 // slots without a synchronization message before they are given up (2 s)
 #define NTS_LIMIT  2300u // a training sequence there: root mean square error under this (noise: ~5000)
 #define LIMIT     (STS_STEPS * 2200u * 2200u) // a loose limit (weak signals): the CRCs tell
@@ -178,6 +179,53 @@ static void take(tetra_rx *rx)
     rx->ready = 1;
 }
 
+bool tetra_queue_decode(tetra_rx *rx, tetra_rx_result *result)
+{
+    uint8_t bits[TETRA_K1_MAX];
+
+    if (rx->tail == rx->head) {
+        return false;
+    }
+    const tetra_block *b = &rx->queue[rx->tail % TETRA_QUEUE];
+
+    if (b->halves) { // SCH/HD or STCH (124, 216, 101)
+        for (int i = 0; i < 2; i++) {
+            result->blocks++;
+            if (tetra_block_decode(b->soft + i * TETRA_HD_BITS, 124, TETRA_HD_BITS, 101, b->colour, bits)) {
+                result->blocks_ok++;
+                tetra_mac_block(&result->calls, bits, 124);
+            }
+        }
+    } else { // SCH/F (268, 432, 103)
+        result->blocks++;
+        if (tetra_block_decode(b->soft, 268, 2 * TETRA_HD_BITS, 103, b->colour, bits)) {
+            result->blocks_ok++;
+            tetra_mac_block(&result->calls, bits, 268);
+        }
+    }
+    __asm__ volatile("" ::: "memory"); // done with it before it is given back
+    rx->tail++;
+    return true;
+}
+
+// The signalling blocks of a normal burst at rx->next_slot, queued: its first block is 108 symbols ending where the
+// broadcast block starts, its second follows the broadcast block
+static void queue_blocks(tetra_rx *rx, uint32_t at, int32_t offset, bool halves)
+{
+    if ((uint8_t)(rx->head - rx->tail) >= TETRA_QUEUE) {
+        rx->overflowed++;
+        return;
+    }
+    tetra_block *b = &rx->queue[rx->head % TETRA_QUEUE];
+
+    soft_bits(rx, at + (uint32_t)((BB1_AT - BKN_STEPS) * SYMBOL), BKN_STEPS, offset, b->soft);
+    soft_bits(rx, at + (BB2_AT + BB2_STEPS) * SYMBOL, BKN_STEPS, offset, b->soft + TETRA_HD_BITS);
+    b->colour = rx->colour;
+    b->halves = halves;
+    __asm__ volatile("" ::: "memory");
+    rx->head++;
+}
+
 // How far count symbols from grid point first (their ends) are from a training sequence: the mean square, the offset
 // between taken out and given
 static uint32_t distance(const tetra_rx *rx, uint32_t first, const int8_t *steps, int count, int32_t *offset)
@@ -234,7 +282,10 @@ static void slot(tetra_rx *rx)
             soft_symbol(step_at(rx, at + symbol * SYMBOL, offset), &soft[2 * k]);
         }
         rx->slots++;
+        bool traffic = false; // by this slot's own access assignment
+
         if (tetra_aach_decode(soft, rx->colour, &message) >= 0) {
+            traffic = rx->frame != 18 && (message >> 12) && ((message >> 6) & 63) > 3;
             rx->aach++;
             if (rx->frame != 18) { // header 00: common control; else field 1 is the downlink usage marker
                 int16_t use = (int16_t)((message >> 12) ? (message >> 6) & 63 : TETRA_USE_COMMON);
@@ -244,6 +295,11 @@ static void slot(tetra_rx *rx)
                 }
                 rx->seen[rx->slot] = use;
             }
+        }
+        // signalling: a whole slot under training sequence 1 unless it is traffic, half slots under 2 (a synchronization
+        // burst's is decoded with it)
+        if (kind == 1 || (kind == 0 && !traffic)) {
+            queue_blocks(rx, at, offset, kind == 1);
         }
         rx->next_slot += (uint32_t)(move / 2); // half of it: noise moves it less
     }
@@ -265,7 +321,7 @@ static void follow(tetra_rx *rx)
         rx->frame = rx->anchor.frame;
         rx->anchor.set = 0;
         rx->unanchored = 0;
-        while ((int32_t)(rx->point - rx->next_slot) > 40 * SYMBOL) {
+        while ((int32_t)(rx->point - rx->next_slot) > 150 * SYMBOL) {
             rx->next_slot += SLOT;
             if (++rx->slot == 4) {
                 rx->slot = 0;
@@ -273,8 +329,8 @@ static void follow(tetra_rx *rx)
             }
         }
     }
-    // all its symbols in: the last ends 33 symbols after the start
-    while (rx->unanchored < TETRA_LOST && (int32_t)(rx->point - rx->next_slot) > 34 * SYMBOL) {
+    // all its symbols in: the last ends 141 symbols after the start
+    while (rx->unanchored < TETRA_LOST && (int32_t)(rx->point - rx->next_slot) > 142 * SYMBOL) {
         slot(rx);
     }
 }
@@ -300,14 +356,16 @@ bool tetra_burst_decode(const tetra_burst *burst, tetra_rx_result *result)
     uint32_t colour = tetra_colour(result->sync.mcc, result->sync.mnc, result->sync.colour_code);
 
     for (int i = 0; i < TETRA_TRIES; i++) {
-        int got = tetra_sysinfo_decode(burst->bkn2[i], colour, &cell);
+        uint8_t bits[124];
 
-        if (got > 0) {
-            result->cell = cell;
-            result->have_cell = true;
-            result->sysinfo++;
-        }
-        if (got >= 0) { // its CRC passed: something else than SYSINFO is not tried again
+        if (tetra_block_decode(burst->bkn2[i], 124, TETRA_HD_BITS, 101, colour, bits)) {
+            if (tetra_sysinfo_parse(bits, &cell)) {
+                result->cell = cell;
+                result->have_cell = true;
+                result->sysinfo++;
+            } else {
+                tetra_mac_block(&result->calls, bits, 124);
+            }
             break;
         }
     }

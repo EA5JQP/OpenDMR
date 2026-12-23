@@ -55,8 +55,10 @@ static tetra_radio_state state;
 static uint32_t first_us, first_halves;
 // over the cable: [0] halves, [1] lost, [2] the longest a half took (us), [3] all of them summed (us),
 // [4] training sequences, [5] synchronization messages, [6] SYSINFO, [7] bursts dropped, [8] the decoder's stack
-// never used (words), [9] timeslots followed, [10] access assignments, [11 - 14] the timeslots' usage
-volatile uint32_t tetra_debug[15];
+// never used (words), [9] timeslots followed, [10] access assignments, [11 - 14] the timeslots' usage, [15] signalling
+// blocks, [16] their CRC passed, [17] addressed PDUs, [18] call control messages, [19] blocks lost to a full queue,
+// [20] encrypted PDUs
+volatile uint32_t tetra_debug[21];
 static volatile uint32_t halves, busy_max, busy_sum;
 
 static void decode_task(void *arg)
@@ -65,16 +67,20 @@ static void decode_task(void *arg)
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         decoding = true;
-        if (!stopping && rx.ready) {
-            tetra_rx_result r = found;
+        while (!stopping && (rx.ready || rx.head != rx.tail)) {
+            static tetra_rx_result r; // off the stack; this task's only
 
-            if (tetra_burst_decode(&rx.burst, &r)) {
-                tetra_rx_anchor(&rx, rx.burst.point, &r.sync);
+            r = found;
+            if (rx.ready) {
+                if (tetra_burst_decode(&rx.burst, &r)) {
+                    tetra_rx_anchor(&rx, rx.burst.point, &r.sync);
+                }
+                rx.ready = 0;
             }
+            tetra_queue_decode(&rx, &r);
             taskENTER_CRITICAL();
             found = r;
             taskEXIT_CRITICAL();
-            rx.ready = 0;
             tetra_debug[8] = uxTaskGetStackHighWaterMark(NULL);
         }
         decoding = false;
@@ -89,7 +95,7 @@ static void rx_init(void)
 static void samples(int16_t *x, int n)
 {
     tetra_rx_samples(&rx, x, n);
-    if (rx.ready && decoder) {
+    if ((rx.ready || rx.head != rx.tail) && decoder) {
         xTaskNotifyGive(decoder);
     }
 }
@@ -130,6 +136,12 @@ static void poll(void)
     tetra_debug[7] = rx.dropped;
     tetra_debug[9] = rx.slots;
     tetra_debug[10] = rx.aach;
+    tetra_debug[15] = found.blocks;
+    tetra_debug[16] = found.blocks_ok;
+    tetra_debug[17] = found.calls.pdus;
+    tetra_debug[18] = found.calls.cmce;
+    tetra_debug[19] = rx.overflowed;
+    tetra_debug[20] = found.calls.encrypted;
     for (int i = 0; i < 4; i++) {
         tetra_debug[11 + i] = (uint32_t)rx.usage[i];
     }

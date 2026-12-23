@@ -131,6 +131,21 @@ static void draw(void)
         }
     }
     row(5, "Slots", value);
+    static const char *const state[] = {"", "setup", "talking", "quiet", "ended"};
+    const tetra_calls *c = &s.found.calls;
+
+    if (c->state != TETRA_CALL_NONE) {
+        snprintf(value, sizeof(value), "%lu %s", (unsigned long)c->to, state[c->state]);
+    } else {
+        snprintf(value, sizeof(value), "--");
+    }
+    row(6, "Call", value);
+    if (c->state != TETRA_CALL_NONE && c->from) {
+        snprintf(value, sizeof(value), "%lu", (unsigned long)c->from);
+    } else {
+        snprintf(value, sizeof(value), "--");
+    }
+    row(7, "From", value);
     bars_draw_keys(NULL, text(TEXT_UI_BACK));
 }
 
