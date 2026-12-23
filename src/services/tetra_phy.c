@@ -59,6 +59,7 @@
 
 #include <string.h>
 
+#include "tetra_codec.h"
 #include "tetra_phy.h"
 
 #define U_SAMPLE   15                // the time unit: 1/15 sample
@@ -113,11 +114,15 @@ static uint32_t y_k WORK, y_k_coarse WORK; // HUNT_R2, COARSE_R2 / 1000 of the s
 static uint16_t frac_q15[U_SAMPLE] WORK;
 static uint8_t vit_out[16][2] WORK; // the mother code's 4 bits for a state and an input bit
 static uint8_t bsch_scr[120] WORK;
-static uint8_t schhd_scr[216] WORK; // the cell's scrambling ...
-static uint32_t schhd_scr_e30 WORK; // ... for this extended colour code
-static uint16_t viterbi_paths[144] WORK;
+static uint8_t cell_scr[432] WORK;  // the cell's scrambling (a block's: the first 216 for a half slot) ...
+static uint32_t cell_scr_e30 WORK;  // ... for this extended colour code
+static uint16_t viterbi_paths[288] WORK;
 static int8_t soft_bits[510] WORK;  // a burst's
 static int8_t soft_sum[216] WORK;   // SYSINFO's combined
+static int8_t s3_work[432] WORK;    // decode_block()'s
+static int8_t full_slot[432] WORK;  // a normal burst's two blocks (training sequence 1: one block of 432 bits)
+static uint8_t block_bits[288] WORK;
+static uint8_t speech_a[TETRA_SPEECH_BITS] WORK, speech_b[TETRA_SPEECH_BITS] WORK;
 
 static int8_t dphi(uint8_t b1, uint8_t b2)
 {
@@ -184,7 +189,7 @@ static void tables(void)
         }
     }
     scrambling(0, bsch_scr, 120);
-    schhd_scr_e30 = 0xFFFFFFFF;
+    cell_scr_e30 = 0xFFFFFFFF;
 }
 
 /* ---- the samples ---- */
@@ -307,8 +312,16 @@ static int32_t corr_known(const tetra_phy *p, uint32_t t, const known_t *k, int 
 
 static void eq_inputs(const tetra_phy *p, uint32_t t, int32_t a[TETRA_EQ + 1])
 {
+    // dphase(t + (j - EQ_HALF) U_SAMPLE) >> 4: the taps a sample apart share their fractions, two divisions in all
+    uint32_t t0 = t - EQ_HALF * U_SAMPLE, t1 = t0 + U_SYM;
+    uint32_t i0 = t0 / U_SAMPLE, i1 = t1 / U_SAMPLE;
+    int32_t q0 = (int32_t)frac_q15[t0 - i0 * U_SAMPLE], q1 = (int32_t)frac_q15[t1 - i1 * U_SAMPLE];
     for (int j = 0; j < TETRA_EQ; j++) {
-        a[j] = dphase(p, t + (uint32_t)((j - EQ_HALF) * U_SAMPLE)) >> 4;
+        uint32_t a0 = p->ring[(i0 + (uint32_t)j) % TETRA_RING], b0 = p->ring[(i0 + (uint32_t)j + 1) % TETRA_RING];
+        uint32_t a1 = p->ring[(i1 + (uint32_t)j) % TETRA_RING], b1 = p->ring[(i1 + (uint32_t)j + 1) % TETRA_RING];
+        int32_t s0 = (int32_t)a0 + (((int32_t)(b0 - a0) * q0) >> 15);
+        int32_t s1 = (int32_t)a1 + (((int32_t)(b1 - a1) * q1) >> 15);
+        a[j] = (s1 - s0) >> 4;
     }
     a[TETRA_EQ] = EQ_ONE;
 }
@@ -438,51 +451,61 @@ static bool crc_ok(const uint8_t *b, int k1)
 static void decode_block(const int8_t *soft5, int K, int a, const uint8_t *scr, uint8_t *out)
 {
     // descrambled, deinterleaved: b3(i) = b4(1 + (a i mod K))
-    int8_t s3[216];
-    for (int i = 1; i <= K; i++) {
-        int k = (a * i) % K; // b4(k + 1)
+    int8_t *s3 = s3_work;
+    int k = 0;
+    for (int i = 0; i < K; i++) {
+        k += a; // a (i + 1) mod K
+        while (k >= K) {
+            k -= K;
+        }
         int8_t v = soft5[k];
-        s3[i - 1] = scr[k] ? (int8_t)-v : v;
+        s3[i] = scr[k] ? (int8_t)-v : v;
     }
-    // depunctured: per 2 type-2 bits, mother bits 1, 2, 5 of their 8 (8.2.3.1.3); Viterbi over K2 steps
+    // depunctured: per 2 type-2 bits, mother bits 1, 2, 5 of their 8 (8.2.3.1.3): only G1 and G2 sent, so a branch's
+    // metric is one of 4 (its G1, G2 bits); Viterbi over K2 steps
     int k2 = (K * 2) / 3;
     uint16_t *paths = viterbi_paths;
-    int32_t pm[16], nm[16];
-    for (int s = 0; s < 16; s++) {
-        pm[s] = (s == 0) ? 0 : -1000000;
+    int32_t m_a[16], m_b[16];
+    int32_t *pm = m_a, *nm = m_b;
+    for (int st = 0; st < 16; st++) {
+        pm[st] = (st == 0) ? 0 : -1000000;
     }
     for (int step = 0; step < k2; step++) {
-        // this step's 4 mother bits' soft values (0: punctured)
-        int8_t v[4] = {0, 0, 0, 0};
         int pair = step / 2;
+        int32_t v0, v1;
         if ((step & 1) == 0) {
-            v[0] = s3[3 * pair];     // V(8 pair + 1)
-            v[1] = s3[3 * pair + 1]; // V(8 pair + 2)
+            v0 = s3[3 * pair];     // V(8 pair + 1)
+            v1 = s3[3 * pair + 1]; // V(8 pair + 2)
         } else {
-            v[0] = s3[3 * pair + 2]; // V(8 pair + 5)
+            v0 = s3[3 * pair + 2]; // V(8 pair + 5)
+            v1 = 0;
         }
+        const int32_t bm[4] = {-v0 - v1, v0 - v1, -v0 + v1, v0 + v1}; // by G1 (bit 0), G2 (bit 1)
+        // butterflies: states s and s + 8 both go to 2 s (input 0) and 2 s + 1 (input 1); G1 and G2 both have D^0 and
+        // D^4, so the other three branches' G1 G2 bits are the first's inverted: its metric negated
         uint16_t dec = 0;
-        for (int ns = 0; ns < 16; ns++) {
-            // from state s with input b = ns & 1: ns = ((s << 1) | b) & 15, s = (ns >> 1) | (hi << 3)
-            int b = ns & 1;
-            int best = -2000000000, from = 0;
-            for (int hi = 0; hi < 2; hi++) {
-                int s = (ns >> 1) | (hi << 3);
-                uint8_t o = vit_out[s][b];
-                int32_t m = pm[s];
-                for (int i = 0; i < 4; i++) {
-                    m += ((o >> i) & 1) ? v[i] : -v[i];
-                }
-                if (m > best) {
-                    best = m;
-                    from = hi;
-                }
+        for (int s0 = 0; s0 < 8; s0++) {
+            int32_t x = bm[vit_out[s0][0] & 3];
+            int32_t a0 = pm[s0], a1 = pm[s0 | 8];
+            int32_t m0 = a0 + x, m1 = a1 - x; // to 2 s: input 0
+            int32_t n0 = a0 - x, n1 = a1 + x; // to 2 s + 1: input 1
+            if (m1 > m0) {
+                nm[2 * s0] = m1;
+                dec |= (uint16_t)(1u << (2 * s0));
+            } else {
+                nm[2 * s0] = m0;
             }
-            nm[ns] = best;
-            dec |= (uint16_t)(from << ns);
+            if (n1 > n0) {
+                nm[2 * s0 + 1] = n1;
+                dec |= (uint16_t)(2u << (2 * s0));
+            } else {
+                nm[2 * s0 + 1] = n0;
+            }
         }
         paths[step] = dec;
-        memcpy(pm, nm, sizeof(pm));
+        int32_t *t = pm;
+        pm = nm;
+        nm = t;
     }
     // the tail: back from state 0
     int s = 0;
@@ -623,17 +646,17 @@ static bool bsch(tetra_phy *p, const int8_t *soft)
 
 // an SCH/HD block (216 soft bits) with the cell's scrambling: SYSINFO taken. A synchronization burst's (sdb): when its
 // CRC is bad, combined with the last ones'
-static void schhd(tetra_phy *p, const int8_t *soft, bool sdb)
+static bool schhd(tetra_phy *p, const int8_t *soft, bool sdb)
 {
     if (!p->cell.sync_valid) {
-        return; // its scrambling not known yet
+        return false; // its scrambling not known yet
     }
-    if (schhd_scr_e30 != p->e30) {
-        scrambling(p->e30, schhd_scr, 216);
-        schhd_scr_e30 = p->e30;
+    if (cell_scr_e30 != p->e30) {
+        scrambling(p->e30, cell_scr, 432);
+        cell_scr_e30 = p->e30;
     }
-    uint8_t b[144];
-    decode_block(soft, 216, 101, schhd_scr, b);
+    uint8_t *b = block_bits;
+    decode_block(soft, 216, 101, cell_scr, b);
     bool ok = crc_ok(b, 124);
     if (sdb) {
         int8_t (*last)[216] = p->sysinfo_soft;
@@ -643,7 +666,7 @@ static void schhd(tetra_phy *p, const int8_t *soft, bool sdb)
                 int32_t v = soft[i] + last[0][i] + ((m == 2) ? last[1][i] : 0);
                 sum[i] = (int8_t)((v > 127) ? 127 : ((v < -127) ? -127 : v));
             }
-            decode_block(sum, 216, 101, schhd_scr, b);
+            decode_block(sum, 216, 101, cell_scr, b);
             ok = crc_ok(b, 124);
         }
         memcpy(last[1], last[0], 216);
@@ -651,11 +674,14 @@ static void schhd(tetra_phy *p, const int8_t *soft, bool sdb)
     }
     if (!ok) {
         p->stats.schhd_bad++;
-        return;
+        return false;
     }
     p->stats.schhd_ok++;
     if ((field(b, 0, 2) != 2) || (field(b, 2, 2) != 0)) {
-        return; // not a broadcast SYSINFO
+        if (p->on_signal && p->tdma_known) {
+            p->on_signal(p->ctx, b, 124, p->tn); // not a broadcast SYSINFO: signalling
+        }
+        return true;
     }
     tetra_cell *c = &p->cell;
     c->main_carrier = (uint16_t)field(b, 4, 12);
@@ -672,6 +698,56 @@ static void schhd(tetra_phy *p, const int8_t *soft, bool sdb)
     c->bs_service = (uint16_t)field(b, 112, 12);
     c->sysinfo_valid = true;
     p->stats.sysinfo_ok++;
+    return true;
+}
+
+// a normal burst with training sequence 1 (one block of 432 bits: SCH/F or TCH/S): on a speech timeslot (not in frame
+// 18) its speech tried, on a signalling timeslot SCH/F (8.3.1.4.5: 268 bits, (432, 103), a 16-bit CRC); on one that
+// is both SCH/F first unless the call's channel is known (speech_first): the speech's 8-bit CRC alone would pass one
+// block in 256. Each Viterbi costs: the caller keeps the masks to the timeslots that matter
+static void full(tetra_phy *p, const int8_t *soft)
+{
+    if (cell_scr_e30 != p->e30) {
+        scrambling(p->e30, cell_scr, 432);
+        cell_scr_e30 = p->e30;
+    }
+    memcpy(full_slot, &soft[14], 216);        // bkn1: bits 15 .. 230
+    memcpy(&full_slot[216], &soft[282], 216); // bkn2: bits 283 .. 498
+    bool speech = p->on_speech && (p->speech_mask & (1u << p->tn)) && (p->fn != 18);
+    bool signal = (p->signal_mask & (1u << p->tn)) != 0;
+    uint8_t *b = block_bits;
+    for (int pass = 0; pass < 2; pass++) {
+        if ((pass == 0) == p->speech_first) {
+            if (!speech) {
+                continue;
+            }
+            int8_t *s4 = s3_work;
+            for (int k = 0; k < 432; k++) {
+                s4[k] = cell_scr[k] ? (int8_t)-full_slot[k] : full_slot[k];
+            }
+            if (tetra_tch_decode(s4, speech_a, speech_b)) {
+                p->stats.speech_ok++;
+                p->on_speech(p->ctx, p->tn, speech_a, speech_b, true);
+                return;
+            }
+        } else {
+            if (!signal) {
+                continue;
+            }
+            decode_block(full_slot, 432, 103, cell_scr, b);
+            if (crc_ok(b, 268)) {
+                p->stats.schf_ok++;
+                if (p->on_signal) {
+                    p->on_signal(p->ctx, b, 268, p->tn);
+                }
+                return;
+            }
+        }
+    }
+    if (speech) {
+        p->stats.speech_bad++;
+        p->on_speech(p->ctx, p->tn, speech_a, speech_b, false); // lost: concealed
+    }
 }
 
 static void next_slot(tetra_phy *p)
@@ -775,7 +851,13 @@ static void burst(tetra_phy *p)
         symbols(p, t, soft);
         eq_update(p, t, k, parts);
     }
-    if (kind != 1) {
+    // a normal burst with training sequence 1 decoded once the cell is known, on a timeslot something above takes
+    // (its symbols alone cost more than its Viterbi)
+    uint8_t bit = (uint8_t)(1u << p->tn);
+    bool slot_wanted = (p->on_signal && (p->signal_mask & bit)) ||
+                       (p->on_speech && (p->speech_mask & bit) && (p->fn != 18));
+    bool full_slot_wanted = (kind == 1) && p->tdma_known && p->cell.sync_valid && slot_wanted;
+    if ((kind != 1) || full_slot_wanted) {
         symbols(p, t, soft);
         if (!trial) {
             train_stats(p, k, parts);
@@ -791,8 +873,15 @@ static void burst(tetra_phy *p)
         }
         schhd(p, &soft[282], true); // bkn2: bits 283 .. 498
     } else if (kind == 2) {
-        schhd(p, &soft[14], false);  // bkn1: bits 15 .. 230
+        // training sequence 2: two half slots, signalling (or on a speech timeslot the first stolen: STCH, the
+        // second speech frame B, not decoded: both frames concealed)
+        schhd(p, &soft[14], false); // bkn1: bits 15 .. 230
         schhd(p, &soft[282], false);
+        if (p->on_speech && (p->speech_mask & (1u << p->tn)) && (p->fn != 18) && p->tdma_known) {
+            p->on_speech(p->ctx, p->tn, speech_a, speech_b, false);
+        }
+    } else if (full_slot_wanted) {
+        full(p, soft);
     }
     // the next one: a burst on from the timing found, half the move kept (the samples' clock against the cell's)
     p->next = t - (uint32_t)(bd / 2) + U_BURST;
@@ -873,10 +962,16 @@ void tetra_phy_init(tetra_phy *p)
     tables();
     memset(p, 0, sizeof(*p));
     p->next = (EQ_HALF + 3) * U_SAMPLE;
+    p->signal_mask = 0x0F;
 }
 
 void tetra_phy_samples(tetra_phy *p, const int16_t *x, int n)
 {
+    p->clock_part = (uint16_t)(p->clock_part + n);
+    while (p->clock_part >= U_BURST / U_SAMPLE) {
+        p->clock_part = (uint16_t)(p->clock_part - U_BURST / U_SAMPLE);
+        p->clock++;
+    }
     for (int i = 0; i < n; i++) {
         p->sum += (uint32_t)(int32_t)x[i];
         p->ring[p->n % TETRA_RING] = p->sum;

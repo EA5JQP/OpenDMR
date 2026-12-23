@@ -175,6 +175,7 @@ TG list ... (only those of use in the channel's mode), then:
 | Tile | What it does |
 |---|---|
 | Dual | Dual watch on / off (see [8](#8-dual-watch)) |
+| TETRA voice | TETRA only: a call's speech played (see [TETRA](#tetra-calls)); off at every power on, never saved |
 | Filter | Analogue tone filter: `Tone` hears only signals with the right tone, `None` hears all |
 | DMR filt | None / this talk group / this contact / the talk groups of the RX group list; also which calls P25 trunk following takes ([P25 trunk following](#p25-trunk-following)) |
 | CC Scan | On: finds the colour code by itself (the colour code filter off) |
@@ -375,11 +376,33 @@ TETRA base station's main carrier (downlink). The bottom bar shows `TETRA` and `
 - Once the radio follows the cell and has its synchronization (once a second): the cell's card, its network MCC-MNC
   large (`302-1`), the country of the MCC under it, then the location area (`LA 1234`), how long it has been followed
   and the colour code (`CC 5`).
-- Only the system information the base station broadcasts (SYNC, SYSINFO) is decoded: **no speech, no messages, no
-  call content of any kind**, no talkgroups. It cannot transmit: PTT shows "TETRA Rx Only".
+- Only TETRA downlink is received, and only on the carrier tuned. It cannot transmit: PTT shows "TETRA Rx Only".
 - Sensitivity (a cell simulated with a HackRF): at -112 dBm nearly every second decoded; at -117 dBm followed within
   some 6 s, then half the synchronizations decoded; still followed at -119 dBm.
-- The rules on receiving private networks differ from country to country: check yours before using it.
+
+<a id="tetra-calls"></a>**Calls.** The radio also reads the cell's call signalling. A group call whose traffic channel is on
+the carrier tuned takes the card's place:
+- the talker's number (ISSI) large;
+- the group's number (GSSI) or the called number in the chip;
+- the call's time;
+- its timeslot (`TS 2`).
+
+A call already going is found by its speech alone. On the status bar:
+- `ENC`: the call or the cell is encrypted, and its speech is never decoded;
+- `MUTE`: the speech is not played (TETRA voice off).
+
+**TETRA voice** (the editing screen's tile, TETRA only) is **off by default and off again at every power on**: it is
+never saved. On, the speech of a call that is not encrypted is decoded (ACELP, our own decoder) and played. A call is
+played only when:
+- the cell offers no air interface encryption;
+- neither the call's set-up nor its basic service says it is encrypted.
+
+There is no decryption of any kind. Calls on another carrier are not followed: the radio stays on the carrier tuned.
+Speech over the air (HackRF): at -112 dBm 1 % of the frames lost, at -115 dBm 5 %, at -117 dBm about 20 %.
+
+- Listening to calls on networks not meant for the public is an offence in many countries, and even receiving their
+  signalling may be. Check the rules where you are before using TETRA mode, and leave TETRA voice off unless you are
+  allowed to listen.
 
 ### Editing the VFO (hold the menu key)
 
@@ -387,7 +410,7 @@ As the channel's editing screen (see [3](#editing-hold-the-menu-key)); after the
 
 | Tile | What it does |
 |---|---|
-| Dual, Filter, DMR filt, CC Scan, TS Filter, Lockout | As on a channel |
+| Dual, TETRA voice, Filter, DMR filt, CC Scan, TS Filter, Lockout | As on a channel |
 | VFO | The knob switches VFO A / B |
 | Tone scan › | The knob picks what to scan (all / CTCSS / DCS / iDCS), the menu key starts it: finds the tone the other station uses (any key stops on the tone found); FM only |
 | Scan lo › / Scan hi › | The menu key: the receive frequency becomes the lower / upper limit of the VFO scan; the knob left: cleared (None), the scan goes back to the whole band of the receive frequency |

@@ -509,6 +509,7 @@ void qso_panel_draw_mdc(const mdc_rx_call_t *call, bool wide, const char *channe
 void qso_panel_draw_tetra(const tetra_result_t *cell, const char *channel_name)
 {
     const tetra_cell *c = &cell->cell;
+    const tetra_call_t *call = &cell->call;
     char network[16];
     char cc[12];
     char la[16];
@@ -520,6 +521,30 @@ void qso_panel_draw_tetra(const tetra_result_t *cell, const char *channel_name)
     // the country of the MCC: a DMR ID's first three digits are its country's MCC
     if (!dmr_ids_country((uint32_t)c->mcc * 10000u, place, sizeof(place))) {
         snprintf(place, sizeof(place), "MCC %u", (unsigned)c->mcc);
+    }
+    if (call->active) {
+        // a call: who talks (its SSI, "" not known), to whom (a group's GSSI or an individual's ISSI), its timeslot;
+        // ENC: encrypted, never played; MUTE: the voice off (tetra_radio_set_voice())
+        char talker[12] = "";
+        char to[16] = "";
+        char ts[8] = "";
+        const char *status = call->encrypted || cell->aie ? "ENC" : (cell->playing ? NULL : "MUTE");
+
+        if (call->talker) {
+            snprintf(talker, sizeof(talker), "%lu", (unsigned long)call->talker);
+        }
+        if (call->called) {
+            snprintf(to, sizeof(to), "%lu", (unsigned long)call->called);
+        }
+        for (int tn = 0; tn < 4; tn++) {
+            if (call->tn_mask & (1u << tn)) {
+                snprintf(ts, sizeof(ts), "TS %d", tn + 1);
+                break;
+            }
+        }
+        draw_callsign_call("TETRA", talker, to[0] ? to : NULL, status, ts[0] ? ts : cc, place, network,
+                           channel_name, text(TEXT_RX_ONLY), "25K");
+        return;
     }
     draw_callsign_call("TETRA", network, c->sysinfo_valid ? la : NULL, NULL, cc, place, NULL, channel_name,
                        text(TEXT_RX_ONLY), "25K"); // receive only, as the VFO's bottom bar says
