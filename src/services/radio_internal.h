@@ -108,6 +108,8 @@ typedef struct {
     volatile bool is_scanning;     // the UI scans (radio_set_scanning())
     volatile bool dual_watch;      // the scan is the dual watch's (radio_set_dual_watch()): P25 trunk following too
     volatile bool dual_watch_held; // the dual watch stays on its path (a signal, the hang): the APRS receiver there
+    volatile bool dual_watch_on_selected; // the radio on the selected path, settled (dual_watch.c)
+    volatile bool dual_watch_hold;        // a beacon asks the dual watch to stay on the selected path (aprs.c)
     // The monitor (radio_monitor()): the squelch of this frequency and mode held open, its tone not checked
     volatile bool monitor;
     uint32_t monitor_freq;
@@ -156,6 +158,7 @@ void aprs_rx_update(void);
 void aprs_rx_stop(void);
 void dmr_signal(void);
 bool scan_sampling(void);
+bool scan_blocks_tx(void); // scanning: no beacon or burst (but the dual watch held for a beacon on its selected path)
 void scan_sample(void);
 
 // radio_tx.c

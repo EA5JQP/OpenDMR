@@ -785,6 +785,36 @@ void radio_set_dual_watch_held(bool held)
     rs.dual_watch_held = held;
 }
 
+bool radio_is_dual_watch(void)
+{
+    return rs.dual_watch;
+}
+
+void radio_set_dual_watch_on_selected(bool on)
+{
+    rs.dual_watch_on_selected = on;
+}
+
+bool radio_dual_watch_on_selected(void)
+{
+    return rs.dual_watch && rs.dual_watch_on_selected;
+}
+
+void radio_dual_watch_hold_selected(bool hold)
+{
+    rs.dual_watch_hold = hold;
+}
+
+bool radio_dual_watch_holding(void)
+{
+    return rs.dual_watch_hold;
+}
+
+bool scan_blocks_tx(void)
+{
+    return rs.is_scanning && !(rs.dual_watch && rs.dual_watch_hold);
+}
+
 static bool rx_beeps(void)
 {
     return !rs.is_scanning && (settings.beep_options & BEEP_RX_CARRIER) && (settings.audio_prompt_mode != SOUND_PROMPT_SILENT);
