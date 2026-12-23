@@ -362,11 +362,11 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
     bars_draw_mode(&bottom);
 }
 
-void qso_panel_draw(const dmr_call_t *call, const char *channel_name, uint8_t colour_code, const char *power)
+void qso_panel_draw(const dmr_call_t *call, const char *channel_name, const char *power)
 {
     char ts_cc[16];
 
-    snprintf(ts_cc, sizeof(ts_cc), "TS%d  CC%u", call->timeslot + 1, (unsigned)colour_code);
+    snprintf(ts_cc, sizeof(ts_cc), "TS%d  CC%u", call->timeslot + 1, (unsigned)call->cc);
     draw(call, "DMR", NULL, ts_cc, channel_name, power, NULL, true);
 }
 
@@ -584,7 +584,7 @@ static int talk_group(uint32_t tg_or_pc, char *out, size_t size)
     return snprintf(out, size, "%s %lu", private_call ? "PC" : "TG", (unsigned long)(tg_or_pc & 0xFFFFFF));
 }
 
-bool qso_panel_summary(uint8_t mode, uint8_t colour_code, qso_summary_t *out)
+bool qso_panel_summary(uint8_t mode, qso_summary_t *out)
 {
     dmr_call_t dmr;
     p25_call_t p25;
@@ -598,7 +598,7 @@ bool qso_panel_summary(uint8_t mode, uint8_t colour_code, qso_summary_t *out)
     if ((mode == CODEPLUG_MODE_DMR) && frame_dmr_call(&dmr)) {
         id_summary(dmr.source, out);
         n = talk_group(dmr.tg_or_pc, out->line, sizeof(out->line));
-        snprintf(out->line + n, sizeof(out->line) - (size_t)n, "   TS%u   CC%u", dmr.timeslot + 1U, colour_code);
+        snprintf(out->line + n, sizeof(out->line) - (size_t)n, "   TS%u   CC%u", dmr.timeslot + 1U, (unsigned)dmr.cc);
         return true;
     }
     if ((mode == CODEPLUG_MODE_P25) && frame_p25_call(&p25) && p25.src_known) {

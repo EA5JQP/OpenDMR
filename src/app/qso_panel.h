@@ -43,8 +43,8 @@
 // The DMR caller on the channel and VFO screens (docs/ui-design.md 5.3, uiUtilities.c renderQSODataDM32()): the channel
 // (or VFO) name and the caller's ID, the callsign large (the ID when not known), the name, the city and state, the
 // country, the position, the talk group (or whom a private call is for), the S meter, the bottom bar as the screen's
-// (the mode, the power, the bandwidth); the timeslot and the channel's colour code in the status bar
-void qso_panel_draw(const dmr_call_t *call, const char *channel_name, uint8_t colour_code, const char *power);
+// (the mode, the power, the bandwidth); the timeslot and the colour code the call came on in the status bar
+void qso_panel_draw(const dmr_call_t *call, const char *channel_name, const char *power);
 // A P25 caller the same way: "P25" in the bottom bar, the NAC of the call in the status bar (no timeslot)
 void qso_panel_draw_p25(const p25_call_t *call, const char *channel_name, const char *power);
 // An NXDN caller: "NXDN" in the bottom bar, the RAN of the call in the status bar
@@ -71,6 +71,6 @@ typedef struct {
     char line[40];
 } qso_summary_t;
 // The call on the channel in mode now (frame_values.h); false: none, or its caller not known yet
-bool qso_panel_summary(uint8_t mode, uint8_t colour_code, qso_summary_t *out);
+bool qso_panel_summary(uint8_t mode, qso_summary_t *out);
 
 #endif

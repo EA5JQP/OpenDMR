@@ -1529,7 +1529,7 @@ static void draw_scan_page(const codeplug_channel_t *v)
         page.stop = v->rx_freq;
         page.frequency = v->rx_freq;
         page.dbm = radio_signal_dbm();
-        if (qso_panel_summary(v->mode, codeplug_colour_code(v), &summary)) {
+        if (qso_panel_summary(v->mode, &summary)) {
             page.info_title = summary.title;
             page.info_text = summary.text[0] ? summary.text : NULL;
             page.info_line = summary.line[0] ? summary.line : NULL;
@@ -1566,7 +1566,7 @@ static void draw(void)
 
     if ((v->mode == CODEPLUG_MODE_DMR) && !digit_entry_active(&entry) && frame_dmr_call(&call)) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
-        qso_panel_draw(&call, buffer, codeplug_colour_code(v), power_text(v));
+        qso_panel_draw(&call, buffer, power_text(v));
         return;
     }
     if ((v->mode == CODEPLUG_MODE_P25) && !digit_entry_active(&entry) && frame_p25_call(&p25) && p25.src_known) {

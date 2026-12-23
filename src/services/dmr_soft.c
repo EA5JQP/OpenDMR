@@ -220,15 +220,15 @@ static void call_end(int ts)
     }
 }
 
-// a voice call's LC (a header's, an embedded one): the call on ts followed if the filters take it
-static void call_lc(int ts, const uint8_t lc[9])
+// a voice call's LC (a header's, an embedded one) on colour code cc: the call on ts followed if the filters take it
+static void call_lc(int ts, const uint8_t lc[9], uint8_t cc)
 {
     dmr_lc_t p;
     dmr_lc_parse(lc, &p);
     slot_t *s = &slots[ts];
     if ((p.flco != DMR_FLCO_GROUP) && (p.flco != DMR_FLCO_UNIT)) {
         if (s->active && (playing == ts) && (p.flco >= 4) && (p.flco <= 8)) {
-            dmr_lc_heard(lc, (uint8_t)ts); // a talker alias block, a GPS position
+            dmr_lc_heard(lc, (uint8_t)ts, cc); // a talker alias block, a GPS position
         }
         return;
     }
@@ -253,7 +253,7 @@ static void call_lc(int ts, const uint8_t lc[9])
         }
     }
     if (playing == ts) {
-        dmr_lc_heard(lc, (uint8_t)ts);
+        dmr_lc_heard(lc, (uint8_t)ts, cc);
     }
 }
 
@@ -480,7 +480,7 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
                    lc_crc_ok(lc, DMR_MASK_VOICE_LC_HEADER)) {
             dmr_soft_stats.headers++;
             p25_ev_log(42, (uint16_t)ts); // the delay log (p25_radio.c): a voice LC header received
-            call_lc(ts, lc);
+            call_lc(ts, lc, cc);
         } else if ((dt == DMR_DT_TERMINATOR_LC) && dmr_bptc196(b->bits, lc) &&
                    lc_crc_ok(lc, DMR_MASK_TERMINATOR_LC)) {
             dmr_soft_stats.terminators++;
@@ -517,7 +517,7 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
             dmr_embedded(b->bits, frag);
             if (dmr_emb_lc_add(&s->emb, lcss, frag, lc)) {
                 dmr_soft_stats.emb_lcs++;
-                call_lc(ts, lc);
+                call_lc(ts, lc, cc);
             }
         } else {
             dmr_soft_stats.emb_bad++;
