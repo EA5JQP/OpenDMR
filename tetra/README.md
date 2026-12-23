@@ -1,8 +1,9 @@
 # TETRA receive (#669)
 
 The radio's TETRA downlink receiver, written from ETSI EN 300 392-2 V3.8.1 (no code from other projects): the cell's
-SYNC (BSCH) and SYSINFO (BNCH on SCH/HD), shown by the VFO tile "TETRA" (`src/app/tetra_screen.c`). Receive only, no
-speech, no talkgroups yet.
+SYNC (BSCH) and SYSINFO (BNCH on SCH/HD), on a channel or VFO in mode TETRA (`CODEPLUG_MODE_TETRA`, stored as a
+digital channel with `opendmr_mode` 0xA9): the cell's card in the call panel's place (`qso_panel_draw_tetra()`).
+Receive only, signalling only: no speech, no messages, no talkgroups.
 
 | Where | What |
 |---|---|
@@ -26,7 +27,29 @@ Modelled recordings (20 s each): SYNC and SYSINFO all decoded from 12 dB SNR (in
 On the radio (COM10, the samples injected over the cable): 36 of 36 SYNC and SYSINFO, CPU 13.5% hunting (no cell),
 7.1% locked (12.6 ms the longest call; the ring holds 53 ms).
 
-Not tested yet: a real TETRA signal on the radio (the HackRF was not available).
+Over the air (2026-12-23, `tetra_tx.py iq` from a HackRF on 438.5 MHz, COM10 in mode TETRA, 40 s a level; the levels
+from the HackRF's gain, roughly):
+
+| Level | Before (same day) | Now: first SYNC | SYNC decoded | SYSINFO |
+|---|---|---|---|---|
+| -102 dBm | 38 of 38 | 2 s | 39 of 40 | 39 |
+| -112 dBm | 55 of 73 | 2 s | 38 of 39 | 39 |
+| -115 dBm | - | 2 s | 35 of 40 | 39 |
+| -117 dBm | none | 6 s | 19 of 38 | 35 |
+| -119 dBm | none | 4 s | 9 of 38 | 37 |
+
+CPU: 18.7 % hunting (no cell; 14 % before the lower hunting thresholds), 7 % locked, 18 ms the longest call.
+
+What gave it (modelled recordings, 11 of 20 s at each SNR: those with a SYNC decoded / with SYSINFO, before -> now):
+6 dB 1 / 1 -> 7 / 6, 7 dB 4 / 2 -> 10 / 10, 8 dB 9 / 8 -> 11 / 11; about 2 dB:
+- the hunt's thresholds lower (HUNT_R2 640 -> 400, FOUND_R2 500 -> 300: no false find on noise, the BSCH's CRC
+  decides);
+- a find whose BSCH does not decode keeps its time line, the BSCH tried where the next synchronization bursts can be
+  (71 bursts on, 75 once in four) for 8 multiframes; the equaliser refitted on the first strong one;
+- locked, the synchronization burst by its place (frame 18, timeslot 4 - (MN + 1) mod 4), decoded however weak;
+- SYSINFO (the same PDU each multiframe) combined over the last three synchronization bursts' soft bits.
+Tried and dropped: decision feedback on the absolute phase (worse: the audio path's low pass makes the phase noise of
+neighbouring symbols alike, which the plain difference cancels), the equaliser fitted on every burst (no change).
 
 ## Assumptions to check against a real cell
 

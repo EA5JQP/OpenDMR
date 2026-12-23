@@ -38,6 +38,7 @@
 #include "ysf_radio.h"
 #include "dstar_radio.h"
 #include "mdc_rx.h"
+#include "tetra_radio.h"
 
 // The DMR caller on the channel and VFO screens (docs/ui-design.md 5.3, uiUtilities.c renderQSODataDM32()): the channel
 // (or VFO) name and the caller's ID, the callsign large (the ID when not known), the name, the city and state, the
@@ -58,6 +59,9 @@ void qso_panel_draw_dstar(const dstar_call_t *call, const char *channel_name, co
 // An MDC1200 caller on FM (#472): its unit ID large (a private contact's name with that number instead), "MDC1200"
 // (and the ID under a name) below it, "FM" in the bottom bar
 void qso_panel_draw_mdc(const mdc_rx_call_t *call, bool wide, const char *channel_name, const char *power);
+// The TETRA cell followed (#669, receive only): its network (MCC-MNC) large, the country of the MCC under it, the
+// location area and the colour code over the S meter, "TETRA" in the bottom bar
+void qso_panel_draw_tetra(const tetra_result_t *cell, const char *channel_name);
 
 // A caller in a few lines (the scan page): the callsign (the ID when not known), the rest after it (ID, name), and a
 // line of the call (talk group, slot, code ...)

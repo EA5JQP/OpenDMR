@@ -78,7 +78,10 @@ typedef struct {
     uint32_t next;         // the next burst's start (hunting: the next start looked at)
     int misses;            // bursts in a row whose training was not found
     uint8_t tn, fn, mn;    // the next burst's timeslot (0 .. 3), frame (1 .. 18), multiframe (1 .. 60)
-    bool tdma_known;
+    bool tdma_known;       // the timeslot, frame and multiframe from a SYNC
+    uint16_t since_sdb;    // the TDMA not known yet: bursts since the synchronization burst the hunt found
+    // SYSINFO: the last synchronization bursts' SCH/HD soft bits (the same PDU each multiframe: combined)
+    int8_t sysinfo_soft[2][216];
     // the equaliser: least squares over the bursts (forgetting), on the known symbols and the sure decisions; its
     // weights Q20 (tetra_phy.c)
     int64_t r[TETRA_EQ + 1][TETRA_EQ + 1], p[TETRA_EQ + 1];

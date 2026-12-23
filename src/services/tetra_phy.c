@@ -41,15 +41,20 @@
  * The time line. Hunting: every other sample, the synchronization training sequence (y, 19 symbols, 9.4.4.3.4) by
  * correlation (its mean taken out: the frequency offset; either sign: the discriminator's polarity), COARSE_R2; then
  * HUNT_R2 on it or a sample either side; the best within a sample by all the burst's 70 known symbols (at least
- * FOUND_R2), its BSCH decoded: the lock once its CRC is good (the timeslot and frame from it). Locked: a burst every
- * 8160; each one's kind by its known symbols (y: synchronization burst, n or p: normal, 9.4.4.2.5 / 9.4.4.2.6), its
+ * FOUND_R2): locked. Its BSCH decoded gives the timeslot and frame; when it does not (weak signals: one in five at
+ * 6 dB), the time line is kept and the BSCH tried again where the next synchronization bursts can be (71 bursts on,
+ * a timeslot earlier each multiframe, 75 once in four) for TRY_MULTIFRAMES. Locked: a burst every 8160; each one's
+ * kind by its known symbols (y: synchronization burst, n or p: normal, 9.4.4.2.5 / 9.4.4.2.6), a synchronization
+ * burst by its place once the TDMA is known (frame 18, timeslot 4 - (MN + 1) mod 4, 9.5.2: decoded however weak), its
  * timing moved toward the best correlation within +-TRACK of where it was due; MAX_MISSES bursts in a row without
  * one: lost.
  *
  * Decoding (clause 8): the BSCH (60 bits, SYNC PDU 21.4.4.2 and D-MLE-SYNC 18.4.2.1) of each synchronization burst;
  * SCH/HD blocks (124 bits) in its block 2 and in both halves of a normal burst with training sequence 2: SYSINFO
  * (21.4.4.1 and D-MLE-SYSINFO 18.4.2.2) taken, others counted. Each: descrambled (8.2.5), deinterleaved (8.2.4.1),
- * the rate 2/3 RCPC code (8.2.3.1) by Viterbi on soft bits, the CRC (8.2.3.3).
+ * the rate 2/3 RCPC code (8.2.3.1) by Viterbi on soft bits, the CRC (8.2.3.3). The synchronization bursts' SCH/HD
+ * (SYSINFO, the same each multiframe) when its CRC is bad: its soft bits added to the last one's, then the last two's,
+ * decoded again (2 - 3 dB on weak signals).
  */
 
 #include <string.h>
@@ -59,10 +64,11 @@
 #define U_SAMPLE   15                // the time unit: 1/15 sample
 #define U_SYM      32                // a symbol
 #define U_BURST    (255 * U_SYM)     // a burst: 544 samples
-#define HUNT_R2    640               // the y sequence's correlation hunting, at least (r^2, permille) ...
+#define HUNT_R2    400               // the y sequence's correlation hunting, at least (r^2, permille) ...
 #define COARSE_R2  300               // ... every other sample this, then that on it and either side
 #define TRAIN_R2   360               // a locked burst's known symbols, at least
-#define FOUND_R2   500               // a hunt's find: all the synchronization burst's known symbols (70), at least
+#define FOUND_R2   300               // a hunt's find: all the synchronization burst's known symbols (70), at least
+#define TRY_MULTIFRAMES 8            // a find whose BSCH did not decode: kept so long for one that does
 #define TRACK      6                 // a burst's timing looked for within +-6/15 sample of where it is due
 #define MAX_MISSES 72                // a multiframe's frame 18 at most
 #define FORGET_DIV 10                // the equaliser's sums: a burst's weight 0.9 of the next's
@@ -111,6 +117,7 @@ static uint8_t schhd_scr[216] WORK; // the cell's scrambling ...
 static uint32_t schhd_scr_e30 WORK; // ... for this extended colour code
 static uint16_t viterbi_paths[144] WORK;
 static int8_t soft_bits[510] WORK;  // a burst's
+static int8_t soft_sum[216] WORK;   // SYSINFO's combined
 
 static int8_t dphi(uint8_t b1, uint8_t b2)
 {
@@ -498,6 +505,7 @@ static uint32_t field(const uint8_t *b, int at, int n)
 /* ---- the bursts ---- */
 
 static int32_t wrap(int32_t zq);
+static int nearest(int32_t zq);
 
 // a burst's symbols from start t through the equaliser: z (pi/4 Q8), the soft bits (2 a symbol)
 static void symbols(tetra_phy *p, uint32_t t, int8_t soft[510])
@@ -613,8 +621,9 @@ static bool bsch(tetra_phy *p, const int8_t *soft)
     return true;
 }
 
-// an SCH/HD block (216 soft bits) with the cell's scrambling: SYSINFO taken
-static void schhd(tetra_phy *p, const int8_t *soft)
+// an SCH/HD block (216 soft bits) with the cell's scrambling: SYSINFO taken. A synchronization burst's (sdb): when its
+// CRC is bad, combined with the last ones'
+static void schhd(tetra_phy *p, const int8_t *soft, bool sdb)
 {
     if (!p->cell.sync_valid) {
         return; // its scrambling not known yet
@@ -625,7 +634,22 @@ static void schhd(tetra_phy *p, const int8_t *soft)
     }
     uint8_t b[144];
     decode_block(soft, 216, 101, schhd_scr, b);
-    if (!crc_ok(b, 124)) {
+    bool ok = crc_ok(b, 124);
+    if (sdb) {
+        int8_t (*last)[216] = p->sysinfo_soft;
+        for (int m = 1; (m <= 2) && !ok; m++) {
+            int8_t *sum = (int8_t *)soft_sum;
+            for (int i = 0; i < 216; i++) {
+                int32_t v = soft[i] + last[0][i] + ((m == 2) ? last[1][i] : 0);
+                sum[i] = (int8_t)((v > 127) ? 127 : ((v < -127) ? -127 : v));
+            }
+            decode_block(sum, 216, 101, schhd_scr, b);
+            ok = crc_ok(b, 124);
+        }
+        memcpy(last[1], last[0], 216);
+        memcpy(last[0], soft, 216);
+    }
+    if (!ok) {
         p->stats.schhd_bad++;
         return;
     }
@@ -689,16 +713,41 @@ static void burst(tetra_phy *p)
         parts = 3;
         kind = 2;
     }
-    if (best < TRAIN_R2) {
-        if (++p->misses >= MAX_MISSES) {
-            p->locked = false;
-            p->stats.lost++;
+    // where a synchronization burst is: by the TDMA once known, else where the next ones can be from the hunt's
+    bool due;
+    if (p->tdma_known) {
+        due = (p->fn == 18) && (p->tn == (uint8_t)(3 - ((p->mn + 1) % 4)));
+    } else {
+        uint16_t q = ++p->since_sdb;
+        due = ((q % 71) == 0) || ((q > 4) && (((q - 4) % 71) == 0));
+        if (q > TRY_MULTIFRAMES * 71 + 4) {
+            p->locked = false; // no BSCH decoded: hunting again
+            p->next += U_BURST;
+            return;
         }
+    }
+    bool weak = (best < TRAIN_R2);
+    if (due) {
+        k = k_sdb;
+        parts = KNOWN_PARTS;
+        kind = 0;
+        weak = (cy < TRAIN_R2);
+    }
+    if (weak && (++p->misses >= MAX_MISSES)) {
+        p->locked = false;
+        p->tdma_known = false;
+        p->stats.lost++;
+        p->next += U_BURST;
+        return;
+    }
+    if (weak && !due) {
         p->next += U_BURST;
         next_slot(p);
         return;
     }
-    p->misses = 0;
+    if (!weak) {
+        p->misses = 0;
+    }
     // the timing: the best correlation of all its known symbols within +-TRACK
     int32_t bc = -2000;
     int bd = 0;
@@ -710,26 +759,40 @@ static void burst(tetra_phy *p)
         }
     }
     t += (uint32_t)bd;
-    p->stats.bursts++;
+    // a place a synchronization burst may be (the TDMA not known) and nothing seen there: its BSCH tried, no more
+    bool trial = due && weak && !p->tdma_known;
+    if (!trial) {
+        p->stats.bursts++;
+    }
     // the symbols of the bursts with blocks decoded (the CPU's floats are software): the equaliser fitted on the
     // synchronization bursts (70 known symbols)
-    if (kind == 0) {
+    if ((kind == 0) && !trial) {
+        if (!p->tdma_known) {
+            // the hunt's fit came with a BSCH that did not decode: this burst's alone
+            memset(p->r, 0, sizeof(p->r));
+            memset(p->p, 0, sizeof(p->p));
+        }
         symbols(p, t, soft);
         eq_update(p, t, k, parts);
     }
     if (kind != 1) {
         symbols(p, t, soft);
-        train_stats(p, k, parts);
+        if (!trial) {
+            train_stats(p, k, parts);
+        }
     }
     if (kind == 0) {
-        p->stats.sync_bursts++;
-        if (bsch(p, soft)) {
+        bool ok = bsch(p, soft);
+        if (!trial || ok) {
+            p->stats.sync_bursts++;
+        }
+        if (ok) {
             p->stats.sync_ok++;
         }
-        schhd(p, &soft[282]); // bkn2: bits 283 .. 498
+        schhd(p, &soft[282], true); // bkn2: bits 283 .. 498
     } else if (kind == 2) {
-        schhd(p, &soft[14]);  // bkn1: bits 15 .. 230
-        schhd(p, &soft[282]);
+        schhd(p, &soft[14], false);  // bkn1: bits 15 .. 230
+        schhd(p, &soft[282], false);
     }
     // the next one: a burst on from the timing found, half the move kept (the samples' clock against the cell's)
     p->next = t - (uint32_t)(bd / 2) + U_BURST;
@@ -790,15 +853,17 @@ static bool hunt(tetra_phy *p, uint32_t have_u)
             p->stats.sync_ok++;
             p->stats.bursts++;
             train_stats(p, k_sdb, KNOWN_PARTS);
-            schhd(p, &soft[282]);
-            p->locked = true;
-            p->inverted = (yc < 0);
-            p->misses = 0;
-            p->next = t + U_BURST;
-            next_slot(p);
-            return true;
+            schhd(p, &soft[282], true);
+        } else {
+            p->tdma_known = false; // its timing kept: the BSCH tried again at the next ones (burst())
+            p->since_sdb = 0;
         }
-        p->next = (i + 2) * U_SAMPLE;
+        p->locked = true;
+        p->inverted = (yc < 0);
+        p->misses = 0;
+        p->next = t + U_BURST;
+        next_slot(p);
+        return true;
     }
     return false;
 }
@@ -823,6 +888,7 @@ void tetra_phy_samples(tetra_phy *p, const int16_t *x, int n)
         // fell behind the ring: start again from the oldest samples kept
         if (p->locked) {
             p->locked = false;
+            p->tdma_known = false;
             p->stats.lost++;
         }
         p->next = oldest_u + (uint32_t)((EQ_HALF + 3) * U_SAMPLE);

@@ -56,7 +56,7 @@ All of these can be changed in Options → Key settings (see [12](#12-lock-quick
 | # long | Reverse repeater (channel mode only) | Same |
 | * | Timeslot | Bandwidth 12.5 / 25 kHz |
 | * long | Back to the channel's (VFO's) own timeslot | — |
-| SK1 + * | Mode: FM → AM → USB → LSB → DMR → P25 → NXDN → M17 → YSF → D-STAR | Same |
+| SK1 + * | Mode: FM → AM → USB → LSB → DMR → P25 → NXDN → M17 → YSF → D-STAR → TETRA | Same |
 | ▶ / ◀ | Talk group + / − (through the RX group list) | Squelch + / − |
 | SK2 + ▶ / ◀ | Power + / − | Same |
 | SK2 + ▶ long | User power | Same |
@@ -222,7 +222,7 @@ and B): **hold the back key** to switch, or choose in the VFO menu.
 | Choose the receive / the transmit frequency | SK2 + ▲ / SK2 + ▼ |
 | Type a frequency | Digits (e.g. `43500000`: it is set after the 8th digit, or with the menu key; the back key deletes one) |
 | Swap Rx and Tx while held | SK1 + SK2 |
-| Mode: FM → AM → USB → LSB → DMR → P25 → NXDN → M17 → YSF → D-STAR | SK1 + * |
+| Mode: FM → AM → USB → LSB → DMR → P25 → NXDN → M17 → YSF → D-STAR → TETRA | SK1 + * |
 | Squelch (FM, AM, SSB) / talk group (DMR, P25, NXDN) | ▶ ◀ |
 
 Changing the receive frequency moves the transmit one along, the offset kept (e.g. −7.6 MHz for a repeater): set the
@@ -368,6 +368,19 @@ played, there is no callsign filter).
 - Received by software demodulation (GMSK) and our own D-STAR vocoder, transmitted with our own D-STAR encoder; tested
   with an MMDVM hotspot (it receives our transmissions at 0.0 % BER).
 
+**TETRA** (ETSI EN 300 392, pi/4-DQPSK 18000 symbols/s, 25 kHz, **receive only**): set the receive frequency to a
+TETRA base station's main carrier (downlink). The bottom bar shows `TETRA` and `25K`; until the cell is found,
+"Looking for a TETRA cell..." below the frequencies.
+
+- Once the radio follows the cell and has its synchronization (once a second): the cell's card, its network MCC-MNC
+  large (`302-1`), the country of the MCC under it, then the location area (`LA 1234`), how long it has been followed
+  and the colour code (`CC 5`).
+- Only the system information the base station broadcasts (SYNC, SYSINFO) is decoded: **no speech, no messages, no
+  call content of any kind**, no talkgroups. It cannot transmit: PTT shows "TETRA Rx Only".
+- Sensitivity (a cell simulated with a HackRF): at -112 dBm nearly every second decoded; at -117 dBm followed within
+  some 6 s, then half the synchronizations decoded; still followed at -119 dBm.
+- The rules on receiving private networks differ from country to country: check yours before using it.
+
 ### Editing the VFO (hold the menu key)
 
 As the channel's editing screen (see [3](#editing-hold-the-menu-key)); after the VFO's own tiles:
@@ -381,7 +394,6 @@ As the channel's editing screen (see [3](#editing-hold-the-menu-key)); after the
 | Tx <-> Rx › | Swap the frequencies |
 | Rx -> Tx › / Tx -> Rx › | Copy the receive frequency to transmit / the other way |
 | Identify › | Which digital mode is on the receive frequency, and its colour code / NAC / RAN / DG-ID / CAN; Apply puts it into the VFO (see [Identify](#shortcuts-on-the-main-screens-defaults)) |
-| TETRA › | The TETRA cell on the receive frequency (a base station's main carrier, receive only): its network (MCC / MNC), colour code, location area (LA) and main carrier's downlink frequency (DL). "Looking for a TETRA cell..." until its first synchronization burst (one a second), "No TETRA cell" after 3 s without one; it keeps looking. No speech, no talkgroups yet (#669). The radio only receives while this screen is shown |
 | New chan › | Save the VFO as a new channel ("New channel N"); also appended to the zone in use, unless All Channels is selected; asks first |
 | Details › | All the settings of this VFO (as the channel details) |
 

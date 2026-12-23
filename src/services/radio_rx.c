@@ -672,10 +672,8 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
             ident_radio_start();
             rs.ident_running = true;
         }
-        // TETRA (tetra_screen.c, the channel's mode DMR too): its receiver on the recording at 38.4 kHz, the FD6818's
-        // filters widest
-        bool tetra = (rs.channel.not_in_codeplug_flag & CODEPLUG_TETRA) != 0;
-        if (tetra) {
+        // TETRA: its receiver on the recording at 38.4 kHz, the FD6818's filters widest (tetra_radio.c)
+        if (rs.channel.mode == CODEPLUG_MODE_TETRA) {
             tetra_radio_start();
             rs.tetra_running = true;
         }
@@ -709,7 +707,7 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
             rs.dstar_running = true;
         }
         // DMR: received in software the same way (dmr_soft.c); the engine stands aside but transmits
-        if (!identify && !tetra && (rs.channel.mode == CODEPLUG_MODE_DMR) && dmr_soft_wanted()) {
+        if (!identify && (rs.channel.mode == CODEPLUG_MODE_DMR) && dmr_soft_wanted()) {
             dmr_soft_start();
             rs.dmrs_running = true;
         }

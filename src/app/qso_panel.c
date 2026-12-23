@@ -506,6 +506,25 @@ void qso_panel_draw_mdc(const mdc_rx_call_t *call, bool wide, const char *channe
                        channel_name, power, wide ? "25K" : "12.5K");
 }
 
+void qso_panel_draw_tetra(const tetra_result_t *cell, const char *channel_name)
+{
+    const tetra_cell *c = &cell->cell;
+    char network[16];
+    char cc[12];
+    char la[16];
+    char place[40];
+
+    snprintf(network, sizeof(network), "%u-%u", (unsigned)c->mcc, (unsigned)c->mnc);
+    snprintf(cc, sizeof(cc), "CC %u", (unsigned)c->colour_code);
+    snprintf(la, sizeof(la), "LA %u", (unsigned)c->location_area);
+    // the country of the MCC: a DMR ID's first three digits are its country's MCC
+    if (!dmr_ids_country((uint32_t)c->mcc * 10000u, place, sizeof(place))) {
+        snprintf(place, sizeof(place), "MCC %u", (unsigned)c->mcc);
+    }
+    draw_callsign_call("TETRA", network, c->sysinfo_valid ? la : NULL, NULL, cc, place, NULL, channel_name,
+                       text(TEXT_RX_ONLY), "25K"); // receive only, as the VFO's bottom bar says
+}
+
 void qso_panel_draw_nxdn(const nxdn_call_t *call, const char *channel_name, const char *power)
 {
     dmr_call_t shown = {.source = call->src, .tg_or_pc = nxdn_call_tg_or_pc(call)};

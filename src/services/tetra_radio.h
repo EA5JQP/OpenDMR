@@ -36,7 +36,8 @@
 
 // TETRA downlink receive (#669): the discriminator recorded at 38.4 kHz with the FD6818's widest filters
 // (trx_wide_baseband()), the receiver tetra_phy.c on it: the cell's SYNC and SYSINFO. Its state in the overlay RAM
-// (OVERLAY_TETRA). Started by radio_rx.c on a channel marked CODEPLUG_TETRA (tetra_screen.c), never transmits.
+// (OVERLAY_TETRA). Started by radio_rx.c on a TETRA channel or VFO (CODEPLUG_MODE_TETRA, receive only); a new SYNC or
+// SYSINFO, a lock found or lost: the screens told (UI_DATA_SIGNAL).
 
 typedef struct {
     bool locked;       // the cell's bursts followed
@@ -58,5 +59,7 @@ extern volatile uint32_t tetra_radio_inject_at, tetra_radio_inject_n;
 void tetra_radio_start(void);
 void tetra_radio_stop(void);
 void tetra_radio_result(tetra_result_t *out);
+// The cell the receiver follows (it runs, is locked and has decoded a SYNC): its result; false: none
+bool tetra_radio_cell(tetra_result_t *out);
 
 #endif
