@@ -1210,7 +1210,11 @@ static void check(void)
         return;
     }
 
-    if (!aprs.trigger) {
+    // A beacon still going: not due again yet (its next time is set once it is done, sent(); due meanwhile, it went
+    // out a second time right after it)
+    bool in_flight = aprs.waiting || aprs.dmr_waiting || aprs.ysf_waiting;
+
+    if (!aprs.trigger && !in_flight) {
         if (aprs.s.mode == MODE_SMART) {
             aprs.trigger = smart_check();
         } else if ((aprs.s.mode == MODE_AUTO) &&
