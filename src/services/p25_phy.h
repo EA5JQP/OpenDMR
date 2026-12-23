@@ -141,6 +141,14 @@ bool afrec_half_switched(void); // the modem has finished a half afrec_read() ha
 extern volatile uint32_t afrec_early;
 extern volatile uint32_t afrec_half_us; // the time the last half was seen finished (systime_get_us())
 extern volatile uint32_t afrec_rewrites;
+// The fast recording: the modem at 38.4 kHz, read by the 1 ms tick (afrec_tick()): each sample's high byte, two in a
+// row averaged; afrec_read() gives those (19.2 kHz, 8 bit x 256) from the ring given by afrec_fast_ring() (n a power
+// of 2; nothing kept before it is given); *half_end once for each 6.67 ms half
+bool afrec_start_fast(uint32_t bw);
+void afrec_fast_ring(int16_t *ring, uint32_t n);
+void afrec_tick(void); // the FreeRTOS tick hook (systime.c)
+// halves, samples lost (the ring full), halves lost (the tick late), the tick's max us, its us in all, samples read
+extern volatile uint32_t afrec_fast_stats[6];
 
 // NXDN experiments: the FM receive recording (the AF input at 8 kHz) into p25_phy_buf (p25_phy.c)
 int nxdn_af_capture(int halves, uint32_t fm_bandwidth, int work_mode);

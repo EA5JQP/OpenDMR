@@ -58,6 +58,9 @@ typedef struct {
     bool (*tx_ready)(void);          // the PTT held: transmit() now (or NULL: at once); false: receiving meanwhile
     bool precise_clock;              // the halves' ends timed to some us (afrx_sample_us()): polled every 1 ms, watched
     bool read_parts;                 // the recording read every 1 ms as it comes (afrec_start()): about 3 ms late, not up to 32
+    bool fast;                       // the fast recording (afrec_start_fast()): samples at 19.2 kHz, read every 1 ms
+    int16_t *fast_ring;              // ... and kept by the 1 ms tick in this (the receiver's overlay), until read
+    uint32_t fast_ring_n;            // its samples, a power of 2
     void (*data)(void);              // a data transmission asked (afrx_data()): sent, then back (or NULL)
     afrx_stats_t stats;
 } afrx_ops_t;

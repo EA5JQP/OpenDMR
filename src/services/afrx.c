@@ -119,6 +119,12 @@ static void receive_again(const afrx_ops_t *o)
 
 static volatile bool data_want;
 
+// the recording on for the receiver (the DMR engine standing aside from then on)
+static bool rec_start(const afrx_ops_t *o)
+{
+    return o->fast ? afrec_start_fast(o->bw) : afrec_start(o->bw, o->read_parts);
+}
+
 // the PTT's transmission (send: o->transmit) or a data transmission (o->data): the recording and the playback off
 static void transmit(const afrx_ops_t *o, void (*send)(void))
 {
@@ -132,8 +138,11 @@ static void transmit(const afrx_ops_t *o, void (*send)(void))
     debug_state();
     send();
     stack_check();
-    if (!afrec_start(o->bw, o->read_parts)) {
+    if (!rec_start(o)) {
         afrx_debug[1]++;
+    }
+    if (o->fast) {
+        afrec_fast_ring(o->fast_ring, o->fast_ring_n);
     }
     receive_again(o);
     tx_busy = false;
@@ -146,7 +155,7 @@ static void task_main(void *arg)
     (void)arg;
     for (;;) {
         const afrx_ops_t *p = current;
-        vTaskDelay(pdMS_TO_TICKS((p && (p->precise_clock || p->read_parts)) ? 1 : POLL_MS));
+        vTaskDelay(pdMS_TO_TICKS((p && (p->precise_clock || p->read_parts || p->fast)) ? 1 : POLL_MS));
         debug_state();
         busy = true;
         const afrx_ops_t *o = current;
@@ -178,7 +187,7 @@ static void task_main(void *arg)
             uint32_t t0 = systime_get_us();
             TickType_t now = xTaskGetTickCount();
             const afrx_stats_t *s = &o->stats;
-            if (half_end) {
+            if (half_end && !o->fast) { // (the fast recording's halves counted by the tick: afrec_fast_stats)
                 if (last_half && ((now - last_half) > pdMS_TO_TICKS(48))) {
                     clk_n = 0; // the samples no longer the time since the start
                     if (s->missed) {
@@ -190,8 +199,11 @@ static void task_main(void *arg)
                 }
                 last_half = now;
             }
+            if (half_end && o->fast && s->halves) {
+                (*s->halves)++;
+            }
             clk_samples += (uint32_t)n;
-            if (half_end) {
+            if (half_end && !o->fast) {
                 clk_off[clk_n % CLOCK_HALVES] = afrec_half_us - clk_samples * 125u;
                 clk_n++;
                 next_half_us = afrec_half_us + 32000u;
@@ -222,11 +234,14 @@ bool afrx_start(const afrx_ops_t *ops)
         task = xTaskCreateStatic(task_main, "afrx", STACK_WORDS, NULL, tskIDLE_PRIORITY + 3, task_stack, &task_tcb);
     }
     // the modem to FM recording first: the DMR engine stands aside from then on, then the state into the overlay
-    if (!afrec_start(ops->bw, ops->read_parts)) {
+    if (!rec_start(ops)) {
         return false;
     }
     vTaskDelay(pdMS_TO_TICKS(5));
     overlay_claim(ops->overlay);
+    if (ops->fast) { // its ring in the overlay now claimed
+        afrec_fast_ring(ops->fast_ring, ops->fast_ring_n);
+    }
     tx_want = false;
     data_want = false; // a request left by the receiver before (dmr_soft.c: waiting for its repeater) is not this one's
     current = ops;
