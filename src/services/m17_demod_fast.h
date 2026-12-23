@@ -25,8 +25,8 @@
  * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-// M17 4FSK demodulation from the fast recording (afrec_start_fast(): the discriminator at 38.4 kHz, two samples in a
-// row averaged: 19.2 kHz, 4 samples a symbol, a frame 768): no OS, no hardware; also built on the PC. A fixed
+// M17 4FSK demodulation from the recording at 19.2 kHz (p25_phy.c AFREC_19K2: the discriminator at 38.4 kHz, two
+// samples in a row averaged: 4 samples a symbol, a frame 768): no OS, no hardware; also built on the PC. A fixed
 // equaliser first (9 taps).
 // The syncs by correlation (each start's, once). Hunting: the starts whose sync is there a frame later too, the best
 // few decoded, one whose LICH decodes or whose LSF's CRC is good taken. Locked: the timing to a fraction of a sample

@@ -29,9 +29,9 @@
 /*
  * OpenDMR, service: the M17 receiver (m17_radio.h, m17/README.md).
  *
- * The modem records its AF input (the FD6818's discriminator, here without the de-emphasis) at 38.4 kHz, the fast
- * recording (p25_phy.c afrec_start_fast()): the 1 ms tick reads it through a fixed equaliser, every 2nd sample kept;
- * the software receivers' task (afrx.c) gives those (19.2 kHz) to m17_demod_fast.c (4FSK in software: the syncs found
+ * The modem records its AF input (the FD6818's discriminator, here without the de-emphasis) at 38.4 kHz: the 1 ms
+ * tick reads it, two samples in a row averaged (p25_phy.c AFREC_19K2); the software receivers' task (afrx.c) gives
+ * those (19.2 kHz) to m17_demod_fast.c (4FSK in software: the syncs found
  * by correlation, the timing to a fraction of a sample, the levels and an equaliser from each frame), whose soft
  * symbols go into m17_core.c
  * (frames, FEC, LSF / LICH). Each stream frame's two Codec 2 3200 frames are decoded (c2dec.c) into the playback's
@@ -98,7 +98,7 @@ volatile uint32_t m17_tx_stats[4];    // calls, stream frames, the longest Codec
 
 /* in the overlay */
 static m17_fast dm OVERLAY_BSS;
-// the fast recording's ring (afrec_start_fast(): 19.2 kHz, filtered; the 1 ms tick writes, the afrx task reads)
+// the recording's ring (19.2 kHz: p25_phy.c afrec_ring(), the 1 ms tick writes, the afrx task reads)
 #define FAST_RING 2048
 static int16_t fast_ring[FAST_RING] OVERLAY_BSS;
 static m17_rx rx OVERLAY_BSS;
@@ -589,9 +589,9 @@ static void end_call(void)
 
 static const afrx_ops_t ops = {
     .bw = AFREC_BW_FLAT, // no band-pass, no de-emphasis
-    .fast = true,
-    .fast_ring = fast_ring,
-    .fast_ring_n = FAST_RING,
+    .rate = AFREC_19K2,
+    .ring = fast_ring,
+    .ring_n = FAST_RING,
     .overlay = OVERLAY_M17,
     .play = &play_cfg,
     .rx_init = receive_init,
