@@ -131,7 +131,7 @@ static void enter(void *arg)
                               : (entry.own_only ? ENTRY_OWN_ID : ((arg == NUMBER_ENTRY_DTMF) ? ENTRY_DTMF : ENTRY_TG));
     if (arg == NUMBER_ENTRY_DGID) {
         entry.type = ENTRY_DGID;
-        entry.own_only = true; // # doesn't change it (opens the YSF room entry)
+        entry.own_only = true; // # doesn't change its type: it turns into the YSF room entry
         entry.fresh = true;
         set_digits(dgid_current);
     } else if (arg == NUMBER_ENTRY_YSF_ROOM) {
@@ -385,7 +385,7 @@ static bool handle(const ui_event_t *ev)
     }
     if (press && (ev->key == UI_KEY_HASH)) {
         if (entry.type == ENTRY_DGID) {
-            ui_push(&number_entry_screen, NUMBER_ENTRY_YSF_ROOM);
+            enter(NUMBER_ENTRY_YSF_ROOM); // this entry becomes the room's (one entry state: not a screen over it)
             return true;
         }
         if (!entry.own_only) {

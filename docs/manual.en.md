@@ -51,7 +51,7 @@ All of these can be changed in Options → Key settings (see [12](#12-lock-quick
 
 | Keys | DMR | FM |
 |---|---|---|
-| # | Enter a talk group / private call number (YSF: the DG-ID; then # again in it: the room entry) | Enter DTMF |
+| # | Enter a talk group / private call number (YSF: the DG-ID; twice, or # again in it: the room) | Enter DTMF |
 | SK2 + # | Contact list | DTMF contact list |
 | # long | Reverse repeater (channel mode only) | Same |
 | * | Timeslot | Bandwidth 12.5 / 25 kHz |
@@ -337,10 +337,11 @@ comes the target, `ALL`, with the CAN on the right of its line (e.g. `CAN 0`).
   M17 and D-STAR too.
 - **#** on a main screen changes the DG-ID: the current one is shown, type the digits (the first one replaces it) or
   ▲ ▼ +/- 1, the menu key sets it. On a channel it is for now (another channel or power off: the channel's own again),
-  on a VFO it is kept. Pressing **#** again in the DG-ID entry opens the **YSF room entry**: `#` is already shown,
-  type the five digits of the hotspot's room, ◀ deletes a digit, and the menu key sends the DTMF room command (`#` +
-  5 digits) to the hotspot over V/D mode 2, which switches its Wires-X room without changing the radio's DG-ID.
-  Fewer than five digits are refused; the back key returns to the DG-ID entry.
+  on a VFO it is kept.
+- **#** twice quickly (within 400 ms) on a main screen, or **#** again in the DG-ID entry, opens the **YSF room
+  entry**: `#` is already shown, type the five digits of the hotspot's room, ◀ deletes a digit, and the menu key sends
+  the DTMF room command (`#` + 5 digits) to the hotspot over V/D mode 2 (about 4 s), whose gateway switches its
+  Wires-X room; the radio's DG-ID does not change. Fewer than five digits are not sent; the back key leaves.
 - **Transmit**: V/D mode 2 (DN on Yaesu radios), always to ALL, from the callsign in the CPS's General settings. A call
   received shows the caller's callsign in large letters (joining a call late: the callsign after about half a second).
 - **DN or VW**: the **Rate** row of the channel details (on a YSF channel or VFO), ◀ DN, ▶ VW (full rate voice, IMBE:
