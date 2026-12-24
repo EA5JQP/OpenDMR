@@ -54,6 +54,9 @@ typedef struct {
 bool font_cjk_get_glyph(uint32_t code, uint8_t ascent, font_cjk_glyph_t *glyph);
 // Draws it with its baseline at y (LCD pixels)
 void font_cjk_draw_glyph(int32_t x, int32_t baseline, const font_cjk_glyph_t *glyph, uint16_t colour);
+// A built-in font's glyph whose bitmap is in the data flash (font.h FONT_GLYPH_EXT: 4 bit levels, 2 a byte, not
+// compressed), at its ink box's top left, the rows in the window drawn; through the same cache as the Han glyphs
+void font_cjk_draw_levels(int32_t x0, int32_t y0, uint32_t bitmap, uint8_t width, uint8_t height, uint16_t colour);
 // Unicode of a GB2312 character (names in the codeplug), 0 when unknown or without a font file with the table
 uint16_t font_cjk_gb2312_to_unicode(uint8_t high, uint8_t low);
 bool font_cjk_has(const char *name);     // that font file is installed

@@ -85,6 +85,7 @@
 #include "sms_screen.h"
 #include "aprs_station.h"
 #include "p25_lockouts.h"
+#include "fwdata.h"
 
 volatile unsigned long freertos_assert_line = 0;
 
@@ -108,6 +109,7 @@ int main(void)
     leds_init();
 
     flash_init();
+    fwdata_check(); // the overlays and the accented letters in the data flash: this build's?
     debug_log_init();
     security_load();
     extra_options_load();

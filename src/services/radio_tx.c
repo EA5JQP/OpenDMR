@@ -49,6 +49,7 @@
 #include "mdc1200.h"
 #include "mdc_rx.h"
 #include "codeplug.h"
+#include "fwdata.h"
 #include "dmr.h"
 #include "hotspot.h"
 #include "p25_radio.h"
@@ -611,6 +612,9 @@ radio_tx_check_t tx_check(const codeplug_channel_t *c, bool valid)
     }
     if (!codeplug_mode_can_transmit(c->mode)) {
         return RADIO_TX_RX_MODE;
+    }
+    if (!fwdata_ok() && (c->mode != CODEPLUG_MODE_FM) && !codeplug_mode_is_ssb(c->mode)) {
+        return RADIO_TX_NO_FWDATA;
     }
     if (!codeplug_frequency_can_transmit(c->tx_freq) || !in_band_limits(c->tx_freq)) {
         return RADIO_TX_OUT_OF_BAND;
