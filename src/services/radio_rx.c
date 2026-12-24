@@ -521,7 +521,9 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
 
     eco_reset(); // the channel is set up receiving: the power saving starts over
 
-    bool fast = valid && rs.has_channel && (was_analog || rs.ssbs_running) && only_retuned(next);
+    bool fast = valid && rs.has_channel && !rs.setup_again && (was_analog || rs.ssbs_running) && only_retuned(next);
+
+    rs.setup_again = false;
 
     // Only the squelch level changed (the satellite screen's knob, the quick keys): taken at the next reading, nothing
     // set up again (that restarted the APRS receiver and its noise reduction, a noise loud for seconds: #394)

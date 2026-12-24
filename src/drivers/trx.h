@@ -102,6 +102,15 @@ void trx_read_signal(uint8_t *signal, uint8_t *noise);
 void trx_set_rx_tone(uint16_t tone); // CODEPLUG_CSS_NONE: off
 void trx_set_tx_tone(uint16_t tone);
 bool trx_rx_tone_detected(uint16_t tone);
+
+// Frequency detection (#685): a transmitter nearby, wherever the receiver is tuned (the FD68xx: 0.2 - 0.3 s a reading;
+// nothing there: a frequency of the noise, so a reading counts only when the next ones agree); then, tuned to it, its
+// CTCSS tone or DCS code. Receiving on an analog channel
+bool trx_has_freq_count(void);
+void trx_freq_count(bool on);                  // a reading started (on), or none
+bool trx_freq_count_read(uint32_t *frequency); // the reading done (10 Hz); false: still counting
+void trx_css_scan(bool on);       // the tone squelch off, the CTCSS / DCS scan on; off: no tone (set the channel's again)
+uint16_t trx_css_scan_read(void); // a DCS code (tones.h TONES_DCS ...), CTCSS in 0.1 Hz (not rounded), CODEPLUG_CSS_NONE
 // The FFSK 1200 / 1800 Hz receiver (MDC1200): after the 4 sync bytes (either polarity), length bytes in the sync's
 // polarity as given; off as well before transmitting (trx_tx_fsk() leaves it off). Poll: true with a packet in data
 void trx_fsk_rx(const uint8_t sync[4], uint8_t length, bool on);
