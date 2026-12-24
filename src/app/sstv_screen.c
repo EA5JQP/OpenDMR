@@ -703,16 +703,19 @@ static void beep_change(int direction, uint8_t modifiers)
 
 static const ui_custom_t beep_item = {.format = beep_format, .change = beep_change, .is_bool = true};
 
-// Delete the received image: erase its slot in the flash so a new reception starts over it
+// Delete the received image: its header erased, the slot reads as empty. Not while an image is coming in (the
+// writer's) or one is going out (sending may read this slot).
 static void clear_select(void)
 {
-    if (!slot_has_image(SSTV_SLOT_RX)) {
+    bool ok;
+
+    if ((rx.state == SSTV_RX_RECEIVING) || sending || !slot_has_image(SSTV_SLOT_RX)) {
         return;
     }
-    sstv_store_clear(SSTV_SLOT_RX);
-    info_read[SSTV_SLOT_RX] = false; // force re-read of the now-empty slot
+    ok = sstv_store_clear(SSTV_SLOT_RX);
+    info_read[SSTV_SLOT_RX] = false; // read again: empty now
     ui_pop();
-    ui_notify(TEXT_SSTV_CLEAR, TEXT_SSTV_DELETED, UI_NOTICE_OK, 2000);
+    ui_notify(TEXT_SSTV_CLEAR, ok ? TEXT_SSTV_DELETED : TEXT_ERROR, ok ? UI_NOTICE_OK : UI_NOTICE_ERROR, 2000);
 }
 
 static const ui_custom_t view_item = {.format = action_format, .select = view_select};

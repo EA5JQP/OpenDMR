@@ -818,6 +818,7 @@ or "Not sent". The picture goes out in the mode it was written or received in: R
 | Send CPS image | The send view with the CPS's picture ("No image" when none was written) |
 | Receive | The receiver on / off while the page is open (off: the page only shows the pictures) |
 | Beep when received | The beep at the end of a picture |
+| Delete image | Deletes the received picture, a whole or a partial one (not while one is coming in or being sent) |
 
 **From a satellite.** On the pass screen of an FM satellite (the voice frequencies), **▲** opens this page on the
 satellite's downlink. The receive frequency keeps following the Doppler (in 500 Hz steps), and while sending the

@@ -42,7 +42,7 @@
 
 // The characters of each key, in tapping order (io/keyboard.c)
 static const char *const tap_map[] = {
-    "0 ",      "1-,.!@:?()~/[]#<>=*+$%'`&|_^{}",
+    "0 ",      "1.-,!@:?()~/[]#<>=*+$%'`&|_^{}",
     "abc2ABC", "def3DEF",
     "ghi4GHI", "jkl5JKL",
     "mno6MNO", "pqrs7PQRS",
