@@ -390,6 +390,19 @@ void squelch_close(void)
     signal_low = 0;
 }
 
+// Before a transmission: the squelch closed, the speaker's amplifier silent first (TX_AMP_STOP_MS) when it played.
+// The FD6818 going to transmit under an amplifier still on was a click with the squelch open, on any FM channel (#394).
+// No playback buffer to wait for here (the FD6818's audio straight to the amplifier): only the amplifier's switch-off
+#define TX_AMP_STOP_MS 5
+void squelch_close_for_tx(void)
+{
+    if (rs.audio_needs_amp) {
+        audio_amp(false);
+        vTaskDelay(pdMS_TO_TICKS(TX_AMP_STOP_MS));
+    }
+    squelch_close();
+}
+
 // The standby LED (#415): with the option on, the green LED flashes STANDBY_LED_ON_MS every STANDBY_LED_EVERY_MS
 // while nothing is heard and the radio doesn't transmit. A signal owns the LED (the squelch, the voice): a flash it
 // meets is left to it
