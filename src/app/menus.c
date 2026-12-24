@@ -43,6 +43,7 @@
 #include "contacts.h"
 #include "channel_details.h"
 #include "rssi_screen.h"
+#include "detect_screen.h"
 #include "fm_radio.h"
 #include "gps_screen.h"
 #include "satellite_screen.h"
@@ -442,6 +443,7 @@ enum {
     MAIN_SMS,
     MAIN_OPTIONS,
     MAIN_RSSI,
+    MAIN_FREQ_DETECT,
     MAIN_FM_RADIO,
     MAIN_GPS,
     MAIN_APRS,
@@ -460,6 +462,7 @@ static const ui_item_t main_menu_items[MAIN_ITEMS] = {
     [MAIN_SMS] = {TEXT_SMS, ICONS_MAIL, UI_ITEM_CUSTOM, &sms_menu_entry, NULL},
     [MAIN_OPTIONS] = {TEXT_OPTIONS, ICONS_SETTINGS, UI_ITEM_LIST, &options, NULL},
     [MAIN_RSSI] = {TEXT_RSSI, ICONS_SIGNAL, UI_ITEM_SCREEN, &rssi_screen, NULL},
+    [MAIN_FREQ_DETECT] = {TEXT_FREQ_DETECT, ICONS_SCAN, UI_ITEM_SCREEN, &detect_screen, (void *)1},
     [MAIN_FM_RADIO] = {TEXT_FM_RADIO, ICONS_FM_RADIO, UI_ITEM_SCREEN, &fm_radio_screen, NULL},
     [MAIN_GPS] = {TEXT_GPS, ICONS_LOCATION, UI_ITEM_SCREEN, &gps_screen, NULL},
     [MAIN_APRS] = {TEXT_APRS, ICONS_APRS, UI_ITEM_LIST, &aprs_menu, NULL},

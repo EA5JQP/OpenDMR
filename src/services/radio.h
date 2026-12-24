@@ -208,4 +208,17 @@ bool radio_sweep_found(uint32_t *frequency);             // once: the trigger st
 uint32_t radio_sweep_position(void);                     // the frequency tuned now
 uint32_t radio_sweep_peak(uint16_t bin); // where a bin's reading was (its strongest point); 0: none yet
 
+// Frequency detection (radio_detect.c, #685): a transmitter nearby, on any frequency, while the screen's channel is
+// set and receiving (an FM channel to hunt on); once found the screen sets a channel on its frequency: an analog one
+// gets its tone. Its signal gone: hunting again
+typedef struct {
+    uint32_t seq;       // +1 at each transmitter found
+    bool hunting;       // looking for one (the last found kept)
+    uint32_t frequency; // 10 Hz, as the chip counted it (not rounded); 0: none yet
+    uint16_t tone;      // its CTCSS tone (a standard one) or DCS code (tones.h); CODEPLUG_CSS_NONE: none (yet)
+} radio_detect_t;
+void radio_detect_start(void);
+void radio_detect_stop(void);
+void radio_detect_read(radio_detect_t *out);
+
 #endif

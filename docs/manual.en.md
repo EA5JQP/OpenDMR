@@ -693,6 +693,22 @@ outbox shows Delivered), **Hytera** or **DMR** (AnyTone's). Messages in any of t
 
 dBm (large), S meter and frequency. * shows the raw signal and noise readings too.
 
+### Freq detect
+
+Finds a transmitter close by, on any frequency of the VHF and UHF bands, without knowing where to look: the RF chip
+counts the frequency of a strong signal directly. Hold the radio near the transmitting one.
+
+- While looking the title shows "Detecting..."; a transmitter found shows its **Freq** (as counted, 10 Hz) in about
+  two seconds.
+- Then the radio listens on it: a digital mode is identified as on the Identify screen (DMR colour code, P25 NAC, NXDN
+  RAN, C4FM DG-ID, M17 CAN); else it is **FM**, heard through the speaker, with its **Tone** (CTCSS, or the DCS code;
+  an inverted code shows as the normal code it is on the air: D754I as D116N).
+- When the signal stops it looks again; the last one stays on the screen.
+- The menu key (**Save**): choose the frequency as counted or rounded to 2.5, 6.25 or 12.5 kHz steps; the VFO in use
+  is set to it (frequency, mode, tone or colour code ...) and the VFO screen shows.
+- Signals on the air all the time are found (FM, P25, NXDN, C4FM, D-STAR, M17, a DMR repeater). **DMR direct mode is
+  not**: it transmits in one timeslot only, half of the time.
+
 ### FM radio (SK1)
 
 <img src="manual/en/fm-radio.png" alt="FM radio">
