@@ -129,7 +129,7 @@ void transmit_on(void)
     uint32_t tx = rs.channel.tx_freq;
 
     aprs_rx_stop(); // its recording holds the modem's work mode, which the FM transmission changes
-    squelch_close();
+    squelch_close_for_tx();
     mdc_rx_arm(false); // the FSK receiver off while sending (receive_on() arms it again)
     rx_beep_cancel();
     leds_red(true);

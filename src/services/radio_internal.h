@@ -144,6 +144,7 @@ uint32_t radio_sweep_wait_ms(uint32_t otherwise); // the radio task's sleep whil
 bool radio_detect_work(bool applied); // radio_detect.c: true: hunting, no machine
 uint32_t radio_detect_wait_ms(uint32_t otherwise);
 void squelch_close(void);
+void squelch_close_for_tx(void); // squelch_close(), the speaker silent first
 void standby_led_pass(void); // receiving: the standby LED's flash (#415)
 void receive_on(void);
 void apply_channel(void);
