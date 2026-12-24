@@ -47,6 +47,7 @@
 #include "codeplug_text.h"
 #include "settings.h"
 #include "extra_options.h"
+#include "position.h"
 #include "codeplug.h"
 #include "battery.h"
 #include "datetime.h"
@@ -209,49 +210,54 @@ static double fixed32_degrees(uint32_t f) // the settings': sign 31, degrees 30:
     return (f & 0x80000000) ? -value : value;
 }
 
-// distanceToLocation() in 0.1 km (returns >= NO_LOCATION_DISTANCE when unset)
-static int32_t channel_distance_tenths(const codeplug_channel_t *c, int order)
+// distanceToLocation() in 0.1 km
+static int32_t channel_distance(int number, int order)
 {
-    if ((settings.location_lat != LOCATION_UNSET) && (c->libre_dmr_flag1 & FLAG1_USE_LOCATION)) {
-        uint32_t lat = c->location_lat0 | ((uint32_t)c->location_lat1 << 8) | ((uint32_t)c->location_lat2 << 16);
-        uint32_t lon = c->location_lon0 | ((uint32_t)c->location_lon1 << 8) | ((uint32_t)c->location_lon2 << 16);
+    codeplug_channel_t c;
+
+    if (codeplug_get_channel(number, &c) && (c.libre_dmr_flag1 & FLAG1_USE_LOCATION)) {
+        uint32_t lat = c.location_lat0 | ((uint32_t)c.location_lat1 << 8) | ((uint32_t)c.location_lat2 << 16);
+        uint32_t lon = c.location_lon0 | ((uint32_t)c.location_lon1 << 8) | ((uint32_t)c.location_lon2 << 16);
 
         if ((lat != 0) && (lon != 0)) {
             const double rad = 0.017453292519943295;
             double lat1 = fixed32_degrees(settings.location_lat) * rad;
-            double lat2 = fixed24_degrees(c->location_lat0, c->location_lat1, c->location_lat2) * rad;
-            double dlon = (fixed24_degrees(c->location_lon0, c->location_lon1, c->location_lon2) -
+            double lat2 = fixed24_degrees(c.location_lat0, c.location_lat1, c.location_lat2) * rad;
+            double dlon = (fixed24_degrees(c.location_lon0, c.location_lon1, c.location_lon2) -
                            fixed32_degrees(settings.location_lon)) * rad;
             double x = acos(CLAMP((sin(lat1) * sin(lat2)) + (cos(lat1) * cos(lat2) * cos(dlon)), -1.0, 1.0));
 
-            return (int32_t)((x * 6371.0 * 10.0) + 0.5);
+            return (int32_t)(x * 6371.0 * 10.0);
         }
     }
     return NO_LOCATION_DISTANCE + order;
 }
 
-static int32_t channel_distance(int number, int order)
+// The channel's location (sign 23, degrees 22:15, 1/10000 in 14:0) in 1/100000 degree
+static int32_t fixed24_e5(uint8_t b0, uint8_t b1, uint8_t b2)
 {
-    codeplug_channel_t c;
+    uint32_t f = b0 | ((uint32_t)b1 << 8) | ((uint32_t)b2 << 16);
+    int32_t value = (int32_t)(((f & 0x7FFFFF) >> 15) * 100000UL + ((f & 0x7FFF) * 10UL));
 
-    if (codeplug_get_channel(number, &c)) {
-        return channel_distance_tenths(&c, order);
-    }
-    return NO_LOCATION_DISTANCE + order;
+    return (f & 0x800000) ? -value : value;
 }
 
-static bool format_channel_distance_km(const codeplug_channel_t *c, char *out, size_t size)
+// "12.3km NE": the channel's location from ours (position.c, as the callers'); false: either not known
+static bool format_channel_distance(const codeplug_channel_t *c, char *out, size_t size)
 {
-    int32_t d_x10 = channel_distance_tenths(c, 0);
+    uint32_t lat = c->location_lat0 | ((uint32_t)c->location_lat1 << 8) | ((uint32_t)c->location_lat2 << 16);
+    uint32_t lon = c->location_lon0 | ((uint32_t)c->location_lon1 << 8) | ((uint32_t)c->location_lon2 << 16);
+    uint32_t metres;
+    uint16_t bearing;
+    char distance[12];
 
-    if (d_x10 >= NO_LOCATION_DISTANCE) {
+    if (!(c->libre_dmr_flag1 & FLAG1_USE_LOCATION) || (lat == 0) || (lon == 0) ||
+        !position_from_own(fixed24_e5(c->location_lat0, c->location_lat1, c->location_lat2),
+                           fixed24_e5(c->location_lon0, c->location_lon1, c->location_lon2), &metres, &bearing)) {
         return false;
     }
-    if (d_x10 < 100) { // < 10.0 km: one decimal place
-        snprintf(out, size, "%ld.%ldkm", (long)(d_x10 / 10), (long)(d_x10 % 10));
-    } else {
-        snprintf(out, size, "%ldkm", (long)((d_x10 + 5) / 10));
-    }
+    position_format_metres(distance, sizeof(distance), metres, true);
+    snprintf(out, size, "%s %s", distance, position_direction(bearing));
     return true;
 }
 
@@ -1352,7 +1358,7 @@ static void draw(void)
         panel.recent_count = recent_found;
     }
 
-    if (extra_option(EXTRA_OPTION_SHOW_CHANNEL_DIST) && format_channel_distance_km(&channel, dist_text, sizeof(dist_text))) {
+    if (extra_option(EXTRA_OPTION_SHOW_CHANNEL_DIST) && format_channel_distance(&channel, dist_text, sizeof(dist_text))) {
         panel.line_distance = dist_text;
     }
 
