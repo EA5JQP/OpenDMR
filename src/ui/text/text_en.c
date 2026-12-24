@@ -602,4 +602,6 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_SSTV_SENT] = "Image sent",
     [TEXT_SSTV_NOT_SENT] = "Not sent",
     [TEXT_TETRA_VOICE] = "TETRA voice",
+    [TEXT_SSTV_CLEAR] = "Delete image",
+    [TEXT_SSTV_DELETED] = "Image deleted",
 };
