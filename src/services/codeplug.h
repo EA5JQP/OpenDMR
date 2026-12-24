@@ -378,6 +378,7 @@ typedef struct {
 void codeplug_get_dtmf_durations(codeplug_dtmf_durations_t *durations);
 
 bool codeplug_get_rx_group(int number, codeplug_rx_group_t *group); // number 1 .. CODEPLUG_RX_GROUPS_MAX
+bool codeplug_save_rx_group(int number, const codeplug_rx_group_t *group); // an RX group list in use: its contacts
 
 // The APRS configurations of the CPS (codeplugAPRS_Config_t, 64 bytes, up to 8 from 0x1588 of the EEPROM part); a
 // channel's aprs_config_index (1 ..) names one. Position fixed point 24 bits: sign bit 23, degrees 22:15, 1/10000 below
