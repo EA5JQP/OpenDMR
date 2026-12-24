@@ -407,7 +407,6 @@ static const ui_item_t options_items[] = {
     {TEXT_LANGUAGE_MENU, ICONS_LANGUAGE, UI_ITEM_CUSTOM, &language, NULL}, // "Language" in every language
     {TEXT_CALIBRATION, ICONS_WRENCH, UI_ITEM_SCREEN, &calibration_screen, NULL},
     {TEXT_FREQ_CAL, ICONS_WRENCH, UI_ITEM_SCREEN, &freq_cal_screen, (void *)1},
-    {TEXT_APRS_OPTIONS, ICONS_LOCATION, UI_ITEM_LIST, &aprs_options, NULL},
 };
 
 static const ui_list_t options = {
@@ -445,6 +444,7 @@ enum {
     MAIN_RSSI,
     MAIN_FM_RADIO,
     MAIN_GPS,
+    MAIN_APRS,
     MAIN_SATELLITE,
     MAIN_SSTV,
     MAIN_RADIO_INFO,
@@ -462,6 +462,7 @@ static const ui_item_t main_menu_items[MAIN_ITEMS] = {
     [MAIN_RSSI] = {TEXT_RSSI, ICONS_SIGNAL, UI_ITEM_SCREEN, &rssi_screen, NULL},
     [MAIN_FM_RADIO] = {TEXT_FM_RADIO, ICONS_FM_RADIO, UI_ITEM_SCREEN, &fm_radio_screen, NULL},
     [MAIN_GPS] = {TEXT_GPS, ICONS_LOCATION, UI_ITEM_SCREEN, &gps_screen, NULL},
+    [MAIN_APRS] = {TEXT_APRS, ICONS_APRS, UI_ITEM_LIST, &aprs_menu, NULL},
     [MAIN_SATELLITE] = {TEXT_SATELLITE, ICONS_SATELLITE, UI_ITEM_SCREEN, &satellite_screen, NULL},
     [MAIN_SSTV] = {TEXT_SSTV, ICONS_IMAGE, UI_ITEM_SCREEN, &sstv_screen, NULL},
     [MAIN_RADIO_INFO] = {TEXT_RADIO_INFO, ICONS_RADIO_INFO, UI_ITEM_SCREEN, &radio_info_screen, NULL},
@@ -500,7 +501,7 @@ static const struct {
     {19, &options_items[6]},
     {23, &channel_details_item},
     {24, &main_menu_items[MAIN_FIRMWARE_INFO]},
-    {25, &options_items[8]},
+    {25, &aprs_menu_items[APRS_MENU_OPTIONS]}, // "APRS options", in the APRS menu since #684
     {26, &main_menu_items[MAIN_FM_RADIO]}, // 20, the theme: not here (the design's colours)
 };
 

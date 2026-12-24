@@ -627,7 +627,8 @@ receive filters take. A report only updates the position of a station already in
 stay); a station not there yet is added. Receive only: location requests are not answered.
 ▲ ▼ move (SK2 + ▲ ▼: first / last); menu key: transmit to that talk group from now on (SK2 + menu key: a private
 call to the caller); **#** held clears the list.
-APRS stations heard (the packets of an APRS channel) are in the list too. On one, the menu key opens its page: the
+APRS stations heard (the packets of an APRS channel) are in the list too; Main menu → APRS → **Stations heard**
+shows them alone (there **#** held clears nothing). On one, the menu key opens its page: the
 distance and direction from you, when it was heard, its position, locator and comment; ▲ ▼ the other stations. There
 the menu key (**QR**) shows its position as a QR code (Position QR code, under GPS).
 
@@ -983,6 +984,9 @@ With a correction saved and no new result, the left key **Clears** it (after a q
 with a weak one the readings spread. The correction is kept when the CPS writes a codeplug (it belongs to this radio).
 
 ### APRS options
+
+Main menu → **APRS** (after GPS): **Stations heard** (the APRS stations of Last heard only), **Send beacon now** (as
+SK1 + 3) and **APRS options**, these settings.
 
 <img src="manual/en/aprs-options.png" alt="APRS options"> <img src="manual/en/aprs-options-2.png" alt="APRS options 2">
 
