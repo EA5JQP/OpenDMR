@@ -362,11 +362,11 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
     bars_draw_mode(&bottom);
 }
 
-void qso_panel_draw(const dmr_call_t *call, const char *channel_name, uint8_t colour_code, const char *power)
+void qso_panel_draw(const dmr_call_t *call, const char *channel_name, const char *power)
 {
     char ts_cc[16];
 
-    snprintf(ts_cc, sizeof(ts_cc), "TS%d  CC%u", call->timeslot + 1, (unsigned)colour_code);
+    snprintf(ts_cc, sizeof(ts_cc), "TS%d  CC%u", call->timeslot + 1, (unsigned)call->cc);
     draw(call, "DMR", NULL, ts_cc, channel_name, power, NULL, true);
 }
 
@@ -506,6 +506,50 @@ void qso_panel_draw_mdc(const mdc_rx_call_t *call, bool wide, const char *channe
                        channel_name, power, wide ? "25K" : "12.5K");
 }
 
+void qso_panel_draw_tetra(const tetra_result_t *cell, const char *channel_name)
+{
+    const tetra_cell *c = &cell->cell;
+    const tetra_call_t *call = &cell->call;
+    char network[16];
+    char cc[12];
+    char la[16];
+    char place[40];
+
+    snprintf(network, sizeof(network), "%u-%u", (unsigned)c->mcc, (unsigned)c->mnc);
+    snprintf(cc, sizeof(cc), "CC %u", (unsigned)c->colour_code);
+    snprintf(la, sizeof(la), "LA %u", (unsigned)c->location_area);
+    // the country of the MCC: a DMR ID's first three digits are its country's MCC
+    if (!dmr_ids_country((uint32_t)c->mcc * 10000u, place, sizeof(place))) {
+        snprintf(place, sizeof(place), "MCC %u", (unsigned)c->mcc);
+    }
+    if (call->active) {
+        // a call: who talks (its SSI, "" not known), to whom (a group's GSSI or an individual's ISSI), its timeslot;
+        // ENC: encrypted, never played; MUTE: the voice off (tetra_radio_set_voice())
+        char talker[12] = "";
+        char to[16] = "";
+        char ts[8] = "";
+        const char *status = call->encrypted || cell->aie ? "ENC" : (cell->playing ? NULL : "MUTE");
+
+        if (call->talker) {
+            snprintf(talker, sizeof(talker), "%lu", (unsigned long)call->talker);
+        }
+        if (call->called) {
+            snprintf(to, sizeof(to), "%lu", (unsigned long)call->called);
+        }
+        for (int tn = 0; tn < 4; tn++) {
+            if (call->tn_mask & (1u << tn)) {
+                snprintf(ts, sizeof(ts), "TS %d", tn + 1);
+                break;
+            }
+        }
+        draw_callsign_call("TETRA", talker, to[0] ? to : NULL, status, ts[0] ? ts : cc, place, network,
+                           channel_name, text(TEXT_RX_ONLY), "25K");
+        return;
+    }
+    draw_callsign_call("TETRA", network, c->sysinfo_valid ? la : NULL, NULL, cc, place, NULL, channel_name,
+                       text(TEXT_RX_ONLY), "25K"); // receive only, as the VFO's bottom bar says
+}
+
 void qso_panel_draw_nxdn(const nxdn_call_t *call, const char *channel_name, const char *power)
 {
     dmr_call_t shown = {.source = call->src, .tg_or_pc = nxdn_call_tg_or_pc(call)};
@@ -540,7 +584,7 @@ static int talk_group(uint32_t tg_or_pc, char *out, size_t size)
     return snprintf(out, size, "%s %lu", private_call ? "PC" : "TG", (unsigned long)(tg_or_pc & 0xFFFFFF));
 }
 
-bool qso_panel_summary(uint8_t mode, uint8_t colour_code, qso_summary_t *out)
+bool qso_panel_summary(uint8_t mode, qso_summary_t *out)
 {
     dmr_call_t dmr;
     p25_call_t p25;
@@ -554,7 +598,7 @@ bool qso_panel_summary(uint8_t mode, uint8_t colour_code, qso_summary_t *out)
     if ((mode == CODEPLUG_MODE_DMR) && frame_dmr_call(&dmr)) {
         id_summary(dmr.source, out);
         n = talk_group(dmr.tg_or_pc, out->line, sizeof(out->line));
-        snprintf(out->line + n, sizeof(out->line) - (size_t)n, "   TS%u   CC%u", dmr.timeslot + 1U, colour_code);
+        snprintf(out->line + n, sizeof(out->line) - (size_t)n, "   TS%u   CC%u", dmr.timeslot + 1U, (unsigned)dmr.cc);
         return true;
     }
     if ((mode == CODEPLUG_MODE_P25) && frame_p25_call(&p25) && p25.src_known) {

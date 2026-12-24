@@ -215,13 +215,15 @@ static void list_draw_show(void)
     if (count == 0) {
         list_view_row_t row = {.icon = ICONS_COUNT, .name = text(TEXT_LIST_EMPTY), .dimmed = true};
 
-        list_view_draw_row(0, &row);
+        list_view_draw_row_shown(0, &row);
         return;
     }
 
     // Read into the selected contact's buffers, read again from the selection when it is used
-    for (int row = 0; row < LIST_VIEW_ROWS; row++) {
-        int index = list_row_index(row, selected, count);
+    int32_t rows = list_view_rows_shown();
+
+    for (int row = 0; row < rows; row++) {
+        int index = list_row_index_n(row, selected, count, rows);
         char name[NAME_SIZE];
 
         if (index < 0) {
@@ -234,7 +236,7 @@ static void list_draw_show(void)
 
         list_view_row_t data = {.icon = ICONS_COUNT, .name = name, .selected = (index == selected)};
 
-        list_view_draw_row(row, &data);
+        list_view_draw_row_shown(row, &data);
     }
 }
 

@@ -35,10 +35,10 @@
 //   YSF     a FICH with its CRC: the DG-ID
 //   NXDN    two frames with their LICH and SACCH (CRC) of the same RAN (NXDN48 and NXDN96 each their own)
 //   D-STAR  a header with its P_FCS, or two data syncs (420 ms apart, as the voice frames count)
-//   M17     a sync found where the lock said (m17_demod's confirmed); the CAN once an LSF decodes (its CRC)
-// All at once take about 80% of the CPU (NXDN the most): the demodulators in two groups taken in turn (A: DMR, P25,
-// YSF, D-STAR, M17; B: NXDN48, NXDN96), a group kept while one of its demodulators is locked; each started afresh on
-// its turn (their times count the samples they had).
+//   M17     a lock verified (an LSF's CRC, or two LICHs in a row: m17_demod_fast.c); the CAN once an LSF decodes
+// All at once take too much of the CPU: the demodulators in two groups taken in turn (A: DMR, P25, YSF, D-STAR; B:
+// NXDN48, NXDN96, M17: about the same load), a group kept while one of its demodulators is locked; each started
+// afresh on its turn (their times count the samples they had).
 
 #include <string.h>
 
@@ -55,15 +55,15 @@
 #include "nxdn_core.h"
 #include "dstar_demod.h"
 #include "dstar_core.h"
-#include "m17_demod.h"
+#include "m17_demod_fast.h"
 #include "m17_core.h"
 #include "ident_radio.h"
 
 #define IDENT_BSS __attribute__((section(".ident_bss"))) // the overlay RAM (ckcpu.ld .ident_rx), not zeroed
 
-#define GROUP_A_HALVES 20  // 640 ms: DMR, P25, YSF, D-STAR, M17 (D-STAR's second data sync after 420 ms)
-#define GROUP_B_HALVES 16  // 512 ms: NXDN48, NXDN96 (a frame 80 / 40 ms; two needed)
-#define GROUP_HOLD_MAX 94  // 3 s at most kept for a demodulator locked
+#define GROUP_A_SAMPLES 12288 // 640 ms (19.2 kHz): DMR, P25, YSF, D-STAR (D-STAR's second data sync after 420 ms)
+#define GROUP_B_SAMPLES 9830  // 512 ms: NXDN48, NXDN96 (a frame 80 / 40 ms; two needed), M17 (40 ms frames)
+#define GROUP_HOLD_MAX  57600 // 3 s at most kept for a demodulator locked
 #define HIT_KEEP_MS    1500 // another mode taken over the one found only after this long without it
 
 volatile ident_radio_stats_t ident_radio_stats;
@@ -72,6 +72,9 @@ volatile uint32_t ident_all_at_once;
 static const p25_demod_sync YSF_DEMOD_SYNC = {YSF_SYNC, YSF_SYNC_DIBITS, 17, 259}; // as ysf_radio.c
 
 static struct {
+    int16_t rrc_hist[2 * FSK4_RRC_TAPS];
+    fsk4_fir rrc;          // DMR's, P25's and YSF's receive filter (the same), once for the three
+    int16_t filtered[256]; // the samples through it
     dmr_demod dmr;
     p25_demod p25;
     p25_rx p25_rx;
@@ -79,7 +82,7 @@ static struct {
     ysf_rx ysf_rx;
     dstar_demod dstar;
     dstar_rx dstar_rx;
-    m17_demod m17;
+    m17_fast m17;
     m17_rx m17_rx;
     nxdn_rx nxdn[2]; // NXDN48, NXDN96
 } s IDENT_BSS;
@@ -87,8 +90,7 @@ static struct {
 static ident_result_t result;
 static TickType_t result_at;
 static int group;          // 0: A, 1: B
-static int group_halves;   // halves of the group so far
-static uint32_t last_halves; // ident_radio_stats.halves at the last poll
+static uint32_t group_samples; // samples of the group so far
 
 // what each mode has seen toward taking it
 static struct {
@@ -266,6 +268,7 @@ static void on_m17(void *ctx, int z)
 static void group_init(int g)
 {
     if (g == 0) {
+        fsk4_fir_init(&s.rrc, fsk4_rrc_4800, s.rrc_hist, FSK4_RRC_TAPS, 12);
         dmr_demod_init(&s.dmr, on_burst, NULL);
         p25_demod_init(&s.p25, on_p25_dibit, NULL);
         p25_rx_init(&s.p25_rx, P25_NAC_ANY);
@@ -273,8 +276,6 @@ static void group_init(int g)
         ysf_rx_init(&s.ysf_rx);
         dstar_demod_init(&s.dstar, on_dstar_bit, NULL);
         dstar_rx_init(&s.dstar_rx);
-        m17_demod_init(&s.m17, on_m17, NULL);
-        m17_rx_init(&s.m17_rx);
         seen.dmr_cc = -1;
         seen.dmr_cc_n = 0;
         seen.dmr_ts = 0;
@@ -286,23 +287,24 @@ static void group_init(int g)
             seen.nxdn_ran[k] = -1;
             seen.nxdn_n[k] = 0;
         }
+        m17_fast_init(&s.m17, on_m17, NULL);
+        m17_rx_init(&s.m17_rx);
     }
 }
 
 static bool group_locked(int g)
 {
     if (g == 0) {
-        return s.dmr.locked || s.p25.locked || s.ysf.locked || s.dstar.locked || s.m17.locked;
+        return s.dmr.locked || s.p25.locked || s.ysf.locked || s.dstar.locked;
     }
-    return (s.nxdn[0].state != 0) || (s.nxdn[1].state != 0);
+    return (s.nxdn[0].state != 0) || (s.nxdn[1].state != 0) || s.m17.locked;
 }
 
 static void rx_init(void)
 {
     memset(&seen, 0, sizeof(seen));
     group = 0;
-    group_halves = 0;
-    last_halves = ident_radio_stats.halves;
+    group_samples = 0;
     group_init(0);
     group_init(1);
 }
@@ -311,51 +313,55 @@ static void samples(int16_t *x, int n)
 {
     bool all = ident_all_at_once != 0;
     if (all || (group == 0)) {
-        dmr_demod_samples(&s.dmr, x, n);
-        p25_demod_samples(&s.p25, x, n);
-        p25_demod_samples(&s.ysf, x, n);
-        dstar_demod_samples(&s.dstar, x, n);
-        m17_demod_samples(&s.m17, x, n);
-        if (s.m17.confirmed && (result.mode != IDENT_M17)) {
-            found(IDENT_M17, -1, 0, false); // the CAN not known yet
+        for (int k = 0; k < n; k++) {
+            s.filtered[k] = fsk4_clip16(fsk4_fir_step(&s.rrc, x[k]));
         }
+        dmr_demod_filtered(&s.dmr, s.filtered, n);
+        p25_demod_filtered(&s.p25, s.filtered, n);
+        p25_demod_filtered(&s.ysf, s.filtered, n);
+        dstar_demod_samples(&s.dstar, x, n);
     }
     if (all || (group == 1)) {
         nxdn_rx_samples(&s.nxdn[0], x, n);
         nxdn_rx_samples(&s.nxdn[1], x, n);
+        m17_fast_samples(&s.m17, x, n);
+        if (s.m17.locked && s.m17.verified && (result.mode != IDENT_M17)) {
+            found(IDENT_M17, -1, 0, false); // the CAN not known yet
+        }
     }
+    group_samples += (uint32_t)n;
 }
 
-// every few ms: a group's turn over (counted in the halves afrx read)
+// every few ms: a group's turn over (counted in the samples it had)
 static void poll(void)
 {
-    uint32_t h = ident_radio_stats.halves;
-    if (h == last_halves) {
-        return;
-    }
-    group_halves += (int)(h - last_halves);
-    last_halves = h;
     if (ident_all_at_once) {
         return;
     }
-    bool mine = false; // the mode found is the group's: keep it
-    if (result.mode != IDENT_NONE) {
-        bool nxdn = (result.mode == IDENT_NXDN48) || (result.mode == IDENT_NXDN96);
-        mine = (group == 1) == nxdn;
+    bool mine = false; // the mode found is the group's and still heard: keep it
+    if ((result.mode != IDENT_NONE) && ((xTaskGetTickCount() - result_at) < pdMS_TO_TICKS(HIT_KEEP_MS))) {
+        bool b = (result.mode == IDENT_NXDN48) || (result.mode == IDENT_NXDN96) || (result.mode == IDENT_M17);
+        mine = (group == 1) == b;
     }
-    int turn = group ? GROUP_B_HALVES : GROUP_A_HALVES;
-    if (mine || (group_halves < turn) || (group_locked(group) && (group_halves < GROUP_HOLD_MAX))) {
+    uint32_t turn = group ? GROUP_B_SAMPLES : GROUP_A_SAMPLES;
+    if (mine || (group_samples < turn) || (group_locked(group) && (group_samples < GROUP_HOLD_MAX))) {
         return;
     }
     group ^= 1;
-    group_halves = 0;
+    group_samples = 0;
     group_init(group);
     ident_radio_stats.switches++;
 }
 
+// the recording's samples until the task reads them (p25_phy.c afrec_ring(): the 1 ms tick writes)
+#define REC_RING 1024
+static int16_t rec_ring[REC_RING] IDENT_BSS;
+
 static const afrx_ops_t ops = {
     .bw = AFREC_BW_FLAT, // no band-pass, no de-emphasis (each demodulator its own filter)
-    .read_parts = true,
+    .rate = AFREC_19K2, // the recording at 19.2 kHz (p25_phy.c)
+    .ring = rec_ring,
+    .ring_n = REC_RING,
     .overlay = OVERLAY_IDENT,
     .rx_init = rx_init,
     .samples = samples,
