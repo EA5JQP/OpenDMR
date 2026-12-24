@@ -670,7 +670,10 @@ radio_request_t aprs_send_message(const char *to, const char *text, const char *
     }
     put_crc();
     put_flags(3);
-    return radio_aprs_send(message_frame.buffer, message_frame.bit, (aprs.config.flags & 0x01) != 0, 0);
+    // On the configuration's frequency when it has one, as the beacon: the channel receives there (aprs_message_channel())
+    // but may transmit elsewhere (a repeater offset, a split VFO; tones), the message went there (#709)
+    return radio_aprs_send(message_frame.buffer, message_frame.bit, (aprs.config.flags & 0x01) != 0,
+                           aprs_config_frequency(&aprs.config));
 }
 
 /* Beaconing */
