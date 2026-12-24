@@ -55,6 +55,7 @@
 #include "vocoder.h"
 #include "voice_play.h"
 #include "extra_options.h"
+#include "tone_control.h"
 
 #define OVERLAY_BSS __attribute__((section(".aprs_bss"))) // the overlay RAM (ckcpu.ld .aprs_rx), not zeroed
 
@@ -115,6 +116,9 @@ static const int16_t TW_SIN[NR_N / 2] = {
     -23170, -20787, -18204, -15446, -12539, -9512, -6393, -3212};
 
 static int16_t pcm[PCM_FRAMES * FRAME] OVERLAY_BSS;
+static volatile bool decode; // the APRS frames looked for (an APRS channel, asked), not only FM played (#580)
+static bool nr_on;           // the played FM's noise reduced (the option, at the start)
+
 static struct {
     int16_t in[NR_N];         // the last frame's second half, then the next hop's samples
     uint16_t fill;            // samples of the next hop so far
@@ -372,6 +376,12 @@ static void reduce(void)
 
 static void play(const int16_t *x, int n)
 {
+    if (!nr_on) { // played for the bass and treble only (voice_play.c applies them): as recorded
+        for (int i = 0; i < n; i++) {
+            play_sample(x[i]);
+        }
+        return;
+    }
     for (int i = 0; i < n; i++) {
         pl.in[NR_HOP + pl.fill++] = x[i];
         if (pl.fill == NR_HOP) {
@@ -400,8 +410,10 @@ static void rx_init(void)
 
 static void samples(int16_t *x, int n)
 {
-    aprs_demod_samples(&demod, x, n);
-    aprs_radio_stats.crc_errors = demod.crc_errors;
+    if (decode) {
+        aprs_demod_samples(&demod, x, n);
+        aprs_radio_stats.crc_errors = demod.crc_errors;
+    }
     sstv_rx_samples(x, n);
     if (aprs_radio_tap_arm == 1) { // armed: from these samples on
         aprs_radio_tap_n = 0;
@@ -445,10 +457,18 @@ static const afrx_ops_t ops = {
 
 static bool play_on; // the speaker's FM played from here while running (aprs_radio_start(), aprs_radio_play())
 
-bool aprs_radio_start(bool speaker)
+// The speaker's FM played from here: its noise reduced (the option), or the bass and treble set (#580)
+static bool play_wanted(void)
+{
+    return aprs_radio_denoise_wanted() || tone_control_on();
+}
+
+bool aprs_radio_start(bool speaker, bool frames)
 {
     aprs_radio_tap_arm = 0;
-    play_on = aprs_radio_denoise_wanted();
+    decode = frames;
+    nr_on = aprs_radio_denoise_wanted();
+    play_on = play_wanted();
     if (!afrx_start(&ops)) {
         return false;
     }
@@ -480,9 +500,14 @@ bool aprs_radio_denoise_wanted(void)
     return (aprs_radio_denoise != 0) && !extra_option(EXTRA_OPTION_APRS_DENOISE_OFF);
 }
 
+void aprs_radio_decode(bool frames)
+{
+    decode = frames;
+}
+
 bool aprs_radio_denoise_changed(void)
 {
-    return afrx_running(&ops) && (play_on != aprs_radio_denoise_wanted());
+    return afrx_running(&ops) && ((play_on != play_wanted()) || (nr_on != aprs_radio_denoise_wanted()));
 }
 
 bool aprs_radio_playing(void)

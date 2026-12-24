@@ -33,8 +33,9 @@
 #include <stdint.h>
 
 // Bass and treble for the received voice (settings.tone_controls: the bass in bits 3:0, the treble in 7:4, each a
-// signed step of 2 dB, -3 .. +3, 0 flat). Digital: shelving filters on the decoded voice (voice_play.c, dmr_sound.c),
-// before the Rx AGC. FM: its audio doesn't pass the CPU; above 0 turns the FM chip's 300 Hz / 3 kHz filter off.
+// signed step of 2 dB, -3 .. +3, 0 flat). Shelving filters on the voice the CPU plays (voice_play.c, dmr_sound.c),
+// before the Rx AGC. FM goes through the CPU for them while one is set (#580: the baseband path of the APRS channels,
+// aprs_radio.c, radio_rx.c aprs_rx_update()); both 0: no filter, FM straight from the FM chip as before.
 #define TONE_STEP_MAX 3
 
 typedef struct {
@@ -46,6 +47,6 @@ void tone_control_set_step(bool treble, int step);             // clamped
 void tone_control_reset(tone_control_t *t);                    // a new call
 int32_t tone_control_sample(tone_control_t *t, int32_t s);     // one sample, saturated to 16 bits
 void tone_control_block(tone_control_t *t, int16_t *x, int n); // in place
-uint16_t tone_control_fm_filters(void);                        // the FM receive word of REG 0x2B
+bool tone_control_on(void);                                    // bass or treble set
 
 #endif

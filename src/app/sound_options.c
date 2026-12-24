@@ -371,8 +371,8 @@ static const ui_custom_t dmr_rx_agc = {
     .change = dmr_rx_agc_change,
 };
 
-/* bass and treble of the received voice, -6 .. +6 dB in steps of 2 (tone_control.h): digital modes as set;
-   FM only above 0, its chip's 300 Hz / 3 kHz filter off. Heard at once (read at each block, radio.c for FM) */
+/* bass and treble of the received voice, -6 .. +6 dB in steps of 2 (tone_control.h): every mode the same, FM through
+   the CPU while one is set (#580). Heard at once (read at each block; FM's path changed by the radio task) */
 
 static void tone_format(bool treble, char *buffer, size_t size)
 {

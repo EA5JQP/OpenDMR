@@ -126,10 +126,7 @@ void RAM_CODE tone_control_block(tone_control_t *t, int16_t *x, int n)
     }
 }
 
-// The FM chip's receive filters (REG 0x2B, BK4819 semantics: bit 10 the 300 Hz high pass off, bit 9 the 3 kHz low
-// pass off): FM can't be boosted, but a bass or treble above 0 takes away the filter that cuts it
-uint16_t tone_control_fm_filters(void)
+bool tone_control_on(void)
 {
-    return (uint16_t)(0xC000 | ((tone_control_step(false) > 0) ? 0x0400 : 0) |
-                      ((tone_control_step(true) > 0) ? 0x0200 : 0));
+    return settings.tone_controls != 0;
 }
