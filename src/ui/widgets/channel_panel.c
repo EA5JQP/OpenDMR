@@ -27,10 +27,14 @@
  */
 
 #include <string.h>
+#include <stdio.h>
 #include "widgets.h"
 #include "draw.h"
 #include "fonts.h"
 #include "text.h"
+#include "settings.h"
+#include "gps.h"
+#include "position.h"
 
 // Layout of docs/ui-design.md 5.1 in the card style (card.c), in LCD pixels, between the safe margins (WIDGET_SAFE).
 // The items from PANEL_TOP down to the S meter (PANEL_BOTTOM): zone, the name on a card, RX and TX on cards with their
@@ -175,9 +179,11 @@ static void fill_items(layout_item_t *items, const font_t *const **name_fonts, c
     item_set(&items[ITEM_LINE], 0, 17, line, line);
     items[ITEM_LINE].removed = ((data->removed & CHANNEL_PANEL_LINE) != 0);
 
-    item_set(&items[ITEM_POSITION], 0, 20, 26, 26);
-    items[ITEM_POSITION].drop = CHANNEL_PANEL_RECENT + 1; // before the zone, after the callers
-    items[ITEM_POSITION].removed = (data->fm_position == NULL) || ((data->removed & CHANNEL_PANEL_POSITION) != 0);
+    // 20 px, 17 px when the rest is at its smallest: before the callers are left out (#681)
+    item_set(&items[ITEM_POSITION], 0, 20, OWN_POSITION_ROW_H, OWN_POSITION_ROW_H);
+    item_set(&items[ITEM_POSITION], 1, 17, OWN_POSITION_ROW_SMALL, OWN_POSITION_ROW_SMALL);
+    items[ITEM_POSITION].drop = CHANNEL_PANEL_RECENT + 1; // left out after the callers, before the zone
+    items[ITEM_POSITION].removed = !data->own_position || ((data->removed & CHANNEL_PANEL_POSITION) != 0);
 
     for (int i = 0; i < CHANNEL_PANEL_RECENT; i++) {
         layout_item_t *r = &items[ITEM_RECENT + i];
@@ -193,7 +199,7 @@ static void fill_items(layout_item_t *items, const font_t *const **name_fonts, c
 static void fill_chips(chip_row_t *chips, const channel_panel_data_t *data)
 {
     chips->count = 0;
-    if ((data->line_icon >= ICONS_COUNT) && !data->line_right) {
+    if ((data->line_icon >= ICONS_COUNT) && !data->line_right && !data->line_distance) {
         return;
     }
     if (data->line_text) {
@@ -202,12 +208,42 @@ static void fill_chips(chip_row_t *chips, const channel_panel_data_t *data)
     if (data->line_detail) {
         chip_row_add(chips, ICONS_COUNT, data->line_detail, THEME_COLOUR_TEXT_DIM, false);
     }
+    if (data->line_distance) {
+        chip_row_add(chips, ICONS_LOCATION, data->line_distance, THEME_COLOUR_TEXT_DIM, false);
+    }
     if (data->line_right) {
         bool monitor = data->line_right_squelch && data->line_right_monitor;
 
         chip_row_add(chips, data->line_right_squelch ? (monitor ? ICONS_SOUND : ICONS_SQUELCH) : ICONS_COUNT,
                      data->line_right, monitor ? THEME_COLOUR_WARNING : THEME_COLOUR_TEXT_DIM, monitor);
     }
+}
+
+bool own_position_text(char *out, size_t size)
+{
+    int32_t latitude, longitude;
+
+    if (gps_position(&latitude, &longitude)) {
+        position_format_dms(out, size, latitude * 10, longitude * 10); // 1/10000 -> 1/100000 degree
+        return true;
+    }
+    snprintf(out, size, "%s %s", text(TEXT_GPS), (settings.gps >= GPS_MODE_ON) ? "--" : text(TEXT_OFF));
+    return false;
+}
+
+void own_position_draw(int32_t y, int32_t h, const font_t *font)
+{
+    char buffer[40];
+
+    if (!fb_window_rows(y - 2, y + h + 2)) {
+        return;
+    }
+    (void)own_position_text(buffer, sizeof(buffer));
+    if (font_text_width(font, buffer) > (FB_WIDTH - (2 * WIDGET_SAFE))) {
+        font = &font_roboto17; // too wide (a long language's "Off"): a size smaller
+    }
+    draw_text(FB_WIDTH / 2, y + ((h - font->line_height) / 2), buffer, font, FONT_ALIGN_CENTER,
+              THEME_COLOUR_WARNING);
 }
 
 void channel_panel_draw(const channel_panel_data_t *data)
@@ -275,16 +311,8 @@ void channel_panel_draw(const channel_panel_data_t *data)
                       &font_roboto17);
     }
 
-    if (data->fm_position && layout_item_shown(position) &&
-        fb_window_rows(position->y - 2, position->y + position->height + 2)) {
-        // the fix: 20 px bold, centred, in the warning colour; a status (no fix / off) or a very long value: 17 px bold
-        const font_t *font = (data->fm_position_fix &&
-                              (font_text_width(&font_roboto20_bold, data->fm_position) <= CHIPS_WIDTH))
-                                 ? &font_roboto20_bold
-                                 : &font_roboto17_bold;
-
-        draw_text(FB_WIDTH / 2, position->y + ((position->height - font->line_height) / 2), data->fm_position, font,
-                  FONT_ALIGN_CENTER, THEME_COLOUR_WARNING);
+    if (layout_item_shown(position)) {
+        own_position_draw(position->y, position->height, (position->level == 0) ? &font_roboto20 : &font_roboto17);
     }
 
     // The last heard callers: the chips above are the channel's TX contact, not the caller's talk group, so each row

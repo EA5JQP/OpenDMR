@@ -94,10 +94,15 @@ void fd68xx_fsk_rx(const uint8_t sync[4], uint8_t length, bool on);
 bool fd68xx_fsk_rx_poll(uint8_t *data, uint8_t length);
 void fd68xx_tx_baseband(bool on);
 void fd68xx_ssb_baseband(void);
+void fd68xx_wide_baseband(bool on);
 void fd68xx_rf_gain(uint16_t gains);
 void fd68xx_af_out(bool on);
 void fd68xx_read_signal(uint8_t *signal, uint8_t *noise);
 void fd68xx_set_tx_tone(uint16_t tone);
 bool fd68xx_rx_tone_detected(uint16_t tone);
+void fd68xx_freq_count(bool on);
+bool fd68xx_freq_count_read(uint32_t *frequency);
+void fd68xx_css_scan(bool on);
+uint16_t fd68xx_css_scan_read(void);
 
 #endif

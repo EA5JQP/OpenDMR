@@ -67,7 +67,7 @@ typedef enum {
     RADIO_TX_OK,
     RADIO_TX_NO_CHANNEL,
     RADIO_TX_RX_ONLY,
-    RADIO_TX_RX_MODE,     // AM, USB, LSB: receive only
+    RADIO_TX_RX_MODE,     // AM, USB, LSB, TETRA: receive only
     RADIO_TX_OUT_OF_BAND, // not a frequency of the radio, or out of the band limits of the settings
     RADIO_TX_RF_NO_LOCK,  // the FD6818's synthesizer didn't lock at power on (trx_locked()): no transmitting
     RADIO_TX_NO_CALLSIGN, // M17, YSF, D-STAR: the radio name, sent as the callsign, has no letter or digit
@@ -154,12 +154,20 @@ bool radio_monitoring_channel(const codeplug_channel_t *channel); // on, for thi
 
 /* Scanning (scan.c, the dual watch) */
 
-void radio_set_scanning(bool on); // scanning: no receive beeps, no beacons or bursts, fast readings on DMR
+void radio_set_scanning(bool on); // scanning: no receive beeps, no beacons or bursts (but the dual watch's: on the
+                                  // selected path), fast readings on DMR
 bool radio_is_scanning(void);
 // The scan is the dual watch's: P25 trunk following allowed in it (radio_p25_follow_allowed())
 void radio_set_dual_watch(bool on);
 // The dual watch stays on the path it is on (a signal there, the hang after it): the APRS receiver may start (#541)
 void radio_set_dual_watch_held(bool held);
+bool radio_is_dual_watch(void);
+// The radio is on the selected path (the PTT's) and settled there: the dual watch tells, each tick (#686)
+void radio_set_dual_watch_on_selected(bool on);
+bool radio_dual_watch_on_selected(void);
+// An APRS beacon wants the selected path: the dual watch goes there and stays while asked (aprs.c, #686)
+void radio_dual_watch_hold_selected(bool hold);
+bool radio_dual_watch_holding(void);
 // Scanning a digital channel: the strongest reading since the last retune settled, and how many (0: none yet)
 uint8_t radio_scan_peak(uint16_t *samples);
 
@@ -199,5 +207,18 @@ uint32_t radio_sweep_read(uint8_t *out, uint16_t count); // the bins; returns th
 bool radio_sweep_found(uint32_t *frequency);             // once: the trigger stopped it at frequency
 uint32_t radio_sweep_position(void);                     // the frequency tuned now
 uint32_t radio_sweep_peak(uint16_t bin); // where a bin's reading was (its strongest point); 0: none yet
+
+// Frequency detection (radio_detect.c, #685): a transmitter nearby, on any frequency, while the screen's channel is
+// set and receiving (an FM channel to hunt on); once found the screen sets a channel on its frequency: an analog one
+// gets its tone. Its signal gone: hunting again
+typedef struct {
+    uint32_t seq;       // +1 at each transmitter found
+    bool hunting;       // looking for one (the last found kept)
+    uint32_t frequency; // 10 Hz, as the chip counted it (not rounded); 0: none yet
+    uint16_t tone;      // its CTCSS tone (a standard one) or DCS code (tones.h); CODEPLUG_CSS_NONE: none (yet)
+} radio_detect_t;
+void radio_detect_start(void);
+void radio_detect_stop(void);
+void radio_detect_read(radio_detect_t *out);
 
 #endif

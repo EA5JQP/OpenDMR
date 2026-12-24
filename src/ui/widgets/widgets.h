@@ -235,8 +235,8 @@ typedef struct {
     const char *line_right;  // right aligned on the line, in the label colour (P25: the NAC); NULL: none
     bool line_right_squelch; // line_right is the squelch: ICONS_SQUELCH before it
     bool line_right_monitor; // and the monitor is on (#313): ICONS_SOUND instead, both in the warning colour
-    const char *fm_position; // own GPS position in DMS on an FM channel (channel_screen.c); NULL: none
-    bool fm_position_fix;    // fm_position is a fix (not "GPS --"): use the larger bold font
+    const char *line_distance; // the channel from us ("12.3km NE", position.c), ICONS_LOCATION chip; NULL: none
+    bool own_position;         // the own GPS position row (own_position_draw()), over the recent callers
     const char *recent[CHANNEL_PANEL_RECENT];        // the last heard callers ("EA1ABC John"); NULL: no row
     const char *recent_detail[CHANNEL_PANEL_RECENT]; // after the caller: the talk group or "PC"; NULL: none
     const char *recent_when[CHANNEL_PANEL_RECENT];   // right aligned on the row, e.g. "3 min"
@@ -249,9 +249,17 @@ typedef struct {
 #define CHANNEL_PANEL_FREQUENCIES 0x02 // RX and TX
 #define CHANNEL_PANEL_LINE        0x04 // the separator and the talk group / tone line
 #define CHANNEL_PANEL_RECENT_ROWS 0x08
-#define CHANNEL_PANEL_POSITION    0x10 // the FM channel's own GPS position row
+#define CHANNEL_PANEL_POSITION    0x10 // the own GPS position row
 
 void channel_panel_draw(const channel_panel_data_t *data);
+
+// The own GPS position (Display options -> My position, #681) as the home and transmit screens show it: degrees,
+// minutes and seconds ("34°36'13\"S 58°22'54\"W", true), else "GPS --" (no fix) or "GPS Off" (false); drawn centred
+// on the row y .. y + h in the warning colour, in font (17 px when too wide)
+#define OWN_POSITION_ROW_H     26 // 20 px
+#define OWN_POSITION_ROW_SMALL 21 // 17 px
+bool own_position_text(char *out, size_t size);
+void own_position_draw(int32_t y, int32_t h, const font_t *font);
 
 // ---- Column layout (layout.c): rows one under the other; the room of those left out goes to the one that grows ----
 typedef struct {
@@ -310,6 +318,14 @@ void s_meter_draw_column(int32_t x, int32_t y, int32_t w, int32_t h, const s_met
 #define LIST_VIEW_ROW_HEIGHT 28 // 9 rows end at 286: the hint bar under them
 #define LIST_VIEW_TOP        34
 
+// The menus' font size (Display options, extra_options_font_size()): the list screens (ui/list.c and the screens
+// that draw with list_view_draw_row_shown()) show fewer, taller rows of a larger font, the same screenful:
+// Normal (17 px, 9 rows of 28) or Large (20 px, 7 of 36)
+int32_t list_view_rows_shown(void);
+int32_t list_view_row_height_shown(void);
+const font_t *list_view_font_shown(void);       // the size's font
+const font_t *list_view_small_font_shown(void); // one size smaller (a long name or value is cut in it)
+
 #define LIST_VIEW_ROWS2       5 // two-line rows (e.g. last heard) between the title and the soft keys
 #define LIST_VIEW_ROW2_HEIGHT 44
 
@@ -330,6 +346,8 @@ typedef struct {
 } list_view_row_t;
 
 void list_view_draw_row(int32_t row, const list_view_row_t *data);  // row 0 (top) .. LIST_VIEW_ROWS - 1
+// The same at the chosen font size (above): row 0 .. list_view_rows_shown() - 1 (the menu lists)
+void list_view_draw_row_shown(int32_t row, const list_view_row_t *data);
 // The same row at y (rows y .. y + LIST_VIEW_ROW_HEIGHT - 1) on a screen of its own layout; separator: the line under
 void list_view_draw_row_at(int32_t y, const list_view_row_t *data, bool separator);
 // The swatch of a row in any colour (native format), drawn after the row

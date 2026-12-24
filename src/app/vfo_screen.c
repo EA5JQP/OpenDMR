@@ -1529,7 +1529,7 @@ static void draw_scan_page(const codeplug_channel_t *v)
         page.stop = v->rx_freq;
         page.frequency = v->rx_freq;
         page.dbm = radio_signal_dbm();
-        if (qso_panel_summary(v->mode, codeplug_colour_code(v), &summary)) {
+        if (qso_panel_summary(v->mode, &summary)) {
             page.info_title = summary.title;
             page.info_text = summary.text[0] ? summary.text : NULL;
             page.info_line = summary.line[0] ? summary.line : NULL;
@@ -1562,10 +1562,11 @@ static void draw(void)
     ysf_call_t ysf;
     dstar_call_t dstar;
     mdc_rx_call_t mdc;
+    tetra_result_t tetra;
 
     if ((v->mode == CODEPLUG_MODE_DMR) && !digit_entry_active(&entry) && frame_dmr_call(&call)) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
-        qso_panel_draw(&call, buffer, codeplug_colour_code(v), power_text(v));
+        qso_panel_draw(&call, buffer, power_text(v));
         return;
     }
     if ((v->mode == CODEPLUG_MODE_P25) && !digit_entry_active(&entry) && frame_p25_call(&p25) && p25.src_known) {
@@ -1591,6 +1592,11 @@ static void draw(void)
     if ((v->mode == CODEPLUG_MODE_DSTAR) && !digit_entry_active(&entry) && frame_dstar_call(&dstar)) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
         qso_panel_draw_dstar(&dstar, buffer, power_text(v));
+        return;
+    }
+    if ((v->mode == CODEPLUG_MODE_TETRA) && !digit_entry_active(&entry) && frame_tetra_cell(&tetra)) {
+        snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
+        qso_panel_draw_tetra(&tetra, buffer);
         return;
     }
     if ((v->mode == CODEPLUG_MODE_FM) && !digit_entry_active(&entry) && frame_mdc_call(&mdc)) {
@@ -1672,6 +1678,9 @@ static void draw(void)
             snprintf(code, sizeof(code), "DG-ID %u", (unsigned)codeplug_ysf_dgid(v));
             chip_row_add(&chips, ICONS_COUNT, code, THEME_COLOUR_TEXT_DIM, false);
         }
+    } else if (v->mode == CODEPLUG_MODE_TETRA) {
+        // receive only: no cell followed yet (the cell's panel once there is, qso_panel_draw_tetra())
+        chip_row_add(&chips, ICONS_COUNT, text(TEXT_TETRA_SEARCHING), THEME_COLOUR_TEXT_DIM, false);
     } else {
         uint16_t tone = ((v->rx_tone != CODEPLUG_CSS_NONE) ? v->rx_tone : v->tx_tone);
         int sql = (v->sql != 0) ? v->sql : settings.squelch_defaults[radio_band_of(v->rx_freq)];
@@ -1688,6 +1697,11 @@ static void draw(void)
         }
     }
     chip_row_draw(&chips, WIDGET_SAFE, TONE_Y, FB_WIDTH - (2 * WIDGET_SAFE), &font_roboto17);
+    // the own GPS position (Display options, #681) on the chips' second line: when they fit one
+    if (extra_option(EXTRA_OPTION_OWN_POSITION) &&
+        (chip_row_lines(&chips, &font_roboto17, FB_WIDTH - (2 * WIDGET_SAFE)) <= 1)) {
+        own_position_draw(TONE_Y + CHIP_ROW_PITCH, OWN_POSITION_ROW_H, &font_roboto20);
+    }
 
     if (digit_entry_active(&entry)) {
         bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_DELETE));
@@ -1720,6 +1734,9 @@ static void draw_mode_bar(const codeplug_channel_t *v)
     }
     if (codeplug_mode_is_ssb(v->mode)) {
         bottom.item2 = "3K";
+    }
+    if (v->mode == CODEPLUG_MODE_TETRA) {
+        bottom.item2 = "25K"; // a TETRA carrier
     }
     bars_draw_mode(&bottom);
 }

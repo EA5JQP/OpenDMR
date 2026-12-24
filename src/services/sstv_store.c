@@ -187,3 +187,10 @@ bool sstv_store_end(sstv_store_writer *w, uint8_t end)
 {
     return program(sstv_store_slot(w->slot) + SSTV_SLOT_END_MARK, &end, 1);
 }
+
+bool sstv_store_clear(int slot)
+{
+    // erase the header sector: left as 0xFF, so sstv_store_info() no longer sees a "SSTV" header and the slot
+    // reads as empty (the old data under it stays, unreachable, until a new write erases it again)
+    return erase(sstv_store_slot(slot));
+}

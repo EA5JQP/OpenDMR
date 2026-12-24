@@ -45,7 +45,6 @@ extern const font_t font_roboto44_bold;
 extern const font_t font_roboto17;      // labels, bottom bar
 extern const font_t font_roboto17_bold; // status bar, mode chip
 extern const font_t font_roboto20;      // talk group, tone
-extern const font_t font_roboto20_bold; // the FM channel's GPS position
 extern const font_t font_roboto24_bold; // channel name in a dual watch path
 extern const font_t font_roboto32_bold; // channel name
 // The large frequencies (freq_text.c): the digits and the dot only

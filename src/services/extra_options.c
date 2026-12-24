@@ -162,6 +162,27 @@ uint32_t extra_options_p25_hang_ms(void)
     return P25_HANG_MS[extra_options_p25_hang()];
 }
 
+uint8_t extra_options_font_size(void)
+{
+    uint8_t size = (uint8_t)((block.bits & EXTRA_OPTION_FONT_SIZE_MASK) >> EXTRA_OPTION_FONT_SIZE_SHIFT);
+
+    return (size > EXTRA_OPTION_FONT_SIZE_LARGE) ? EXTRA_OPTION_FONT_SIZE_NORMAL : size;
+}
+
+void extra_options_set_font_size(uint8_t size)
+{
+    uint32_t bits;
+
+    if (size > EXTRA_OPTION_FONT_SIZE_LARGE) {
+        size = EXTRA_OPTION_FONT_SIZE_LARGE;
+    }
+    bits = (block.bits & ~EXTRA_OPTION_FONT_SIZE_MASK) | ((uint32_t)size << EXTRA_OPTION_FONT_SIZE_SHIFT);
+    if (bits != block.bits) {
+        block.bits = bits;
+        (void)flash_write(ADDRESS, (const uint8_t *)&block, sizeof(block));
+    }
+}
+
 void extra_options_get_block(extra_options_block_t *copy)
 {
     *copy = block;
