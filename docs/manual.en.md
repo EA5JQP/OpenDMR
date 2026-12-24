@@ -56,7 +56,7 @@ All of these can be changed in Options → Key settings (see [12](#12-lock-quick
 | # long | Reverse repeater (channel mode only) | Same |
 | * | Timeslot | Bandwidth 12.5 / 25 kHz |
 | * long | Back to the channel's (VFO's) own timeslot | — |
-| SK1 + * | Mode: FM → AM → USB → LSB → DMR → P25 → NXDN → M17 → YSF → D-STAR | Same |
+| SK1 + * | Mode: FM → AM → USB → LSB → DMR → P25 → NXDN → M17 → YSF → D-STAR → TETRA | Same |
 | ▶ / ◀ | Talk group + / − (through the RX group list) | Squelch + / − |
 | SK2 + ▶ / ◀ | Power + / − | Same |
 | SK2 + ▶ long | User power | Same |
@@ -175,6 +175,7 @@ TG list ... (only those of use in the channel's mode), then:
 | Tile | What it does |
 |---|---|
 | Dual | Dual watch on / off (see [8](#8-dual-watch)) |
+| TETRA voice | TETRA only: a call's speech played (see [TETRA](#tetra-calls)); off at every power on, never saved |
 | Filter | Analogue tone filter: `Tone` hears only signals with the right tone, `None` hears all |
 | DMR filt | None / this talk group / this contact / the talk groups of the RX group list; also which calls P25 trunk following takes ([P25 trunk following](#p25-trunk-following)) |
 | CC Scan | On: finds the colour code by itself (the colour code filter off) |
@@ -222,7 +223,7 @@ and B): **hold the back key** to switch, or choose in the VFO menu.
 | Choose the receive / the transmit frequency | SK2 + ▲ / SK2 + ▼ |
 | Type a frequency | Digits (e.g. `43500000`: it is set after the 8th digit, or with the menu key; the back key deletes one) |
 | Swap Rx and Tx while held | SK1 + SK2 |
-| Mode: FM → AM → USB → LSB → DMR → P25 → NXDN → M17 → YSF → D-STAR | SK1 + * |
+| Mode: FM → AM → USB → LSB → DMR → P25 → NXDN → M17 → YSF → D-STAR → TETRA | SK1 + * |
 | Squelch (FM, AM, SSB) / talk group (DMR, P25, NXDN) | ▶ ◀ |
 
 Changing the receive frequency moves the transmit one along, the offset kept (e.g. −7.6 MHz for a repeater): set the
@@ -368,13 +369,48 @@ played, there is no callsign filter).
 - Received by software demodulation (GMSK) and our own D-STAR vocoder, transmitted with our own D-STAR encoder; tested
   with an MMDVM hotspot (it receives our transmissions at 0.0 % BER).
 
+**TETRA** (ETSI EN 300 392, pi/4-DQPSK 18000 symbols/s, 25 kHz, **receive only**): set the receive frequency to a
+TETRA base station's main carrier (downlink). The bottom bar shows `TETRA` and `25K`; until the cell is found,
+"Looking for a TETRA cell..." below the frequencies.
+
+- Once the radio follows the cell and has its synchronization (once a second): the cell's card, its network MCC-MNC
+  large (`302-1`), the country of the MCC under it, then the location area (`LA 1234`), how long it has been followed
+  and the colour code (`CC 5`).
+- Only TETRA downlink is received, and only on the carrier tuned. It cannot transmit: PTT shows "TETRA Rx Only".
+- Sensitivity (a cell simulated with a HackRF): at -112 dBm nearly every second decoded; at -117 dBm followed within
+  some 6 s, then half the synchronizations decoded; still followed at -119 dBm.
+
+<a id="tetra-calls"></a>**Calls.** The radio also reads the cell's call signalling. A group call whose traffic channel is on
+the carrier tuned takes the card's place:
+- the talker's number (ISSI) large;
+- the group's number (GSSI) or the called number in the chip;
+- the call's time;
+- its timeslot (`TS 2`).
+
+A call already going is found by its speech alone. On the status bar:
+- `ENC`: the call or the cell is encrypted, and its speech is never decoded;
+- `MUTE`: the speech is not played (TETRA voice off).
+
+**TETRA voice** (the editing screen's tile, TETRA only) is **off by default and off again at every power on**: it is
+never saved. On, the speech of a call that is not encrypted is decoded (ACELP, our own decoder) and played. A call is
+played only when:
+- the cell offers no air interface encryption;
+- neither the call's set-up nor its basic service says it is encrypted.
+
+There is no decryption of any kind. Calls on another carrier are not followed: the radio stays on the carrier tuned.
+Speech over the air (HackRF): at -112 dBm 1 % of the frames lost, at -115 dBm 5 %, at -117 dBm about 20 %.
+
+- Listening to calls on networks not meant for the public is an offence in many countries, and even receiving their
+  signalling may be. Check the rules where you are before using TETRA mode, and leave TETRA voice off unless you are
+  allowed to listen.
+
 ### Editing the VFO (hold the menu key)
 
 As the channel's editing screen (see [3](#editing-hold-the-menu-key)); after the VFO's own tiles:
 
 | Tile | What it does |
 |---|---|
-| Dual, Filter, DMR filt, CC Scan, TS Filter, Lockout | As on a channel |
+| Dual, TETRA voice, Filter, DMR filt, CC Scan, TS Filter, Lockout | As on a channel |
 | VFO | The knob switches VFO A / B |
 | Tone scan › | The knob picks what to scan (all / CTCSS / DCS / iDCS), the menu key starts it: finds the tone the other station uses (any key stops on the tone found); FM only |
 | Scan lo › / Scan hi › | The menu key: the receive frequency becomes the lower / upper limit of the VFO scan; the knob left: cleared (None), the scan goes back to the whole band of the receive frequency |
@@ -591,7 +627,8 @@ receive filters take. A report only updates the position of a station already in
 stay); a station not there yet is added. Receive only: location requests are not answered.
 ▲ ▼ move (SK2 + ▲ ▼: first / last); menu key: transmit to that talk group from now on (SK2 + menu key: a private
 call to the caller); **#** held clears the list.
-APRS stations heard (the packets of an APRS channel) are in the list too. On one, the menu key opens its page: the
+APRS stations heard (the packets of an APRS channel) are in the list too; Main menu → APRS → **Stations heard**
+shows them alone (there **#** held clears nothing). On one, the menu key opens its page: the
 distance and direction from you, when it was heard, its position, locator and comment; ▲ ▼ the other stations. There
 the menu key (**QR**) shows its position as a QR code (Position QR code, under GPS).
 
@@ -655,6 +692,22 @@ outbox shows Delivered), **Hytera** or **DMR** (AnyTone's). Messages in any of t
 <img src="manual/en/rssi.png" alt="RSSI">
 
 dBm (large), S meter and frequency. * shows the raw signal and noise readings too.
+
+### Freq detect
+
+Finds a transmitter close by, on any frequency of the VHF and UHF bands, without knowing where to look: the RF chip
+counts the frequency of a strong signal directly. Hold the radio near the transmitting one.
+
+- While looking the title shows "Detecting..."; a transmitter found shows its **Freq** (as counted, 10 Hz) in about
+  two seconds.
+- Then the radio listens on it: a digital mode is identified as on the Identify screen (DMR colour code, P25 NAC, NXDN
+  RAN, C4FM DG-ID, M17 CAN); else it is **FM**, heard through the speaker, with its **Tone** (CTCSS, or the DCS code;
+  an inverted code shows as the normal code it is on the air: D754I as D116N).
+- When the signal stops it looks again; the last one stays on the screen.
+- The menu key (**Save**): choose the frequency as counted or rounded to 2.5, 6.25 or 12.5 kHz steps; the VFO in use
+  is set to it (frequency, mode, tone or colour code ...) and the VFO screen shows.
+- Signals on the air all the time are found (FM, P25, NXDN, C4FM, D-STAR, M17, a DMR repeater). **DMR direct mode is
+  not**: it transmits in one timeslot only, half of the time.
 
 ### FM radio (SK1)
 
@@ -765,6 +818,7 @@ or "Not sent". The picture goes out in the mode it was written or received in: R
 | Send CPS image | The send view with the CPS's picture ("No image" when none was written) |
 | Receive | The receiver on / off while the page is open (off: the page only shows the pictures) |
 | Beep when received | The beep at the end of a picture |
+| Delete image | Deletes the received picture, a whole or a partial one (not while one is coming in or being sent) |
 
 **From a satellite.** On the pass screen of an FM satellite (the voice frequencies), **▲** opens this page on the
 satellite's downlink. The receive frequency keeps following the Doppler (in 500 Hz steps), and while sending the
@@ -857,7 +911,8 @@ heard; off by default); Timezone (an hour a step, a quarter with SK2 held); Time
 Caller's place (the city and state of a DMR caller on the receive screen; the country shows unless an ID database lacks the caller); Recent callers
 (the last two callers under the talk group line on a DMR or P25 channel, on by default); Hide freq (Off / Dual Watch / All:
 channels shown with their name and the rest of the panel, without the RX / TX frequencies, in dual watch only or on the
-channel screen too; the name takes their room; the VFO still shows its frequency); Style (Colour, or Classic: the
+channel screen too; the name takes their room; the VFO still shows its frequency); Show dist (the distance and direction
+to the channel's location, set in the CPS, on the channel screen, e.g. `12.3km NE`; needs your own location; off by default); Style (Colour, or Classic: the
 controls as up to 0.11; today the S meter: one bar from green to yellow, or segments in green; red over S9 in both);
 Font size (Normal, or Large: the menu lists draw fewer, taller rows in a bigger font, for reading them from farther
 away; the information pages keep their size); Theme (the whole look, colours and bands):
@@ -948,6 +1003,9 @@ With a correction saved and no new result, the left key **Clears** it (after a q
 with a weak one the readings spread. The correction is kept when the CPS writes a codeplug (it belongs to this radio).
 
 ### APRS options
+
+Main menu → **APRS** (after GPS): **Stations heard** (the APRS stations of Last heard only), **Send beacon now** (as
+SK1 + 3) and **APRS options**, these settings.
 
 <img src="manual/en/aprs-options.png" alt="APRS options"> <img src="manual/en/aprs-options-2.png" alt="APRS options 2">
 

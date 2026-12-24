@@ -44,7 +44,8 @@
 // The codeplug knows FM (0) and DMR (1). AM, USB and LSB (receive only) are stored as an analog channel (0, what the
 // CPS shows) with the mode in the byte the OpenGD77 format leaves unused (opendmr_mode: 0xA1 AM, 0xA2 USB, 0xA3 LSB,
 // anything else FM); P25 as a digital one (1: the CPS shows DMR) with opendmr_mode 0xA4, NXDN (NXDN48, receive only)
-// the same with 0xA5, M17 with 0xA6, YSF (System Fusion, V/D mode 2) with 0xA7
+// the same with 0xA5, M17 with 0xA6, YSF (System Fusion, V/D mode 2) with 0xA7, D-STAR with 0xA8, TETRA (the
+// downlink's cell, receive only, #669) with 0xA9
 typedef enum {
     CODEPLUG_MODE_FM = 0,
     CODEPLUG_MODE_DMR = 1,
@@ -56,16 +57,18 @@ typedef enum {
     CODEPLUG_MODE_M17 = 7,
     CODEPLUG_MODE_YSF = 8,
     CODEPLUG_MODE_DSTAR = 9,
+    CODEPLUG_MODE_TETRA = 10,
     CODEPLUG_MODES
 } codeplug_mode_t;
 
 static inline bool codeplug_mode_is_analog(uint8_t mode)
 {
     return (mode != CODEPLUG_MODE_DMR) && (mode != CODEPLUG_MODE_P25) && (mode != CODEPLUG_MODE_NXDN) &&
-           (mode != CODEPLUG_MODE_M17) && (mode != CODEPLUG_MODE_YSF) && (mode != CODEPLUG_MODE_DSTAR);
+           (mode != CODEPLUG_MODE_M17) && (mode != CODEPLUG_MODE_YSF) && (mode != CODEPLUG_MODE_DSTAR) &&
+           (mode != CODEPLUG_MODE_TETRA);
 }
 
-// DMR, P25, NXDN, M17, YSF and D-STAR: the FD6818 set up as for DMR (the HR_C7000 demodulates 4FSK; the software
+// DMR, P25, NXDN, M17, YSF, D-STAR and TETRA: the FD6818 set up as for DMR (the HR_C7000 demodulates 4FSK; the software
 // receivers: it records the discriminator)
 static inline bool codeplug_mode_is_digital(uint8_t mode)
 {
@@ -77,7 +80,8 @@ static inline bool codeplug_mode_is_ssb(uint8_t mode)
     return (mode == CODEPLUG_MODE_USB) || (mode == CODEPLUG_MODE_LSB);
 }
 
-// AM, USB and LSB are receive only: the FD6818 modulates FM only
+// AM, USB and LSB are receive only: the FD6818 modulates FM only; TETRA too (pi/4-DQPSK, and a cell's terminals
+// registered)
 static inline bool codeplug_mode_can_transmit(uint8_t mode)
 {
     return (mode == CODEPLUG_MODE_FM) || (mode == CODEPLUG_MODE_DMR) || (mode == CODEPLUG_MODE_P25) ||
@@ -85,8 +89,9 @@ static inline bool codeplug_mode_can_transmit(uint8_t mode)
            (mode == CODEPLUG_MODE_DSTAR) || codeplug_mode_is_ssb(mode); // SSB: a test (ssb_tx.c)
 }
 
-const char *codeplug_mode_name(uint8_t mode); // "FM", "DMR", "AM", "USB", "LSB", "P25", "NXDN", "M17", "YSF", "D-STAR"
-// the mode key's order: FM, AM, USB, LSB, DMR, P25, NXDN, M17, YSF, D-STAR
+// "FM", "DMR", "AM", "USB", "LSB", "P25", "NXDN", "M17", "YSF", "D-STAR", "TETRA"
+const char *codeplug_mode_name(uint8_t mode);
+// the mode key's order: FM, AM, USB, LSB, DMR, P25, NXDN, M17, YSF, D-STAR, TETRA
 uint8_t codeplug_mode_step(uint8_t mode, int direction);
 
 // A channel as stored (56 bytes), then two values worked out when it is read

@@ -263,7 +263,7 @@ static void fsm_pass(void)
     uint16_t id;
 
     // 1. what was asked
-    rfsm_scan(&fsm, rs.is_scanning);
+    rfsm_scan(&fsm, scan_blocks_tx()); // the dual watch held for a beacon (aprs.c): it goes, on the selected path
     if (aprs_take_request(&id)) {
         rfsm_event(&fsm, RFSM_BEACON_REQ, id);
     }
@@ -306,7 +306,8 @@ static void radio_task(void *arg)
     (void)arg;
 
     for (;;) {
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(radio_sweep_wait_ms(scan_sampling() ? SCAN_SAMPLE_MS : SAMPLE_MS)));
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(radio_detect_wait_ms(
+                                     radio_sweep_wait_ms(scan_sampling() ? SCAN_SAMPLE_MS : SAMPLE_MS))));
 
         // 1. a new channel
         bool applied = rs.has_new_channel;
@@ -326,6 +327,10 @@ static void radio_task(void *arg)
 
         // The spectrum: a point at every wake, the machine waiting (radio_sweep.c)
         if (radio_sweep_work(applied)) {
+            continue;
+        }
+        // Frequency detection: hunting at every wake, the machine waiting (radio_detect.c)
+        if (radio_detect_work(applied)) {
             continue;
         }
 

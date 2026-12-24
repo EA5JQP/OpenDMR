@@ -30,10 +30,17 @@
 #define DM32_IDENT_SCREEN_H
 
 #include "ui.h"
+#include "ident_radio.h"
 
 // Which digital mode is on the VFO's frequency (#573, ident_radio.h): the key action "Identify" or the VFO grid's
 // tile; green puts the mode found (and its colour code, NAC, RAN or DG-ID) into the VFO
 extern const ui_screen_t ident_screen;
 void ident_screen_open(void);
+
+// For the frequency detection (detect_screen.c) too: the mode's name ("DMR", "P25" ...; NULL: none), the rows of what
+// it carries from row index on (returns the next), a VFO set to it
+const char *ident_screen_mode_name(int mode);
+int ident_screen_draw_values(int index, const ident_result_t *f);
+void ident_screen_apply(int vfo, const ident_result_t *f);
 
 #endif

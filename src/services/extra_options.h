@@ -59,6 +59,11 @@
                                                     // still decoded (#542; radio_rx.c; off: they play as FM)
 #define EXTRA_OPTION_APRS_POPUP_PAGE     (1UL << 15) // an APRS station heard opens its page over the home screens
                                                     // (#472; aprs_station.c; off: the banner)
+#define EXTRA_OPTION_APRS_EVERY_BEACON   (1UL << 27) // each beacon heard shown (#472; off: a station again only
+                                                    // after APRS_HEARD_QUIET_MS)
+#define EXTRA_OPTION_SSTV_BEEP_OFF       (1UL << 28) // no beep when an SSTV image is in (#662; off: the message beep)
+#define EXTRA_OPTION_SHOW_CHANNEL_DIST   (1UL << 29) // the channel screen: the distance to the channel (#675)
+
 // Bits 16 - 23: the scan's signal threshold (scan.c), minus dBm; 0: none (the block has no byte left for it)
 #define EXTRA_OPTIONS_SCAN_THRESHOLD_SHIFT 16
 #define EXTRA_OPTIONS_SCAN_THRESHOLD_MASK  (0xFFUL << EXTRA_OPTIONS_SCAN_THRESHOLD_SHIFT)
@@ -71,12 +76,10 @@
 #define QR_MAP_AMAP   3u // Amap (China; it converts the WGS-84 position itself)
 #define QR_MAP_OSM    4u // OpenStreetMap
 #define QR_MAPS       5u
-#define EXTRA_OPTION_APRS_EVERY_BEACON   (1UL << 27) // each beacon heard shown (#472; off: a station again only
-                                                    // after APRS_HEARD_QUIET_MS)
-#define EXTRA_OPTION_SSTV_BEEP_OFF       (1UL << 28) // no beep when an SSTV image is in (#662; off: the message beep)
-// Bits 29..30: the menu font size (extra_options_font_size()): Normal or Large. Lists of menus then show fewer,
+// Bit 30: the menu font size (extra_options_font_size()): Normal or Large. Lists of menus then show fewer,
 // taller rows (list_view.c list_view_rows_shown())
-#define EXTRA_OPTION_FONT_SIZE_MASK      (3UL << 29)
+#define EXTRA_OPTION_FONT_SIZE_SHIFT     30
+#define EXTRA_OPTION_FONT_SIZE_MASK      (1UL << EXTRA_OPTION_FONT_SIZE_SHIFT)
 #define EXTRA_OPTION_FONT_SIZE_NORMAL    0u
 #define EXTRA_OPTION_FONT_SIZE_LARGE     1u
 #define EXTRA_OPTIONS_FONT_SIZES         2
