@@ -113,7 +113,10 @@ Also: SK2 + menu key opens the channel details directly; SK2 + a digit is a quic
   The signal is on each screen's own S meter.
 - **Main area**: frequencies and channels on cards. On the channel screen the zone and position, the channel name
   (large, on a card), the receive and transmit frequencies (cards with a green / red edge on the left, larger when
-  there are no recent callers), small tags for the talk group or the tone and squelch, the S meter.
+  there are no recent callers), small tags for the talk group or the tone and squelch, the S meter. With Display
+  options → My position on, the radio's own position in degrees, minutes and seconds is shown under the tags on the
+  channel and VFO screens in every mode (e.g. `34°36'13"S 58°22'54"W`); without a fix it reads `GPS --` while the GPS
+  is on, and `GPS Off` while it is off. When room is short the other rows shrink first, then the recent callers go.
 - **Bottom bar** (on the band too): on the main screens the mode (in a box of fixed width), power and bandwidth; DMR
   shows the timeslot and colour code `TS1  CC1`; on lists what the two keys do.
 - **Lists** (menus, settings): the title bar shows the name and the position (`1/10`), menu items have coloured icons,
@@ -479,6 +482,7 @@ Hold the **PTT** to transmit, release it to stop. The transmit screen (no screen
 While transmitting:
 
 - **FM**: **SK2** sends the 1750 Hz repeater tone; the digits send DTMF;
+- With Display options → My position on, the own GPS position is shown under the timer in every mode, to read it out;
 - Start / end tones, MDC1200 and the tail elimination are set in Sound options → FM Tx tones;
 - **VOX**: Sound options → VOX Thres. (0 = off) and VOX Tail;
 - **PTT latch** (Radio options): the transmission goes on after the PTT is released; another press of the PTT (or
@@ -916,7 +920,9 @@ Caller's place (the city and state of a DMR caller on the receive screen; the co
 (the last two callers under the talk group line on a DMR or P25 channel, on by default); Hide freq (Off / Dual Watch / All:
 channels shown with their name and the rest of the panel, without the RX / TX frequencies, in dual watch only or on the
 channel screen too; the name takes their room; the VFO still shows its frequency); Show dist (the distance and direction
-to the channel's location, set in the CPS, on the channel screen, e.g. `12.3km NE`; needs your own location; off by default); Style (Colour, or Classic: the
+to the channel's location, set in the CPS, on the channel screen, e.g. `12.3km NE`; needs your own location; off by default); My position (off by default: the
+radio's own GPS position in degrees, minutes and seconds, e.g. `34°36'13"S 58°22'54"W`, on the channel and VFO
+screens and while transmitting, in every mode; `GPS --` without a fix, `GPS Off` with the GPS off); Style (Colour, or Classic: the
 controls as up to 0.11; today the S meter: one bar from green to yellow, or segments in green; red over S9 in both);
 Font size (Normal, or Large: the menu lists draw fewer, taller rows in a bigger font, for reading them from farther
 away; the information pages keep their size); Theme (the whole look, colours and bands):

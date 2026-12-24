@@ -1697,6 +1697,11 @@ static void draw(void)
         }
     }
     chip_row_draw(&chips, WIDGET_SAFE, TONE_Y, FB_WIDTH - (2 * WIDGET_SAFE), &font_roboto17);
+    // the own GPS position (Display options, #681) on the chips' second line: when they fit one
+    if (extra_option(EXTRA_OPTION_OWN_POSITION) &&
+        (chip_row_lines(&chips, &font_roboto17, FB_WIDTH - (2 * WIDGET_SAFE)) <= 1)) {
+        own_position_draw(TONE_Y + CHIP_ROW_PITCH, OWN_POSITION_ROW_H, &font_roboto20);
+    }
 
     if (digit_entry_active(&entry)) {
         bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_DELETE));

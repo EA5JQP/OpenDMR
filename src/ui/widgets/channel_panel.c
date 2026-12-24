@@ -27,10 +27,14 @@
  */
 
 #include <string.h>
+#include <stdio.h>
 #include "widgets.h"
 #include "draw.h"
 #include "fonts.h"
 #include "text.h"
+#include "settings.h"
+#include "gps.h"
+#include "position.h"
 
 // Layout of docs/ui-design.md 5.1 in the card style (card.c), in LCD pixels, between the safe margins (WIDGET_SAFE).
 // The items from PANEL_TOP down to the S meter (PANEL_BOTTOM): zone, the name on a card, RX and TX on cards with their
@@ -46,6 +50,7 @@ enum {
     ITEM_RX,
     ITEM_TX,
     ITEM_LINE,
+    ITEM_POSITION,
     ITEM_RECENT,
     ITEMS = ITEM_RECENT + CHANNEL_PANEL_RECENT
 };
@@ -139,7 +144,7 @@ static void fill_items(layout_item_t *items, const font_t *const **name_fonts, c
         items[i].importance = 1;
     }
     item_set(&items[ITEM_ZONE], 0, 17, ZONE_ROW, ZONE_ROW);
-    items[ITEM_ZONE].drop = CHANNEL_PANEL_RECENT + 1; // after the callers
+    items[ITEM_ZONE].drop = CHANNEL_PANEL_RECENT + 2; // after the position and the callers
     items[ITEM_ZONE].removed = ((data->removed & CHANNEL_PANEL_ZONE) != 0);
 
     // the name: its importance 2, so RX and TX go slim before it goes down; the frequencies hidden, all room to it
@@ -173,6 +178,12 @@ static void fill_items(layout_item_t *items, const font_t *const **name_fonts, c
 
     item_set(&items[ITEM_LINE], 0, 17, line, line);
     items[ITEM_LINE].removed = ((data->removed & CHANNEL_PANEL_LINE) != 0);
+
+    // 20 px, 17 px when the rest is at its smallest: before the callers are left out (#681)
+    item_set(&items[ITEM_POSITION], 0, 20, OWN_POSITION_ROW_H, OWN_POSITION_ROW_H);
+    item_set(&items[ITEM_POSITION], 1, 17, OWN_POSITION_ROW_SMALL, OWN_POSITION_ROW_SMALL);
+    items[ITEM_POSITION].drop = CHANNEL_PANEL_RECENT + 1; // left out after the callers, before the zone
+    items[ITEM_POSITION].removed = !data->own_position || ((data->removed & CHANNEL_PANEL_POSITION) != 0);
 
     for (int i = 0; i < CHANNEL_PANEL_RECENT; i++) {
         layout_item_t *r = &items[ITEM_RECENT + i];
@@ -208,6 +219,33 @@ static void fill_chips(chip_row_t *chips, const channel_panel_data_t *data)
     }
 }
 
+bool own_position_text(char *out, size_t size)
+{
+    int32_t latitude, longitude;
+
+    if (gps_position(&latitude, &longitude)) {
+        position_format_dms(out, size, latitude * 10, longitude * 10); // 1/10000 -> 1/100000 degree
+        return true;
+    }
+    snprintf(out, size, "%s %s", text(TEXT_GPS), (settings.gps >= GPS_MODE_ON) ? "--" : text(TEXT_OFF));
+    return false;
+}
+
+void own_position_draw(int32_t y, int32_t h, const font_t *font)
+{
+    char buffer[40];
+
+    if (!fb_window_rows(y - 2, y + h + 2)) {
+        return;
+    }
+    (void)own_position_text(buffer, sizeof(buffer));
+    if (font_text_width(font, buffer) > (FB_WIDTH - (2 * WIDGET_SAFE))) {
+        font = &font_roboto17; // too wide (a long language's "Off"): a size smaller
+    }
+    draw_text(FB_WIDTH / 2, y + ((h - font->line_height) / 2), buffer, font, FONT_ALIGN_CENTER,
+              THEME_COLOUR_WARNING);
+}
+
 void channel_panel_draw(const channel_panel_data_t *data)
 {
     // placed once per frame (ui_frame()): the screen is drawn in strips, each calls this with the same data
@@ -231,6 +269,7 @@ void channel_panel_draw(const channel_panel_data_t *data)
     const layout_item_t *rx = &items[ITEM_RX];
     const layout_item_t *tx = &items[ITEM_TX];
     const layout_item_t *line = &items[ITEM_LINE];
+    const layout_item_t *position = &items[ITEM_POSITION];
 
     if (data->zone && layout_item_shown(zone) && fb_window_rows(zone->y - 4, zone->y + zone->height + 4)) {
         draw_text(x, zone->y, data->zone, &font_roboto17, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
@@ -270,6 +309,10 @@ void channel_panel_draw(const channel_panel_data_t *data)
     if (layout_item_shown(line) && (chips.count > 0)) {
         chip_row_draw(&chips, WIDGET_SAFE, line->y + ((LINE_ROW - WIDGET_CHIP_HEIGHT) / 2), CHIPS_WIDTH,
                       &font_roboto17);
+    }
+
+    if (layout_item_shown(position)) {
+        own_position_draw(position->y, position->height, (position->level == 0) ? &font_roboto20 : &font_roboto17);
     }
 
     // The last heard callers: the chips above are the channel's TX contact, not the caller's talk group, so each row

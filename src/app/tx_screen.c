@@ -49,6 +49,7 @@
 #include "tx_screen.h"
 #include "aprs.h"
 #include "lock_screen.h"
+#include "extra_options.h"
 
 // The card style (widgets.h), as the caller's card (qso_panel.c) but for the transmission: the label on the header
 // line, a card with the transmit colour's edge (the title large, the frequency under it), a chip under it (the TG or
@@ -64,6 +65,7 @@
 #define TIMER_Y       180
 #define TIMER_BAR_Y   240
 #define TIMER_BAR_H   8
+#define POSITION_Y    250 // the own GPS position (Display options), under the timer bar
 // The refused page, no cards: the reason large in the warning (or transmit) colour, the hint under it, a separator,
 // then what was to be transmitted (the title, the frequency)
 #define REFUSED_RIGHT      (FB_WIDTH - WIDGET_SAFE)
@@ -641,6 +643,9 @@ static void draw(void)
         chip_add(ICONS_COUNT, cc, THEME_COLOUR_TEXT_DIM, false);
     }
     draw_timer();
+    if (extra_option(EXTRA_OPTION_OWN_POSITION)) {
+        own_position_draw(POSITION_Y, OWN_POSITION_ROW_H, &font_roboto20); // the own GPS position, to read it out (#681)
+    }
     draw_bottom();
 }
 

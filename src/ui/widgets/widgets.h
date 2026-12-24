@@ -236,6 +236,7 @@ typedef struct {
     bool line_right_squelch; // line_right is the squelch: ICONS_SQUELCH before it
     bool line_right_monitor; // and the monitor is on (#313): ICONS_SOUND instead, both in the warning colour
     const char *line_distance; // the channel from us ("12.3km NE", position.c), ICONS_LOCATION chip; NULL: none
+    bool own_position;         // the own GPS position row (own_position_draw()), over the recent callers
     const char *recent[CHANNEL_PANEL_RECENT];        // the last heard callers ("EA1ABC John"); NULL: no row
     const char *recent_detail[CHANNEL_PANEL_RECENT]; // after the caller: the talk group or "PC"; NULL: none
     const char *recent_when[CHANNEL_PANEL_RECENT];   // right aligned on the row, e.g. "3 min"
@@ -248,8 +249,17 @@ typedef struct {
 #define CHANNEL_PANEL_FREQUENCIES 0x02 // RX and TX
 #define CHANNEL_PANEL_LINE        0x04 // the separator and the talk group / tone line
 #define CHANNEL_PANEL_RECENT_ROWS 0x08
+#define CHANNEL_PANEL_POSITION    0x10 // the own GPS position row
 
 void channel_panel_draw(const channel_panel_data_t *data);
+
+// The own GPS position (Display options -> My position, #681) as the home and transmit screens show it: degrees,
+// minutes and seconds ("34°36'13\"S 58°22'54\"W", true), else "GPS --" (no fix) or "GPS Off" (false); drawn centred
+// on the row y .. y + h in the warning colour, in font (17 px when too wide)
+#define OWN_POSITION_ROW_H     26 // 20 px
+#define OWN_POSITION_ROW_SMALL 21 // 17 px
+bool own_position_text(char *out, size_t size);
+void own_position_draw(int32_t y, int32_t h, const font_t *font);
 
 // ---- Column layout (layout.c): rows one under the other; the room of those left out goes to the one that grows ----
 typedef struct {

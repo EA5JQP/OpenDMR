@@ -1210,6 +1210,7 @@ static void draw(void)
     panel.frequency = freq;
     // receive only: no TX row, its room to the callers or the name (#648); the bottom bar says "Rx only"
     panel.tx_frequency = codeplug_channel_rx_only(&radio_ch) ? NULL : tx_freq;
+    panel.own_position = extra_option(EXTRA_OPTION_OWN_POSITION); // the own GPS position, over the callers
     // rows hidden by the display options: their room goes to the name (channel_panel.c)
     if (extra_option(EXTRA_OPTION_HIDE_FREQUENCY)) {
         panel.removed |= CHANNEL_PANEL_FREQUENCIES;

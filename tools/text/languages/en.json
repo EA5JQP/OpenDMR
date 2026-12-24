@@ -607,6 +607,7 @@
     "TEXT_SSTV_DELETED": "Image deleted",
     "TEXT_FONT_SIZE": "Font size",
     "TEXT_FONT_SIZE_NORMAL": "Normal",
-    "TEXT_FONT_SIZE_LARGE": "Large"
+    "TEXT_FONT_SIZE_LARGE": "Large",
+    "TEXT_OWN_POSITION": "My position"
   }
 }

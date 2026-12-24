@@ -611,6 +611,7 @@ typedef enum {
     TEXT_FONT_SIZE,
     TEXT_FONT_SIZE_NORMAL,
     TEXT_FONT_SIZE_LARGE,
+    TEXT_OWN_POSITION,
     TEXT_COUNT
 } text_id_t;
 
