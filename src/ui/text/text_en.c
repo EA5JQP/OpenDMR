@@ -604,4 +604,7 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_TETRA_VOICE] = "TETRA voice",
     [TEXT_SSTV_CLEAR] = "Delete image",
     [TEXT_SSTV_DELETED] = "Image deleted",
+    [TEXT_FONT_SIZE] = "Font size",
+    [TEXT_FONT_SIZE_NORMAL] = "Normal",
+    [TEXT_FONT_SIZE_LARGE] = "Large",
 };

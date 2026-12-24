@@ -111,6 +111,29 @@ static const ui_number_t brightness_off = {
     .changed = brightness_changed,
 };
 
+// The menus' font size (extra_options_font_size()): Normal or Large. The lists change size at once
+// (list_view.c list_view_rows_shown(): fewer, taller rows), for reading the menus from farther away
+static void font_size_format(char *buffer, size_t size)
+{
+    static const text_id_t names[] = {TEXT_FONT_SIZE_NORMAL, TEXT_FONT_SIZE_LARGE};
+
+    snprintf(buffer, size, "%s", text(names[extra_options_font_size()]));
+}
+
+static void font_size_change(int direction, uint8_t modifiers)
+{
+    int value = CLAMP((int)extra_options_font_size() + direction, EXTRA_OPTION_FONT_SIZE_NORMAL,
+                      EXTRA_OPTION_FONT_SIZE_LARGE);
+
+    (void)modifiers;
+    extra_options_set_font_size((uint8_t)value);
+}
+
+static const ui_custom_t font_size = {
+    .format = font_size_format,
+    .change = font_size_change,
+};
+
 static const text_id_t backlight_modes[SETTINGS_BACKLIGHT_MODES] = {TEXT_AUTO, TEXT_SQUELCH, TEXT_MANUAL, TEXT_BUTTONS};
 
 static const ui_choice_t backlight_mode = {
@@ -380,6 +403,7 @@ static const ui_item_t display_options_items[] = {
     {TEXT_SHOW_DISTANCE, ICONS_COUNT, UI_ITEM_CUSTOM, &show_distance, NULL},
     {TEXT_HIDE_FREQUENCY, ICONS_COUNT, UI_ITEM_CUSTOM, &hide_frequency, NULL},
     {TEXT_STYLE, ICONS_COUNT, UI_ITEM_CUSTOM, &style, NULL},
+    {TEXT_FONT_SIZE, ICONS_COUNT, UI_ITEM_CUSTOM, &font_size, NULL},
     {TEXT_THEME, ICONS_COUNT, UI_ITEM_CUSTOM, &theme_item, NULL},
 };
 

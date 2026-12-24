@@ -608,6 +608,9 @@ typedef enum {
     TEXT_TETRA_VOICE,
     TEXT_SSTV_CLEAR,
     TEXT_SSTV_DELETED,
+    TEXT_FONT_SIZE,
+    TEXT_FONT_SIZE_NORMAL,
+    TEXT_FONT_SIZE_LARGE,
     TEXT_COUNT
 } text_id_t;
 

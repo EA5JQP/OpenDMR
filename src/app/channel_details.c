@@ -1229,8 +1229,10 @@ static void draw(void)
     bars_draw_title(text(TEXT_CHANNEL_DETAILS), position);
     bool adjustable = false;
 
-    for (int row = 0; row < LIST_VIEW_ROWS; row++) {
-        int item = list_row_index(row, current, ITEM_COUNT);
+    int32_t rows = list_view_rows_shown();
+
+    for (int row = 0; row < rows; row++) {
+        int item = list_row_index_n(row, current, ITEM_COUNT, rows);
         if (item < 0) {
             break;
         }
@@ -1252,7 +1254,7 @@ static void draw(void)
         };
 
         adjustable |= data.selected && data.adjustable;
-        list_view_draw_row(row, &data);
+        list_view_draw_row_shown(row, &data);
     }
 
     bars_hint_t arrows = {BARS_KEY_ARROWS, text(TEXT_UI_MOVE)};

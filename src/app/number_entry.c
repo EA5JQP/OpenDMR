@@ -425,8 +425,10 @@ static void draw_contacts(void)
 
     snprintf(position, sizeof(position), "%d/%d", entry.contact + 1, count);
     bars_draw_title(text(TEXT_UI_SELECT_CONTACT), position);
-    for (int row = 0; row < LIST_VIEW_ROWS; row++) {
-        int at = list_row_index(row, entry.contact, count);
+    int32_t rows = list_view_rows_shown();
+
+    for (int row = 0; row < rows; row++) {
+        int at = list_row_index_n(row, entry.contact, count, rows);
         char name[NAME_SIZE];
         char value[24];
 
@@ -447,7 +449,7 @@ static void draw_contacts(void)
             data.icon = ICONS_TALKGROUP;
             snprintf(value, sizeof(value), "%s %lu", text(TEXT_TG), (unsigned long)contact.id);
         }
-        list_view_draw_row(row, &data);
+        list_view_draw_row_shown(row, &data);
     }
     bars_draw_keys(text(TEXT_UI_OK), text(TEXT_UI_BACK));
 }

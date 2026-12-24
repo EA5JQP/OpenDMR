@@ -914,7 +914,8 @@ channels shown with their name and the rest of the panel, without the RX / TX fr
 channel screen too; the name takes their room; the VFO still shows its frequency); Show dist (the distance and direction
 to the channel's location, set in the CPS, on the channel screen, e.g. `12.3km NE`; needs your own location; off by default); Style (Colour, or Classic: the
 controls as up to 0.11; today the S meter: one bar from green to yellow, or segments in green; red over S9 in both);
-Theme (the whole look, colours and bands):
+Font size (Normal, or Large: the menu lists draw fewer, taller rows in a bigger font, for reading them from farther
+away; the information pages keep their size); Theme (the whole look, colours and bands):
 
 | Theme | |
 |---|---|
