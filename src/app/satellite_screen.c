@@ -44,7 +44,7 @@
  * The pass screen tunes the radio (calculateActiveSatelliteData()): FM 25 kHz on the corrected frequencies of the kind
  * shown, the satellite's CTCSS, the receive frequency set again when it is 500 Hz off (not while an APRS beacon is on
  * its way); the PTT transmits on the transmit frequency of that moment; on the APRS frequencies it sends a beacon
- * instead, with the APRS configuration named as the satellite (#55, as OpenGD77). The knob and LEFT / RIGHT change the squelch, shown a moment. Leaving the screen,
+ * instead, with the APRS configuration named as the satellite (#55, as OpenGD77). The knob and LEFT / RIGHT change the squelch, always shown (#394). Leaving the screen,
  * the home screen tunes its channel again. No pass alarm (OpenGD77's SK2 + left key and its beeps).
  * A satellite whose voice frequencies the CPS marked with a digital mode (#388: SO-131's digital voice days): # switches
  * them between FM and that mode, for now (FM again when a pass is opened), with simplex defaults: DMR colour code 1,
@@ -103,7 +103,6 @@
 #define SQL_DEFAULT    10   // the main firmware's satellite channel
 #define SQL_MIN        1
 #define SQL_MAX        21
-#define SQL_SHOWN_MS   2000
 #define FLAG4_WIDE     0x02
 #define FLAG4_RX_ONLY  0x04
 #define FLAG1_FORCE_DMO 0x04 // libre_dmr_flag1
@@ -147,7 +146,6 @@ static bool sat_aprs = false;        // an APRS configuration named as the satel
 static codeplug_aprs_config_t sat_config; // that configuration (read only to find it; not on the UI task's stack)
 static uint8_t sql = SQL_DEFAULT;
 static bool digital = false; // the voice frequencies in the satellite's digital mode (#), until a pass is opened
-static uint32_t sql_shown_until = 0;
 
 static void tune(bool force);
 
@@ -551,9 +549,7 @@ static bool handle(const ui_event_t *ev)
         }
         if (direction != 0) {
             sql = (uint8_t)CLAMP(sql + direction, SQL_MIN, SQL_MAX);
-            sql_shown_until = systime_get_ms() + SQL_SHOWN_MS;
             tune(true);
-            ui_timer_start(SQL_SHOWN_MS); // drawn again without it after
             return true;
         }
         return false;
@@ -879,8 +875,8 @@ static void draw_pass(void)
         draw_freq_card(freq_y + FREQ_CARD_H + FREQ_CARD_GAP, true, look.tx_hz[freq_kind], nominal->tx_hz);
     }
 
-    // The chips: the mode when the satellite has a digital one (#: FM or it), the satellite's tone in FM, the squelch a
-    // moment after a change (the knob, LEFT / RIGHT)
+    // The chips: the mode when the satellite has a digital one (#: FM or it), the satellite's tone in FM, the squelch
+    // (the knob, LEFT / RIGHT; always shown: passes are mostly worked with it open, #394)
     if ((freq_kind == SATELLITE_FREQ_VOICE) && (satellite_digital_mode(sat) != CODEPLUG_MODE_FM)) {
         cx = chip_draw(cx, CHIPS_Y, codeplug_mode_name(shown_mode()), &font_roboto17, THEME_COLOUR_ACCENT, digital);
     }
@@ -888,10 +884,8 @@ static void draw_pass(void)
         snprintf(buffer, sizeof(buffer), "%d.%d Hz", nominal->tx_ctcss / 10, nominal->tx_ctcss % 10);
         cx = chip_draw_icon(cx, CHIPS_Y, ICONS_TONE, buffer, &font_roboto17, THEME_COLOUR_ACCENT, true);
     }
-    if ((int32_t)(sql_shown_until - ui_frame_ms()) > 0) {
-        snprintf(buffer, sizeof(buffer), "%d%%", (sql - SQL_MIN) * 5);
-        (void)chip_draw_icon(cx, CHIPS_Y, ICONS_SQUELCH, buffer, &font_roboto17, THEME_COLOUR_ACCENT, true);
-    }
+    snprintf(buffer, sizeof(buffer), "%d%%", (sql - SQL_MIN) * 5);
+    (void)chip_draw_icon(cx, CHIPS_Y, ICONS_SQUELCH, buffer, &font_roboto17, THEME_COLOUR_ACCENT, true);
     bars_hint_t kind = {BARS_KEY_MENU, kind_name, 0};
     bars_hint_t sstv = {BARS_KEY_ARROWS, text(TEXT_SSTV), BARS_ARROW_UP};
     bars_hint_t back = {BARS_KEY_BACK, text(TEXT_UI_BACK), 0};
