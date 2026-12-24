@@ -65,6 +65,10 @@ void tetra_mac_init(tetra_mac *m)
 
 void tetra_mac_cell(tetra_mac *m, uint16_t main_carrier, uint16_t bs_service)
 {
+    if (m->dmo) { // a cell after direct mode
+        m->dmo = false;
+        memset(&m->call, 0, sizeof(m->call));
+    }
     m->main_carrier = main_carrier;
     m->aie = (bs_service & 0x002) != 0; // 18.5.2.1: air interface encryption service
     m->aie_known = true;
@@ -422,8 +426,114 @@ void tetra_mac_speech(tetra_mac *m, uint8_t tn, const uint8_t a[137], uint32_t n
     }
 }
 
+/* ---- direct mode (EN 300 396-3 clause 9) ---- */
+
+enum {
+    DM_SETUP = 8,
+    DM_CONNECT_ACK = 12,
+    DM_OCCUPIED = 13,
+    DM_RELEASE = 14,
+    DM_TX_CEASED = 15
+};
+
+// the addresses and message of a DMAC-SYNC (SCH/H) or DMAC-DATA PDU from its destination address type on (at), both the
+// same from there
+static void dm_message(tetra_mac *m, const uint8_t *b, int n, int at, uint32_t now)
+{
+    uint32_t dst = 0, src = 0;
+    uint32_t type = bits(b, n, at, 2);
+    at += 2;
+    if (type != 2) {
+        dst = bits(b, n, at, 24);
+        at += 24;
+    }
+    type = bits(b, n, at, 2);
+    at += 2;
+    if (type != 2) {
+        src = bits(b, n, at, 24);
+        at += 24;
+    }
+    uint32_t mni = bits(b, n, at, 24);
+    at += 24;
+    uint32_t msg = bits(b, n, at, 5);
+    at += 5;
+    tetra_call_t *c = &m->call;
+    if ((msg == DM_SETUP) || (msg == DM_CONNECT_ACK) || (msg == DM_OCCUPIED)) {
+        // 21 bits of message dependent elements, then the DM-SDU: the end-to-end encryption flag first
+        if (!c->active || (c->talker != src) || (c->called != dst)) {
+            memset(c, 0, sizeof(*c));
+            m->stats.setups++;
+        }
+        c->active = true;
+        c->setup_seen = true;
+        c->called = dst;
+        c->talker = src;
+        c->carrier = TETRA_CARRIER_SAME;
+        c->tn_mask = 0x0F; // the traffic in any slot the transmitter sends a normal burst in
+        c->encrypted = bits(b, n, at + 21, 1) != 0;
+        c->last_heard = now;
+        m->dm_mni = mni;
+        m->dm_dcc = ((mni & 0x3F) << 24) | src;
+        m->stats.cmce++;
+    } else if (((msg == DM_TX_CEASED) || (msg == DM_RELEASE)) && c->active && (c->talker == src)) {
+        memset(c, 0, sizeof(*c));
+        c->carrier = TETRA_CARRIER_SAME;
+        m->stats.releases++;
+    }
+}
+
+void tetra_mac_dm_sync(tetra_mac *m, const uint8_t *s, const uint8_t *h, uint32_t now)
+{
+    if (!m->dmo) {
+        m->dmo = true;
+        memset(&m->call, 0, sizeof(m->call));
+        m->dm_dcc = 0;
+    }
+    if (bits(s, 60, 4, 2) != 0) {
+        return; // not a DMAC-SYNC (a repeater's or gateway's presence)
+    }
+    m->stats.pdus++;
+    m->aie_known = true;
+    m->aie = bits(s, 60, 19, 2) != 0; // air interface encryption state
+    if (m->aie) {                     // encrypted: its addresses not read, nothing decoded
+        tetra_call_t *c = &m->call;
+        if (!c->active || !c->encrypted) {
+            memset(c, 0, sizeof(*c));
+            c->active = true;
+            c->carrier = TETRA_CARRIER_SAME;
+        }
+        c->encrypted = true;
+        c->last_heard = now;
+        m->stats.encrypted++;
+        return;
+    }
+    if (m->call.active) {
+        m->call.last_heard = now;
+    }
+    if (!h) {
+        return;
+    }
+    // SCH/H: repeater / gateway address (10), fill bits, fragmentation (then the count of SCH/F slots), countdown
+    int at = 10 + 1;
+    at += bits(h, 124, at, 1) ? 5 : 1;
+    dm_message(m, h, 124, at + 2, now);
+}
+
+void tetra_mac_dm_block(tetra_mac *m, const uint8_t *b, int n, uint32_t now)
+{
+    // DMAC-DATA (type 00): fill, second half stolen, fragmentation, null PDU, countdown (2), encryption state (2)
+    if ((bits(b, n, 0, 2) != 0) || bits(b, n, 5, 1) || (bits(b, n, 8, 2) != 0)) {
+        return;
+    }
+    m->stats.pdus++;
+    dm_message(m, b, n, 10, now);
+}
+
 uint8_t tetra_mac_traffic_mask(const tetra_mac *m, uint8_t fn)
 {
+    if (m->dmo && !m->call.active) {
+        return 0; // no colour code without the call's signalling
+    }
     if (m->call.active) {
         return (m->call.carrier == TETRA_CARRIER_SAME) ? m->call.tn_mask : 0; // on another carrier: not heard here
     }
@@ -432,6 +542,9 @@ uint8_t tetra_mac_traffic_mask(const tetra_mac *m, uint8_t fn)
 
 uint8_t tetra_mac_signal_mask(const tetra_mac *m)
 {
+    if (m->dmo) {
+        return 0; // SCH/F: short data, not followed
+    }
     if (m->call.active && (m->call.carrier == TETRA_CARRIER_SAME)) {
         return (uint8_t)(0x01 | m->call.tn_mask); // the MCCH, the call's FACCH
     }

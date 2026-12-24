@@ -2,7 +2,8 @@
 the cell's SYNC and SYSINFO decoded from a clean signal, at 15 dB SNR, inverted, 3 kHz off frequency and after the
 signal is gone for 3 s; a group call (tetra_mac.c, tetra_codec.c): found from its set-up, its speech frames decoded
 bit for bit, its talker and its release; at 12 dB; end-to-end encrypted (nothing decoded); found by its speech alone
-(late entry). Built with the PC's gcc (GCC=... for another one), nothing written in the tree.
+(late entry). The same for direct mode calls
+(tetra_dmo_tx.py). Built with the PC's gcc (GCC=... for another one), nothing written in the tree.
 
   python tetra/c/check_rx.py
 
@@ -21,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..')
 SERVICES = os.path.join(ROOT, 'src', 'services')
 TX = os.path.join(ROOT, 'tetra', 'py', 'tetra_tx.py')
+DMO_TX = os.path.join(ROOT, 'tetra', 'py', 'tetra_dmo_tx.py')
 CELL = {'mcc': 302, 'mnc': 1, 'cc': 5, 'carrier': 1940, 'band': 4, 'la': 1234}
 
 
@@ -104,6 +106,51 @@ def calls(exe, env, tmp):
     return bad
 
 
+def direct(exe, env, tmp):
+    """the direct mode cases (tetra/py/tetra_dmo_tx.py): how many went wrong"""
+    # (name, its options, the discriminator's offset (Hz) and sign, the call wanted ('' none), decoded frames: 'all' bit
+    # exact, 'tail' the last ones sent bit exact, a fraction at least, or 0)
+    clear = 'id 0 to 1001 from 2620001, timeslots 0xF, set up\n'
+    enc = 'id 0 to 1001 from 2620001, timeslots 0xF, set up, encrypted\n'
+    cases = (('dmo', [], 0, 1, clear, 'all'),
+             ('dmo 12 dB', ['--snr', '12'], 0, 1, clear, 0.9),
+             ('dmo invert', ['--snr', '15'], 0, -1, clear, 0.95),
+             ('dmo 3 kHz', ['--snr', '15'], 3000, 1, clear, 0.95),
+             ('dmo late', ['--late'], 0, 1, clear, 'tail'),
+             ('dmo e2e', ['--e2e'], 0, 1, enc, 0),
+             ('dmo aie', ['--aie'], 0, 1, 'id 0 to 0 from 0, timeslots 0x0, found by its speech, encrypted\n', 0))
+    bad = 0
+    for name, opts, off, sign, want_call, want_frames in cases:
+        raw, sent_path, got_path = (os.path.join(tmp, 'dm' + x) for x in ('.raw', '.sent', '.got'))
+        subprocess.run([sys.executable, '-B', DMO_TX, 'disc', raw, '--call-frames', str(CALL_FRAMES), '--frames-out',
+                        sent_path, *opts], check=True, capture_output=True)
+        x = np.fromfile(raw, '<i2').astype(np.int32) * sign + int(1.49 * off)
+        np.clip(x, -32768, 32767).astype('<i2').tofile(raw)
+        out, got = run(exe, env, raw, '256', os.path.join(tmp, 'dm.pcm'), got_path)
+        sent = np.fromfile(sent_path, np.uint8).reshape(-1, 274)
+        dec = np.fromfile(got_path, np.uint8).reshape(-1, 274)
+        wrong = []
+        if got.get('dmo') != 1:
+            wrong.append('not seen as direct mode')
+        if not re.search(r'call at [\d.]+ s: ' + re.escape(want_call), out):
+            wrong.append('the call')
+        if want_frames == 'all':
+            if not np.array_equal(dec, sent):
+                wrong.append('frames (%d of %d slots)' % (len(dec), len(sent)))
+        elif want_frames == 'tail':
+            if len(dec) < len(sent) * 0.8 or not np.array_equal(dec, sent[len(sent) - len(dec):]):
+                wrong.append('frames (%d of %d slots)' % (len(dec), len(sent)))
+        elif want_frames:
+            if len(dec) < len(sent) * want_frames:
+                wrong.append('frames (%d of %d slots)' % (len(dec), len(sent)))
+        elif len(dec):
+            wrong.append('%d slots decoded' % len(dec))
+        print('%-10s %s' % (name, 'ok' if not wrong else 'WRONG ' + ', '.join(wrong)))
+        print('    ' + out.strip().splitlines()[-1])
+        bad += bool(wrong)
+    return bad
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix='opendmr-tetra-')
     try:
@@ -132,6 +179,7 @@ def main():
             print('    ' + out.strip().splitlines()[-1])
             bad += bool(wrong)
         bad += calls(exe, env, tmp)
+        bad += direct(exe, env, tmp)
         return 1 if bad else 0
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
