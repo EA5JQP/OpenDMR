@@ -48,8 +48,9 @@ typedef struct {
     uint8_t advance;
 } font_cjk_glyph_t;
 
-// Glyph of code for a built-in font with that ascent (the largest size not over the font's: 32 px for the 32 px bold
-// names, 24 px for 24 px, 17 px for the smaller ones), from the preferred font file first
+// Glyph of code for a built-in font with that ascent: the largest size not over the font's (32 px for the 32 px bold
+// names, 24 px for 24 px, 20 px for the 20 and 22 px text, 17 px for the smaller), else the next smaller size that
+// has it (the larger sizes have the common characters only), else a larger one; the preferred file first in a size
 bool font_cjk_get_glyph(uint32_t code, uint8_t ascent, font_cjk_glyph_t *glyph);
 // Draws it with its baseline at y (LCD pixels)
 void font_cjk_draw_glyph(int32_t x, int32_t baseline, const font_cjk_glyph_t *glyph, uint16_t colour);
