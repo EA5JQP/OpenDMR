@@ -290,6 +290,23 @@ static const ui_custom_t recent_callers = {
     .is_bool = true,
 };
 
+static void show_distance_format(char *buffer, size_t size)
+{
+    snprintf(buffer, size, "%s", text(extra_option(EXTRA_OPTION_SHOW_CHANNEL_DIST) ? TEXT_ON : TEXT_OFF));
+}
+
+static void show_distance_change(int direction, uint8_t modifiers)
+{
+    (void)modifiers;
+    extra_option_set(EXTRA_OPTION_SHOW_CHANNEL_DIST, direction > 0);
+}
+
+static const ui_custom_t show_distance = {
+    .format = show_distance_format,
+    .change = show_distance_change,
+    .is_bool = true,
+};
+
 // Channels with only their name (and zone, talk group...), without the RX / TX frequencies: Off, in Dual Watch only
 // (the single channel screen has room for them, #252), or All (the channel screen too). The VFO keeps its own
 // frequency: there is nothing to tune without it.
@@ -360,6 +377,7 @@ static const ui_item_t display_options_items[] = {
     {TEXT_CALLER_PLACE, ICONS_COUNT, UI_ITEM_CUSTOM, &caller_place, NULL},
     {TEXT_P25_ID_LOOKUP, ICONS_COUNT, UI_ITEM_CUSTOM, &p25_lookup, NULL},
     {TEXT_SHOW_RECENT_CALLERS, ICONS_COUNT, UI_ITEM_CUSTOM, &recent_callers, NULL},
+    {TEXT_SHOW_DISTANCE, ICONS_COUNT, UI_ITEM_CUSTOM, &show_distance, NULL},
     {TEXT_HIDE_FREQUENCY, ICONS_COUNT, UI_ITEM_CUSTOM, &hide_frequency, NULL},
     {TEXT_STYLE, ICONS_COUNT, UI_ITEM_CUSTOM, &style, NULL},
     {TEXT_THEME, ICONS_COUNT, UI_ITEM_CUSTOM, &theme_item, NULL},

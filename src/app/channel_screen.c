@@ -47,6 +47,7 @@
 #include "codeplug_text.h"
 #include "settings.h"
 #include "extra_options.h"
+#include "position.h"
 #include "codeplug.h"
 #include "battery.h"
 #include "datetime.h"
@@ -230,6 +231,34 @@ static int32_t channel_distance(int number, int order)
         }
     }
     return NO_LOCATION_DISTANCE + order;
+}
+
+// The channel's location (sign 23, degrees 22:15, 1/10000 in 14:0) in 1/100000 degree
+static int32_t fixed24_e5(uint8_t b0, uint8_t b1, uint8_t b2)
+{
+    uint32_t f = b0 | ((uint32_t)b1 << 8) | ((uint32_t)b2 << 16);
+    int32_t value = (int32_t)(((f & 0x7FFFFF) >> 15) * 100000UL + ((f & 0x7FFF) * 10UL));
+
+    return (f & 0x800000) ? -value : value;
+}
+
+// "12.3km NE": the channel's location from ours (position.c, as the callers'); false: either not known
+static bool format_channel_distance(const codeplug_channel_t *c, char *out, size_t size)
+{
+    uint32_t lat = c->location_lat0 | ((uint32_t)c->location_lat1 << 8) | ((uint32_t)c->location_lat2 << 16);
+    uint32_t lon = c->location_lon0 | ((uint32_t)c->location_lon1 << 8) | ((uint32_t)c->location_lon2 << 16);
+    uint32_t metres;
+    uint16_t bearing;
+    char distance[12];
+
+    if (!(c->libre_dmr_flag1 & FLAG1_USE_LOCATION) || (lat == 0) || (lon == 0) ||
+        !position_from_own(fixed24_e5(c->location_lat0, c->location_lat1, c->location_lat2),
+                           fixed24_e5(c->location_lon0, c->location_lon1, c->location_lon2), &metres, &bearing)) {
+        return false;
+    }
+    position_format_metres(distance, sizeof(distance), metres, true);
+    snprintf(out, size, "%s %s", distance, position_direction(bearing));
+    return true;
 }
 
 static void sort_by_distance(void)
@@ -1096,6 +1125,7 @@ static void draw(void)
     char line[24];
     char cc_text[20];
     char detail[24];
+    char dist_text[16];
     char squelch[24];
     scan_card_t scan_card;
     char scan_title[32];
@@ -1337,6 +1367,10 @@ static void draw(void)
             panel.recent_when[i] = recent_when[i];
         }
         panel.recent_count = recent_found;
+    }
+
+    if (extra_option(EXTRA_OPTION_SHOW_CHANNEL_DIST) && format_channel_distance(&channel, dist_text, sizeof(dist_text))) {
+        panel.line_distance = dist_text;
     }
 
     bottom.item1 = power_text();
