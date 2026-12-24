@@ -847,7 +847,7 @@ static bool answer_beep_done(void)
 {
     if (dmr_soft_answer_beep) {
         dmr_soft_answer_beep = false;
-        sound_play(SOUND_DMR_TX_START);
+        sound_play(sound_tx_start(true, true)); // the user's talk permit tone, else the DMR start beep
         answer_beeping = true;
         answer_beep_at = xTaskGetTickCount();
     }
