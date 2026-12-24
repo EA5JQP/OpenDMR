@@ -43,6 +43,7 @@
 #include "number_entry.h"
 #include "aprs.h"
 #include "extra_options.h"
+#include "last_heard_screen.h"
 
 // Fields: part1[0]: mode 31..29, low speed 28..24, fast rate 23..16, turn slope 15..8, turn time 7..0
 //         part1[1]: message interval 25..21, slow rate 20..14, high speed 13..7, turn angle 6..0
@@ -511,11 +512,23 @@ static const ui_item_t aprs_options_items[] = {
     {TEXT_APRS_POPUP, ICONS_COUNT, UI_ITEM_CUSTOM, &popup, NULL},
     {TEXT_APRS_REPEATS, ICONS_COUNT, UI_ITEM_CUSTOM, &repeats, NULL},
     {TEXT_QR_MAP, ICONS_COUNT, UI_ITEM_CUSTOM, &qr_map, NULL},
-    {TEXT_APRS_SEND_NOW, ICONS_COUNT, UI_ITEM_CUSTOM, &send_now, NULL},
 };
 
 const ui_list_t aprs_options = {
     .title = TEXT_APRS_OPTIONS,
     .items = aprs_options_items,
     .count = sizeof(aprs_options_items) / sizeof(aprs_options_items[0]),
+};
+
+// The main menu's APRS (#684): the stations heard (the last heard list's APRS rows), a beacon now, the settings
+const ui_item_t aprs_menu_items[APRS_MENU_ITEMS] = {
+    [APRS_MENU_STATIONS] = {TEXT_APRS_STATIONS, ICONS_APRS, UI_ITEM_SCREEN, &last_heard_screen, LAST_HEARD_SCREEN_APRS},
+    [APRS_MENU_SEND_NOW] = {TEXT_APRS_SEND_NOW, ICONS_TX, UI_ITEM_CUSTOM, &send_now, NULL},
+    [APRS_MENU_OPTIONS] = {TEXT_APRS_OPTIONS, ICONS_SETTINGS, UI_ITEM_LIST, &aprs_options, NULL},
+};
+
+const ui_list_t aprs_menu = {
+    .title = TEXT_APRS,
+    .items = aprs_menu_items,
+    .count = APRS_MENU_ITEMS,
 };

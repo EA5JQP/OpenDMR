@@ -485,7 +485,7 @@ static bool parse_tone(const char *s, uint16_t *value)
 
 static bool parse_mode(const char *s, uint8_t *mode)
 {
-    for (uint8_t m = CODEPLUG_MODE_FM; m <= CODEPLUG_MODE_DSTAR; m++) {
+    for (uint8_t m = CODEPLUG_MODE_FM; m < CODEPLUG_MODES; m++) {
         if (strcmp(s, codeplug_mode_name(m)) == 0) {
             *mode = m;
             return true;

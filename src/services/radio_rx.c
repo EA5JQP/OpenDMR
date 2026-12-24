@@ -64,6 +64,7 @@
 #include "dmr_soft.h"
 #include "ssb_radio.h"
 #include "ident_radio.h"
+#include "tetra_radio.h"
 #include "mdc_rx.h"
 #include "radio_internal.h"
 
@@ -520,7 +521,9 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
 
     eco_reset(); // the channel is set up receiving: the power saving starts over
 
-    bool fast = valid && rs.has_channel && (was_analog || rs.ssbs_running) && only_retuned(next);
+    bool fast = valid && rs.has_channel && !rs.setup_again && (was_analog || rs.ssbs_running) && only_retuned(next);
+
+    rs.setup_again = false;
 
     // Only the squelch level changed (the satellite screen's knob, the quick keys): taken at the next reading, nothing
     // set up again (that restarted the APRS receiver and its noise reduction, a noise loud for seconds: #394)
@@ -587,6 +590,10 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
     if (rs.ident_running) {
         ident_radio_stop();
         rs.ident_running = false;
+    }
+    if (rs.tetra_running) {
+        tetra_radio_stop();
+        rs.tetra_running = false;
     }
 
     if (valid) {
@@ -666,6 +673,11 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
         if (identify) {
             ident_radio_start();
             rs.ident_running = true;
+        }
+        // TETRA: its receiver on the recording at 38.4 kHz, the FD6818's filters widest (tetra_radio.c)
+        if (rs.channel.mode == CODEPLUG_MODE_TETRA) {
+            tetra_radio_start();
+            rs.tetra_running = true;
         }
         // P25: the DMR engine set the modem up for 4FSK; the P25 receiver takes it over (physical layer receive)
         if (rs.channel.mode == CODEPLUG_MODE_P25) {
@@ -773,6 +785,36 @@ void radio_set_dual_watch(bool on)
 void radio_set_dual_watch_held(bool held)
 {
     rs.dual_watch_held = held;
+}
+
+bool radio_is_dual_watch(void)
+{
+    return rs.dual_watch;
+}
+
+void radio_set_dual_watch_on_selected(bool on)
+{
+    rs.dual_watch_on_selected = on;
+}
+
+bool radio_dual_watch_on_selected(void)
+{
+    return rs.dual_watch && rs.dual_watch_on_selected;
+}
+
+void radio_dual_watch_hold_selected(bool hold)
+{
+    rs.dual_watch_hold = hold;
+}
+
+bool radio_dual_watch_holding(void)
+{
+    return rs.dual_watch_hold;
+}
+
+bool scan_blocks_tx(void)
+{
+    return rs.is_scanning && !(rs.dual_watch && rs.dual_watch_hold);
 }
 
 static bool rx_beeps(void)

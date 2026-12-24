@@ -65,6 +65,7 @@
 #define NOTICE_RESULT_MS   2500
 #define BUFFER_SIZE        256
 #define CHECK_MS           1000
+#define DUAL_WATCH_HOLD_MS 1500 // the dual watch asked to the selected path: a beacon waits so long for it (#686)
 #define SPEED_MIN_CKN      54  // SMART_BEACONING_SPEED_MIN: more than 1 km/h
 #define GPS_SPEED_MIN_CKN  54  // GPS_SPEED_THRESHOLD_MIN as used for the speed sent
 #define DECAY_MULT_MIN     1
@@ -146,6 +147,28 @@ static volatile bool send_asked = false;
 static volatile bool ptt_asked = false;
 static volatile bool satellite_asked = false;    // aprs_send_satellite()
 static char satellite_asked_name[APRS_NAME_LENGTH + 1]; // ... its satellite
+static uint32_t send_asked_ms;   // when SK1 + 3 asked (the dual watch's selected path waited for)
+static uint32_t hold_until_ms;   // the dual watch kept on the selected path until then for a beacon (and while it goes)
+static bool hold_running = false;
+
+// A scan stops the beacons; the dual watch's doesn't: they go on its selected path, as the PTT (#686)
+static bool scanning(void)
+{
+    return radio_is_scanning() && !radio_is_dual_watch();
+}
+
+// A beacon in the dual watch: the dual watch kept on the selected path (asked there for DUAL_WATCH_HOLD_MS, and while
+// the beacon goes); true: the radio not there yet
+static bool dual_watch_hold(void)
+{
+    if (!radio_is_dual_watch()) {
+        return false;
+    }
+    hold_until_ms = systime_get_ms() + DUAL_WATCH_HOLD_MS;
+    hold_running = true;
+    radio_dual_watch_hold_selected(true);
+    return !radio_dual_watch_on_selected();
+}
 
 /* AX.25 (enqueue...() of aprs.c) */
 
@@ -802,8 +825,12 @@ static bool send_beacon(bool forced)
     bool afsk_possible;
     uint16_t bits;
 
-    if (radio_is_scanning() || !radio_get_channel(&channel) || radio_is_transmitting() || hotspot_active() ||
+    if (scanning() || !radio_get_channel(&channel) || radio_is_transmitting() || hotspot_active() ||
         (aprs.s.mode == MODE_OFF) || !aprs.enabled || aprs.waiting || aprs.dmr_waiting || aprs.ysf_waiting) {
+        return false;
+    }
+    // The dual watch: on its selected path (the PTT's), staying there while the beacon goes; on the other: not yet
+    if (dual_watch_hold()) {
         return false;
     }
     // A receive-only channel never beacons, and a channel opts in by naming an APRS configuration.
@@ -1183,7 +1210,11 @@ static void check(void)
         return;
     }
 
-    if (!aprs.trigger) {
+    // A beacon still going: not due again yet (its next time is set once it is done, sent(); due meanwhile, it went
+    // out a second time right after it)
+    bool in_flight = aprs.waiting || aprs.dmr_waiting || aprs.ysf_waiting;
+
+    if (!aprs.trigger && !in_flight) {
         if (aprs.s.mode == MODE_SMART) {
             aprs.trigger = smart_check();
         } else if ((aprs.s.mode == MODE_AUTO) &&
@@ -1210,8 +1241,10 @@ void aprs_tick(void)
         reset(aprs.config_index);
     }
     // In every mode, the configuration is the channel's own: a DMR, P25, AM or USB channel can name one, and then its
-    // beacon frequency is what the beacon uses. No configuration, no beacon.
-    if (radio_get_channel(&channel) && (channel.aprs_config_index != aprs.config_index)) {
+    // beacon frequency is what the beacon uses. No configuration, no beacon. In the dual watch the selected path's
+    // (the other path's taken at each turn reset the beaconing's timers, #686)
+    if ((!radio_is_dual_watch() || radio_dual_watch_on_selected()) && radio_get_channel(&channel) &&
+        (channel.aprs_config_index != aprs.config_index)) {
         reset(channel.aprs_config_index);
     }
     // The AFSK frame, the LRRP report and the YSF burst (each with the radio task when it was taken):
@@ -1253,8 +1286,14 @@ void aprs_tick(void)
         }
     }
     if (send_asked) {
-        send_asked = false;
-        if ((aprs.s.mode == MODE_OFF) || !send_beacon(true)) {
+        bool sent_now = (aprs.s.mode != MODE_OFF) && send_beacon(true);
+        // the dual watch going to the selected path: asked again at the next pass, until it is there
+        bool waiting_path = !sent_now && (aprs.s.mode != MODE_OFF) && radio_is_dual_watch() &&
+                            !radio_dual_watch_on_selected() &&
+                            ((systime_get_ms() - send_asked_ms) < DUAL_WATCH_HOLD_MS);
+
+        send_asked = waiting_path;
+        if (!sent_now && !waiting_path) {
             sound_play(SOUND_ERROR);
             notice(position_valid() ? TEXT_NOTICE_NOT_SENT : TEXT_UI_NO_FIX, UI_NOTICE_ERROR, NOTICE_RESULT_MS);
         }
@@ -1273,7 +1312,14 @@ void aprs_tick(void)
         }
     }
 
-    if ((aprs.s.mode == MODE_OFF) || !aprs.enabled || !aprs.has_config || radio_is_scanning() ||
+    // the dual watch kept on the selected path while a beacon waits for it or goes out there
+    if (hold_running && !aprs.waiting && !aprs.dmr_waiting && !aprs.ysf_waiting &&
+        ((int32_t)(systime_get_ms() - hold_until_ms) >= 0)) {
+        hold_running = false;
+        radio_dual_watch_hold_selected(false);
+    }
+
+    if ((aprs.s.mode == MODE_OFF) || !aprs.enabled || !aprs.has_config || scanning() ||
         ((int32_t)(systime_get_ms() - aprs.check_ms) < 0)) {
         return;
     }
@@ -1305,6 +1351,7 @@ void aprs_toggle(void)
 
 void aprs_send(void)
 {
+    send_asked_ms = systime_get_ms();
     send_asked = true;
 }
 
