@@ -247,17 +247,21 @@ static bool dmr(void)
     return (tx.channel.mode == CODEPLUG_MODE_DMR);
 }
 
-// The first event after the push: the screen is on the display, now transmit (DMR direct mode: after the start beep;
+// The first event after the push: the screen is on the display, now transmit (DMR direct mode and the other digital
+// modes: after the start beep / talk permit tone;
 // repeater mode: the beep once the repeater answers, before the voice, as the stock firmware's TX permit tone: #579)
 static void start(void)
 {
-    bool beep = (tx.state == TX_STARTING) && dmr() && (settings.beep_options & BEEP_DMR_TX_START) &&
-                (settings.audio_prompt_mode != SOUND_PROMPT_SILENT);
+    // the user's talk permit tone in any digital mode (#364), else the DMR start beep
+    const int16_t *melody = (tx.state != TX_STARTING) ? NULL
+                          : sound_tx_start(dmr() && (settings.beep_options & BEEP_DMR_TX_START),
+                                           codeplug_mode_is_digital(tx.channel.mode) && !sequence.length);
+    bool beep = (melody != NULL);
     bool repeater = dmr() && dmr_repeater_mode();
 
     dmr_repeater_answer_beep(beep && repeater);
     if (beep && !repeater) {
-        sound_play(SOUND_DMR_TX_START);
+        sound_play(melody);
         tx.state = TX_BEEPING;
         ui_timer_start(BEEP_POLL_MS);
         return;
