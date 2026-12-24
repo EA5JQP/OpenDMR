@@ -539,6 +539,9 @@ static void draw_refused(void)
     } else if (tx.refused == RADIO_TX_NO_CALLSIGN) {
         snprintf(big, sizeof(big), "%s", text(TEXT_NO_CALLSIGN));
         hint = text(TEXT_UI_NO_CALLSIGN_HINT);
+    } else if (tx.refused == RADIO_TX_NO_FWDATA) {
+        snprintf(big, sizeof(big), "%s", text(TEXT_NO_FWDATA));
+        hint = text(TEXT_UI_NO_FWDATA_HINT);
     } else {
         snprintf(big, sizeof(big), "%s", text(TEXT_OUT_OF_BAND));
         hint = text(TEXT_UI_OUT_OF_BAND_HINT);

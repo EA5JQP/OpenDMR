@@ -471,6 +471,27 @@ void font_cjk_draw_glyph(int32_t x, int32_t baseline, const font_cjk_glyph_t *gl
     reader_close(&reader, glyph->bitmap, left == 0);
 }
 
+void font_cjk_draw_levels(int32_t x0, int32_t y0, uint32_t bitmap, uint8_t width, uint8_t height, uint16_t colour)
+{
+    bitmap_reader_t reader;
+    uint8_t row[(255 + 1) / 2];
+    int32_t stride = (width + 1) / 2;
+    int32_t top = fb_window_top();
+    int32_t bottom = fb_window_bottom();
+    int32_t y = 0;
+
+    reader_open(&reader, bitmap);
+    for (; (y < height) && ((y0 + y) < bottom); y++) { // the rows under the window: not needed
+        for (int32_t i = 0; i < stride; i++) {
+            row[i] = next_byte(&reader);
+        }
+        if ((y0 + y) >= top) {
+            fb_draw_levels(x0, y0 + y, row, width, 1, colour);
+        }
+    }
+    reader_close(&reader, bitmap, y == height);
+}
+
 uint16_t font_cjk_gb2312_to_unicode(uint8_t high, uint8_t low)
 {
     uint8_t c[2];
