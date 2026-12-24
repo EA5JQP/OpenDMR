@@ -96,7 +96,7 @@ static const codeplug_channel_t *channel(void)
     return &id.channel;
 }
 
-static const char *mode_name(int mode)
+const char *ident_screen_mode_name(int mode)
 {
     switch (mode) {
         case IDENT_DMR:
@@ -118,11 +118,10 @@ static const char *mode_name(int mode)
     }
 }
 
-// The VFO set to the mode found, as the channel details would (channel_details.c change()), then back to it
-static void apply(void)
+// A VFO set to the mode found, as the channel details would (channel_details.c change())
+void ident_screen_apply(int vfo, const ident_result_t *f)
 {
-    codeplug_channel_t *v = vfo_screen_vfo(id.vfo);
-    const ident_result_t *f = &id.found;
+    codeplug_channel_t *v = vfo_screen_vfo(vfo);
     uint8_t old_mode = v->mode;
 
     switch (f->mode) {
@@ -161,9 +160,9 @@ static void apply(void)
     vfo_screen_step_mode_changed(v, old_mode);
     v->flag4 &= (uint8_t)~BANDWIDTH_25K; // the digital modes are 12.5 kHz
     if ((f->mode == IDENT_DMR) && (f->timeslot != 0)) {
-        tx_target_vfo_set_timeslot(id.vfo, f->timeslot);
+        tx_target_vfo_set_timeslot(vfo, f->timeslot);
     }
-    vfo_screen_mark_changed(id.vfo);
+    vfo_screen_mark_changed(vfo);
     dual_watch_paths_changed();
 }
 
@@ -186,7 +185,7 @@ static bool handle(const ui_event_t *ev)
             ui_key_beep(SOUND_ERROR);
             return false;
         }
-        apply();
+        ident_screen_apply(id.vfo, &id.found);
         ui_pop();
         return false;
     }
@@ -205,7 +204,7 @@ static void draw(void)
 {
     char value[24];
     const ident_result_t *f = &id.found;
-    const char *mode = mode_name(f->mode);
+    const char *mode = ident_screen_mode_name(f->mode);
     uint32_t rx = id.channel.rx_freq;
 
     bars_draw_title(text(TEXT_IDENTIFY), NULL);
@@ -219,7 +218,16 @@ static void draw(void)
         return;
     }
     row(1, text(TEXT_MODE), mode);
-    int next = 2;
+    ident_screen_draw_values(2, f);
+    bars_draw_keys(text(TEXT_APPLY), text(TEXT_UI_BACK));
+}
+
+// The rows of what the mode found carries from row index on (its colour code, NAC ...; encrypted); the next row
+int ident_screen_draw_values(int index, const ident_result_t *f)
+{
+    char value[24];
+    int next = index;
+
     switch (f->mode) {
         case IDENT_DMR:
             snprintf(value, sizeof(value), "%d", f->value);
@@ -254,7 +262,7 @@ static void draw(void)
     if (f->encrypted) {
         row(next++, text(TEXT_ENCRYPTED), text(TEXT_YES));
     }
-    bars_draw_keys(text(TEXT_APPLY), text(TEXT_UI_BACK));
+    return next;
 }
 
 const ui_screen_t ident_screen = {

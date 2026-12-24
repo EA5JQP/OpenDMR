@@ -423,10 +423,16 @@ static void samples(int16_t *x, int n)
     }
 }
 
+// the recording's samples until the task reads them (p25_phy.c afrec_ring(): the 1 ms tick writes)
+#define REC_RING 1024
+static int16_t rec_ring[REC_RING] OVERLAY_BSS;
+
 static const afrx_ops_t ops = {
     .bw = AFREC_BW_FLAT,
     .overlay = OVERLAY_APRS,
-    .read_parts = true, // a few samples every 1 ms: the CPU's current even, its whine in the speaker low (radio_rx.c)
+    .rate = AFREC_8K, // the recording resampled to 8 kHz (p25_phy.c)
+    .ring = rec_ring,
+    .ring_n = REC_RING,
     .rx_init = rx_init,
     .samples = samples,
     .end_call = sstv_rx_stop, // the task done with the overlay: the images' rest into the flash before it is another's
