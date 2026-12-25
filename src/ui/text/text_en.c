@@ -575,6 +575,7 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_QSY] = "QSY",
     [TEXT_AFRS_NO_OFFSET] = "no offset",
     [TEXT_SCAN_ZONES] = "Scan zones",
+    [TEXT_SCAN_PRIORITY] = "Priority channel",
     [TEXT_IDENTIFY] = "Identify",
     [TEXT_IDENTIFYING] = "Identifying...",
     [TEXT_FREQ_DETECT] = "Freq detect",
