@@ -893,7 +893,7 @@ then 2: the 12th row), slower the digit is a number of its own; else ▲ ▼.
 | Batt. Cal | Correction of the battery voltage shown (±0.5 V) |
 | Eco Level | How much the receiver saves power |
 | Safe Pwr-On | Kept for later: no effect in this firmware yet |
-| Auto Pwr-Off / APO with RF | Power off after this long without use: Off / 30 / 60 / 90 / 120 / 180 min, a melody one minute before; with the second on, a received signal counts as use |
+| Auto sleep / Sleep: RF is activity | Sleep after this long without use: Off / 30 / 60 / 90 / 120 / 180 min. Asleep, the screen, the receiver, the GPS and the FM radio are off (no calls heard, no APRS beacons); any key or the knob wakes the radio where it was, and that key does nothing else (the PTT doesn't transmit). With the knob on the power can't be cut, so the radio sleeps instead of switching off. Transmitting, scanning, the hotspot and the cable count as use; with the second on, a received signal does too |
 | Sat | Kept for later (Manual / Auto): no effect yet |
 | GPS | Off / On / NMEA (NMEA sentences out of the programming cable) |
 | Keep menu places | On: the menus open where they were left, also after power off (off: only until power off) |
