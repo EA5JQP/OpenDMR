@@ -582,6 +582,9 @@ screen with one more path watched: the **selected path** is the home screen's ch
 - A path with a signal: framed in green, its card faintly tinted green, the other faded, its S meter's bar lit. A DMR
   call: the caller's callsign replaces the name (its ID when not known), the ID goes to the header's right and the
   path's name to its left.
+- After a call the path's card keeps it for 10 minutes: the caller and the time it ended ("BG8AM  14:32:05") in green, in
+  place of the tone or the timeslot and talk group; "Heard" when the caller is not known (an analog signal from 1 s on).
+  The PTT on that path or another channel or frequency there clears it.
 - **Transmit**: always on the selected path (the one with the red transmit tag); a signal on the other path doesn't
   change it. To answer on the other path, select it with ▲ / ▼ first, also while it receives.
 - Bottom bar: Menu on the left; on the right where the back key goes (VFO or Channel), Close while SK2 is held.
@@ -1076,7 +1079,7 @@ SK1 + 3) and **APRS options**, these settings.
 - Gateway: the DMR ID of the gateway that receives the LRRP reports, 222999 by default (BrandMeister's APRS gateway);
   the menu key opens the number entry.
 - QR map: the map a position's QR code opens with (GPS → Position QR code), geo: by default.
-- Station popup: how an APRS station heard is shown. Banner (default): a banner at the bottom for 10 s, any key closes it, **the menu key opens the station's page** (compass with distance and bearing, position, locator, comment). Full page: the station's page opens at once over the home screens and dual watch and stays until a key (in a menu or while transmitting it is still the banner; an open station page shows the new station).
+- Station popup: how an APRS station heard is shown. Banner (default): a banner at the bottom for 10 s, any key closes it, **the menu key opens the station's page** (compass with distance and bearing, position, locator, comment). Full page: the station's page opens at once over the home screens and dual watch and closes after 10 s; a key pressed meanwhile keeps it open (dual watch stands still while the page is open; in a menu or while transmitting it is still the banner; an open station page shows the new station).
 - Repeat beacons: After 10 min (default): a station heard again within 10 minutes is only updated in Last heard; Every one: each beacon is shown (e.g. to follow someone's position in a search).
 - Station popup and Repeat beacons are kept in the radio, not in the CPS's settings.
 - Send via, the gateway and the QR map are kept in the radio, not in the CPS's settings. Sending over DMR is still experimental: a
