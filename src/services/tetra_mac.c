@@ -37,10 +37,13 @@
  * D-SETUP, D-CONNECT, D-TX GRANTED, D-TX CEASED, D-RELEASE. A TM-SDU too long for one block is fragmented: a
  * MAC-RESOURCE with length 111111, MAC-FRAGs, a MAC-END (21.4.3.2, 21.4.3.3).
  *
- * Encryption: a TM-SDU whose MAC header says encrypted (air interface encryption, EN 300 392-7) is not readable, nor its
- * channel allocation: such calls are never followed. A call whose basic service says end-to-end encrypted is followed
- * (shown) but marked encrypted: its speech is never played (tetra_radio.c). A call found by its speech alone (no
- * set-up seen) only on a cell without air interface encryption.
+ * Encryption: a TM-SDU whose MAC header says encrypted (air interface encryption, EN 300 392-7) is not readable, nor
+ * its channel allocation: such calls are never followed. A call whose basic service says end-to-end encrypted is
+ * followed (shown) but marked encrypted: its speech is never played (tetra_radio.c). A cell that offers air interface
+ * encryption may still carry clear calls: a traffic channel is encrypted or clear as the MAC-RESOURCE that assigned
+ * it, for as long as it is assigned (EN 300 392-7, 6.7.1.3). On such a cell a call counts as clear only with its
+ * channel allocation received in clear and its basic service without encryption; anything not known (a call found by
+ * its speech alone, no set-up seen) as encrypted.
  */
 
 #include <string.h>
@@ -85,7 +88,15 @@ typedef struct {
     uint16_t carrier;
 } chan_alloc;
 
-static void call_start(tetra_mac *m, uint16_t call_id, uint32_t called, const chan_alloc *ca, bool encrypted,
+// what the call's basic service (14.8.2) says of end-to-end encryption
+typedef enum { E2E_NOT_SAID, E2E_CLEAR, E2E_ENCRYPTED } e2e_t;
+
+static e2e_t service_e2e(uint32_t service)
+{
+    return ((service >> 4) & 1) ? E2E_ENCRYPTED : E2E_CLEAR;
+}
+
+static void call_start(tetra_mac *m, uint16_t call_id, uint32_t called, const chan_alloc *ca, e2e_t e2e,
                        uint32_t talker, uint32_t now)
 {
     tetra_call_t *c = &m->call;
@@ -97,9 +108,14 @@ static void call_start(tetra_mac *m, uint16_t call_id, uint32_t called, const ch
         c->carrier = TETRA_CARRIER_SAME;
     }
     c->setup_seen = true;
-    c->encrypted = c->encrypted || encrypted;
+    if (e2e == E2E_ENCRYPTED) {
+        c->encrypted = true;
+    } else if (e2e == E2E_CLEAR) {
+        c->service_clear = true;
+    }
     if (ca->present) {
         c->tn_mask = ca->tn_mask;
+        c->channel_clear = true; // an encrypted allocation is never read
         c->carrier = ((ca->carrier == m->main_carrier) || !m->main_carrier) ? TETRA_CARRIER_SAME : ca->carrier;
     }
     if (talker) {
@@ -122,7 +138,6 @@ static void cmce(tetra_mac *m, const uint8_t *b, int len, uint32_t addr, const c
         // permission 1, priority 4, O-bit; then type 2: P notification (6), P temporary address (24), P calling party
         // type (2) and its SSI (24, + 24 extension)
         uint32_t service = bits(b, len, 25, 8);
-        bool e2e = ((service >> 4) & 1) != 0;
         uint32_t talker = 0;
         int at = 40;
         if (bits(b, len, at++, 1)) {
@@ -141,19 +156,19 @@ static void cmce(tetra_mac *m, const uint8_t *b, int len, uint32_t addr, const c
             }
         }
         if (((service >> 5) & 7) == 0) { // speech
-            call_start(m, call_id, addr, ca, e2e, talker, now);
+            call_start(m, call_id, addr, ca, service_e2e(service), talker, now);
         }
         break;
     }
     case 2: { // D-CONNECT (14.7.1.4): to the calling MS; its basic service optional
-        bool e2e = false;
+        e2e_t e2e = E2E_NOT_SAID;
         int at = 29;
         if (bits(b, len, at++, 1)) {
             if (bits(b, len, at++, 1)) {
                 at += 4;
             }
             if (bits(b, len, at++, 1)) {
-                e2e = ((bits(b, len, at, 8) >> 4) & 1) != 0;
+                e2e = service_e2e(bits(b, len, at, 8));
             }
         }
         if (ca->present || (c->active && (c->call_id == call_id))) {
@@ -184,6 +199,7 @@ static void cmce(tetra_mac *m, const uint8_t *b, int len, uint32_t addr, const c
         }
         if (ca->present) {
             c->tn_mask = ca->tn_mask;
+            c->channel_clear = true;
         }
         c->last_heard = now;
         break;
@@ -270,7 +286,6 @@ static int chan_allocation(const uint8_t *b, int len, int at, chan_alloc *ca)
 // the MAC PDUs of a block
 void tetra_mac_block(tetra_mac *m, const uint8_t *b, int n, uint8_t tn, uint32_t now)
 {
-    (void)tn;
     int at = 0;
     while ((n - at) >= 16) {
         const uint8_t *p = b + at;
@@ -284,6 +299,11 @@ void tetra_mac_block(tetra_mac *m, const uint8_t *b, int n, uint8_t tn, uint32_t
             uint32_t atype = bits(p, len, 13, 3);
             if (atype == 0) {
                 return; // a null PDU: nothing after it
+            }
+            if (enc && m->call.active && (m->call.carrier == TETRA_CARRIER_SAME) && (m->call.tn_mask & (1u << tn))) {
+                // a clear call's own signalling is clear: the channel could be another call's now (the release
+                // missed), so not known to be clear until allocated again
+                m->call.channel_clear = false;
             }
             static const uint8_t ALEN[8] = {0, 24, 10, 24, 24, 34, 30, 34};
             uint32_t addr = (atype == 2) ? 0 : bits(p, len, 16, 24);
@@ -338,6 +358,7 @@ void tetra_mac_block(tetra_mac *m, const uint8_t *b, int n, uint8_t tn, uint32_t
                 tm_sdu(m, p + h, sdu_end - h, addr, &ca, now);
             } else if (ca.present && m->call.active && (addr == m->call.called)) {
                 m->call.tn_mask = ca.tn_mask; // a channel allocation alone, for the call
+                m->call.channel_clear = true;
             }
             at += plen;
         } else if (type == 1) { // MAC-FRAG / MAC-END
@@ -551,10 +572,18 @@ uint8_t tetra_mac_signal_mask(const tetra_mac *m)
     return 0x01;
 }
 
-bool tetra_mac_call_clear(const tetra_mac *m)
+bool tetra_mac_call_encrypted(const tetra_mac *m)
 {
     const tetra_call_t *c = &m->call;
-    return c->active && !c->encrypted && (c->carrier == TETRA_CARRIER_SAME) && m->aie_known && !m->aie;
+    if (!c->active) {
+        return false;
+    }
+    return c->encrypted || !m->aie_known || (m->aie && !(c->channel_clear && c->service_clear));
+}
+
+bool tetra_mac_call_clear(const tetra_mac *m)
+{
+    return m->call.active && (m->call.carrier == TETRA_CARRIER_SAME) && !tetra_mac_call_encrypted(m);
 }
 
 void tetra_mac_tick(tetra_mac *m, uint32_t now, uint32_t timeout)

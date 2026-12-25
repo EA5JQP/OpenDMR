@@ -187,14 +187,14 @@ static void poll(void)
     r.fn = phy.fn;
     r.mn = phy.mn;
     r.call = mac.call;
-    r.aie = mac.aie_known && mac.aie;
+    r.encrypted = tetra_mac_call_encrypted(&mac);
     r.playing = playing;
     taskENTER_CRITICAL();
     r.seq = tetra_radio_view.seq;
     if ((r.stats.sync_ok != tetra_radio_view.stats.sync_ok) ||
         (r.stats.sysinfo_ok != tetra_radio_view.stats.sysinfo_ok) || (r.locked != tetra_radio_view.locked) ||
         memcmp(&r.call, (const void *)&tetra_radio_view.call, offsetof(tetra_call_t, last_heard)) ||
-        (r.playing != tetra_radio_view.playing)) {
+        (r.encrypted != tetra_radio_view.encrypted) || (r.playing != tetra_radio_view.playing)) {
         r.seq++;
     }
     bool changed = (r.seq != tetra_radio_view.seq);

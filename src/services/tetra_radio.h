@@ -40,8 +40,8 @@
 // (OVERLAY_TETRA). Started by radio_rx.c on a TETRA channel or VFO (CODEPLUG_MODE_TETRA, receive only); a new SYNC or
 // SYSINFO, a lock found or lost, a call's change: the screens told (UI_DATA_SIGNAL).
 // The calls on the cell followed from its signalling (tetra_mac.c); with the voice on (tetra_radio_set_voice(), off at
-// power on and never saved) the speech of a call on this carrier played (tetra_codec.c), unless the call or the cell
-// is encrypted: encrypted speech is never decoded.
+// power on and never saved) the speech of a call on this carrier played (tetra_codec.c), unless the call is
+// encrypted or could be: encrypted speech is never decoded.
 
 typedef struct {
     bool locked;       // the cell's bursts followed, a SYNC decoded since they were found
@@ -49,7 +49,7 @@ typedef struct {
     tetra_stats stats;
     uint8_t tn, fn, mn; // the next burst's timeslot (0 .. 3), frame, multiframe
     tetra_call_t call; // the call followed (call.active)
-    bool aie;          // the cell offers air interface encryption
+    bool encrypted;    // the call is encrypted, or could be (tetra_mac_call_encrypted())
     bool playing;      // the call's speech played
     uint32_t seq;      // counts the changes (the screen redraws on a new one)
 } tetra_result_t;

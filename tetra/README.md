@@ -8,9 +8,10 @@ place (`qso_panel_draw_tetra()`). Receive only.
 Calls: the MAC, LLC, MLE and CMCE PDUs on SCH/F and SCH/HD followed, enough for a group or individual call on the
 carrier received (D-SETUP, D-CONNECT, D-TX GRANTED / CEASED, D-RELEASE, the channel allocation): its called address,
 talker, timeslot and whether it is encrypted; a call already going found by its speech (late entry). With the TETRA
-voice tile on (RAM only, off at every power on) the speech of a call that is not encrypted, on a cell without air
-interface encryption, is decoded (TCH/S, ACELP) and played. Encrypted speech is never decoded; there is no
-decryption.
+voice tile on (RAM only, off at every power on) the speech of a call that is not encrypted is decoded (TCH/S, ACELP)
+and played. On a cell that offers air interface encryption a call counts as not encrypted only when its channel
+allocation came in clear (the channel is then clear too: EN 300 392-7, 6.7.1.3) and its basic service says no
+end-to-end encryption; not known: encrypted. Encrypted speech is never decoded; there is no decryption.
 
 | Where | What |
 |---|---|
@@ -22,7 +23,7 @@ decryption.
 | `tetra/py/tetra_l1.py` | The transmit side from the standard (training sequences, CRC, RCPC, interleaving, scrambling, bursts; TCH/S; MAC-RESOURCE with D-SETUP, D-TX GRANTED, D-RELEASE) |
 | `tetra/py/tetra_tx.py` | A continuous downlink (MCC 302, MNC 1, CC 5, LA 1234, carrier 1940 in band 4): `iq` for a HackRF, `disc` through a model of the radio's discriminator (38.4 kHz int16, as the recording); `--call` a group call (to 1001 from 2620001, talker 2620002 half way, timeslot 2), its speech from a codec serial file or random frames, `--e2e`, `--late` |
 | `tetra/c/tetra_rx.c` | `tetra_phy.c`, `tetra_mac.c` and `tetra_codec.c` on a recording file: the cell, the calls, the speech (PCM, frames) |
-| `tetra/c/check_rx.py` | The test (`tests/firmware/test_tetra_rx.py`): clean, 15 dB, inverted, 3 kHz off, 3 s without signal; a call (its frames bit exact, its talker, its release), at 12 dB, end-to-end encrypted (nothing decoded), late entry |
+| `tetra/c/check_rx.py` | The test (`tests/firmware/test_tetra_rx.py`): clean, 15 dB, inverted, 3 kHz off, 3 s without signal; a call (its frames bit exact, its talker, its release), at 12 dB, end-to-end encrypted (nothing decoded), late entry; the same on a cell with air interface encryption (only the clear call decoded) |
 
 ```
 py tetra/py/tetra_tx.py disc out.raw 20 --snr 15 --call 2

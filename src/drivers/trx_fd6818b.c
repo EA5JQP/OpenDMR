@@ -228,9 +228,11 @@ static void dmr_burst_rx(uint32_t frequency)
     trx_spi_write(0x3F, 0x0000);
 }
 
-static void dmr_af(bool on)
+// The audio out as in DMR: with the FD6818's 0x6140 no TETRA cell was found, with this one (left by the FM broadcast
+// radio) it was (#743)
+static void wide_baseband(bool on)
 {
-    trx_spi_write(REG_AF, on ? AF_DMR : AF_MUTED);
+    fd68xx_wide_baseband(on, AF_DMR);
 }
 
 // Two words by the receive tone: CTCSS, else (DCS or none) the power on 0x2F
@@ -285,7 +287,7 @@ trx_driver_t trx_fd6818b = {
 
     .dmr_burst_tx = dmr_burst_tx,
     .dmr_burst_rx = dmr_burst_rx,
-    .dmr_af = dmr_af,
+    .dmr_af = fd68xx_dmr_af,
 
     .tx_tone = fd68xx_tx_tone,
     .tx_tone_end = fd68xx_tx_tone_end,
@@ -295,7 +297,7 @@ trx_driver_t trx_fd6818b = {
     .tx_fsk = fd68xx_tx_fsk,
     .tx_baseband = fd68xx_tx_baseband,
     .ssb_baseband = fd68xx_ssb_baseband,
-    .wide_baseband = fd68xx_wide_baseband,
+    .wide_baseband = wide_baseband,
     .rf_gain = fd68xx_rf_gain,
 
     .af_out = fd68xx_af_out,

@@ -53,24 +53,28 @@ def speech_frames(path, seed):
     return [[rnd.randint(0, 1) for _ in range(137)] for _ in range(1000)]
 
 
-def bursts(seconds, seed=1, call_at=None, frames=None, e2e=0, late=False, log_frames=None):
+def bursts(seconds, seed=1, call_at=None, frames=None, e2e=0, late=False, log_frames=None, aie=False,
+           setup_enc=False, taken=False):
     """the bursts' bits in order, and a log (tn, fn, mn, kind). A call from call_at seconds: its D-SETUP (to GSSI from
     CALLER, the channel timeslot 2 of the main carrier; none: late) on the MCCH (timeslot 1) for 3 multiframes, its
     speech on timeslot 2 (two frames a slot, none in frame 18) while frames last, a D-TX GRANTED to TALKER half way, a
-    D-RELEASE after"""
+    D-RELEASE after. aie: the cell offers air interface encryption; setup_enc: the D-SETUP's MAC PDU encrypted; taken:
+    half way one slot of the call's timeslot with encrypted signalling, the set-up not repeated after"""
     rnd = random.Random(seed)
     e30 = L.ext_colour_code(MCC, MNC, CC)
     n = int(seconds * SYM_RATE / 255) + 1
     out, log = [], []
     fn, mn, tn = 1, 1, 0
-    sysinfo = L.schhd_block(L.sysinfo_pdu(MAIN_CARRIER, BAND, la=LA), e30)
+    sysinfo = L.schhd_block(L.sysinfo_pdu(MAIN_CARRIER, BAND, la=LA, bs_service=0x002 if aie else 0), e30)
     burst_s = 255 / SYM_RATE
     frames = list(frames or [])
     fi = 0
     setup = L.mac_resource(GSSI, L.llc_mle_cmce(L.d_setup(CALL_ID, CALLER, e2e)),
-                           ca=L.chan_alloc(8 >> CALL_TN, MAIN_CARRIER))
+                           ca=L.chan_alloc(8 >> CALL_TN, MAIN_CARRIER), enc=2 if setup_enc else 0)
     granted = L.mac_resource(GSSI, L.llc_mle_cmce(L.d_tx_granted(CALL_ID, TALKER)))
     release = L.mac_resource(GSSI, L.llc_mle_cmce(L.d_release(CALL_ID)))
+    other = L.mac_resource(0x5A5A5A, [rnd.randint(0, 1) for _ in range(80)], enc=2)
+    setups = len(frames) // 2 if taken else len(frames)  # the set-up repeated until this frame
     signalled = {'setup': 0, 'granted': 0, 'release': 0}
     for k in range(n):
         t = k * burst_s
@@ -83,7 +87,7 @@ def bursts(seconds, seed=1, call_at=None, frames=None, e2e=0, late=False, log_fr
         elif tn == 0 and fn != 18:
             pdus = []
             if call_at is not None and t >= call_at:
-                if not late and signalled['setup'] < 3 * 17 and fi < len(frames):
+                if not late and signalled['setup'] < 3 * 17 and fi < setups:
                     pdus = [setup]
                     signalled['setup'] += 1
                 elif fi >= len(frames) // 2 and signalled['granted'] < 17 and fi < len(frames):
@@ -93,6 +97,11 @@ def bursts(seconds, seed=1, call_at=None, frames=None, e2e=0, late=False, log_fr
                     pdus = [release]
                     signalled['release'] += 1
             blk = L.schf_block(L.mac_block(pdus, 268), e30)
+            out.append(L.ndb(blk[:216], aach, blk[216:]))
+            log.append((tn, fn, mn, 'SCH/F'))
+        elif tn == CALL_TN and fn != 18 and in_call and taken and fi >= len(frames) // 2:
+            taken = False
+            blk = L.schf_block(L.mac_block([other], 268), e30)
             out.append(L.ndb(blk[:216], aach, blk[216:]))
             log.append((tn, fn, mn, 'SCH/F'))
         elif tn == CALL_TN and fn != 18 and in_call:
@@ -164,13 +173,17 @@ def main():
     ap.add_argument('--speech', default=None, help='its speech: a codec serial file (else random frames)')
     ap.add_argument('--e2e', action='store_true', help='the call end-to-end encrypted (its basic service)')
     ap.add_argument('--late', action='store_true', help='no set-up signalled: the call found by its speech')
+    ap.add_argument('--aie', action='store_true', help='the cell offers air interface encryption (SYSINFO)')
+    ap.add_argument('--setup-enc', action='store_true', help="the call's set-up encrypted (air interface)")
+    ap.add_argument('--taken', action='store_true', help="encrypted signalling on the call's timeslot half way")
     ap.add_argument('--call-frames', type=int, default=None, help='this many speech frames (then the release)')
     ap.add_argument('--frames-out', default=None, help='the speech frames sent, A and B of each slot: 274 bytes, a '
                     'bit each (tetra_rx.c FRAMES writes those decoded the same way)')
     a = ap.parse_args()
     frames = speech_frames(a.speech, a.seed)[:a.call_frames] if a.call is not None else None
     sent = []
-    bl, log = bursts(a.seconds, a.seed, a.call, frames, int(a.e2e), a.late, sent)
+    bl, log = bursts(a.seconds, a.seed, a.call, frames, int(a.e2e), a.late, sent, a.aie, a.setup_enc,
+                     a.taken)
     if a.frames_out:
         np.array([fa + fb for fa, fb in sent], np.uint8).tofile(a.frames_out)
     if a.kind == 'disc':
