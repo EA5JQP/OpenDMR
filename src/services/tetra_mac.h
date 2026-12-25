@@ -40,7 +40,9 @@
 
 typedef struct {
     bool active;          // a call followed
-    bool encrypted;       // its signalling or its basic service says encrypted (its speech never played)
+    bool encrypted;       // its basic service says encrypted, or it was found by its speech on a cell with encryption
+    bool channel_clear;   // its channel allocation received in clear: no air interface encryption on the channel
+    bool service_clear;   // its basic service received, without end-to-end encryption
     bool setup_seen;      // its set-up (or connect) decoded: its channel known; else found by its speech alone
     uint16_t call_id;
     uint32_t called;      // the called address (a group's GSSI, or an individual's ISSI): the MAC address
@@ -67,8 +69,7 @@ typedef struct {
 typedef struct {
     tetra_call_t call;
     uint16_t main_carrier;   // the cell's (SYSINFO; 0: not known)
-    bool aie;                // the cell offers air interface encryption (SYSINFO): a call found by its speech alone
-                             // could be encrypted, so never played
+    bool aie;                // the cell offers air interface encryption (SYSINFO): each call encrypted or not
     bool aie_known;
     // a fragmented TM-SDU being put together (MAC-RESOURCE ... MAC-FRAG ... MAC-END)
     uint8_t frag[512];
@@ -95,8 +96,10 @@ uint8_t tetra_mac_traffic_mask(const tetra_mac *m, uint8_t fn);
 // The timeslots whose normal bursts tetra_phy.c tries as SCH/F: the MCCH (timeslot 1), a call's (its FACCH); an idle
 // traffic timeslot only as speech (late entry): fewer Viterbis
 uint8_t tetra_mac_signal_mask(const tetra_mac *m);
-// The call's speech may be decoded: a call on the carrier received, neither it (its set-up, its basic service) nor the
-// cell (air interface encryption, from SYSINFO) encrypted. Encrypted speech is never decoded
+// The call is encrypted, or could be: its basic service says so; or the cell offers air interface encryption (or its
+// SYSINFO is not received yet) and the call is not known to be clear (channel_clear and service_clear)
+bool tetra_mac_call_encrypted(const tetra_mac *m);
+// The call's speech may be decoded: a call on the carrier received, not encrypted. Encrypted speech is never decoded
 bool tetra_mac_call_clear(const tetra_mac *m);
 // Calls not heard for so long ended
 void tetra_mac_tick(tetra_mac *m, uint32_t now, uint32_t timeout);

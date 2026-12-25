@@ -401,14 +401,14 @@ the carrier tuned takes the card's place:
 - its timeslot (`TS 2`).
 
 A call already going is found by its speech alone. On the status bar:
-- `ENC`: the call or the cell is encrypted, and its speech is never decoded;
+- `ENC`: the call is encrypted, or could be, and its speech is never decoded;
 - `MUTE`: the speech is not played (TETRA voice off).
 
 **TETRA voice** (the editing screen's tile, TETRA only) is **off by default and off again at every power on**: it is
-never saved. On, the speech of a call that is not encrypted is decoded (ACELP, our own decoder) and played. A call is
-played only when:
-- the cell offers no air interface encryption;
-- neither the call's set-up nor its basic service says it is encrypted.
+never saved. On, the speech of a call that is not encrypted is decoded (ACELP, our own decoder) and played:
+- on a cell without air interface encryption: every call, unless its set-up says it is end-to-end encrypted;
+- on a cell that offers air interface encryption: only a call whose set-up was received in clear, with its channel, and
+  says no end-to-end encryption. A call joined after its set-up shows `ENC` until the cell repeats the set-up.
 
 There is no decryption of any kind. Calls on another carrier are not followed: the radio stays on the carrier tuned.
 Speech over the air (HackRF): at -112 dBm 1 % of the frames lost, at -115 dBm 5 %, at -117 dBm about 20 %.

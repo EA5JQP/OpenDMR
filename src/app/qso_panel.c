@@ -559,11 +559,11 @@ void qso_panel_draw_tetra(const tetra_result_t *cell, const char *channel_name)
     }
     if (call->active) {
         // a call: who talks (its SSI, "" not known), to whom (a group's GSSI or an individual's ISSI), its timeslot;
-        // ENC: encrypted, never played; MUTE: the voice off (tetra_radio_set_voice())
+        // ENC: encrypted or could be, never played; MUTE: the voice off (tetra_radio_set_voice())
         char talker[12] = "";
         char to[16] = "";
         char ts[8] = "";
-        const char *status = call->encrypted || cell->aie ? "ENC" : (cell->playing ? NULL : "MUTE");
+        const char *status = cell->encrypted ? "ENC" : (cell->playing ? NULL : "MUTE");
 
         if (call->talker) {
             snprintf(talker, sizeof(talker), "%lu", (unsigned long)call->talker);
