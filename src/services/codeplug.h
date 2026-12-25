@@ -315,7 +315,8 @@ bool codeplug_get_channel(int number, codeplug_channel_t *channel);
 #define CODEPLUG_DTMF_CONTACTS_MAX 63
 #define CODEPLUG_DTMF_CODE_LENGTH  16
 #define CODEPLUG_RX_GROUPS_MAX     76
-#define CODEPLUG_RX_GROUP_CONTACTS 32
+#define CODEPLUG_RX_GROUP_CONTACTS 64 // 32 in the list's record, 32 more in a custom data block (#525)
+#define CODEPLUG_RX_GROUP_STORED   32 // in the list's record of the codeplug
 #define CODEPLUG_CONTACT_ID_MIN    1
 #define CODEPLUG_CONTACT_ID_MAX    0xFFFFFF // 16777215, also the number of the all call
 #define CODEPLUG_CONTACT_ID_DIGITS 8
@@ -386,6 +387,11 @@ void codeplug_get_dtmf_durations(codeplug_dtmf_durations_t *durations);
 
 bool codeplug_get_rx_group(int number, codeplug_rx_group_t *group); // number 1 .. CODEPLUG_RX_GROUPS_MAX
 bool codeplug_save_rx_group(int number, const codeplug_rx_group_t *group); // an RX group list in use: its contacts
+bool codeplug_rx_group_in_use(int number);
+bool codeplug_rx_group_name(int number, char name[CODEPLUG_NAME_LENGTH]); // false: not in use
+int codeplug_rx_group_count(int number);                                  // its contacts; 0: not in use
+int codeplug_rx_group_contact(int number, int position); // its contact number at position 0 ..; 0: none (one read,
+                                                         // no list on the stack: the radio task's is small)
 
 // The APRS configurations of the CPS (codeplugAPRS_Config_t, 64 bytes, up to 8 from 0x1588 of the EEPROM part); a
 // channel's aprs_config_index (1 ..) names one. Position fixed point 24 bits: sign bit 23, degrees 22:15, 1/10000 below
