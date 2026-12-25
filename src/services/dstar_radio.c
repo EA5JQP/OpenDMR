@@ -90,6 +90,8 @@ static dstar_call_t call;
 static uint32_t rx_frames_logged; // voice frames of the call in the delay log
 static bool header_seen; // this transmission's header received (voice frames follow it), until the end / lost
 static TickType_t last_frame;
+static volatile bool heard;          // a header or a voice frame since the start (the scan)
+static volatile TickType_t heard_at;
 
 /* ---- the call ---- */
 
@@ -189,6 +191,8 @@ static void on_voice(void)
         }
     }
     last_frame = xTaskGetTickCount();
+    heard_at = last_frame;
+    heard = true;
     voice(rx.voice);
     if (rx.header_resent) {
         take_header();
@@ -223,6 +227,8 @@ static void on_bit(void *ctx, int bit)
         p25_ev_log(73, rx.header_ok); // the delay log: a header received (arg: its P_FCS right)
         header_seen = rx.header_ok;
         if (rx.header_ok) {
+            heard_at = xTaskGetTickCount();
+            heard = true;
             call_begin();
             take_header();
         }
@@ -514,7 +520,14 @@ static const afrx_ops_t ops = {
 
 void dstar_radio_start(void)
 {
-    (void)afrx_start(&ops);
+    if (afrx_start(&ops)) {
+        heard = false;
+    }
+}
+
+bool dstar_radio_heard_within(uint32_t ms)
+{
+    return heard && ((xTaskGetTickCount() - heard_at) < pdMS_TO_TICKS(ms));
 }
 
 void dstar_radio_stop(void)
