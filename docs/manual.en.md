@@ -448,9 +448,10 @@ As the channel's editing screen (see [3](#editing-hold-the-menu-key)); after the
   - the caller's card: the callsign, large (its DMR ID when not known); the name, the city and state, the country
     (from the DMR ID database, see [13](#13-cps-hotspot-firmware-update); the city and state can be hidden: Display
     options → Caller's place). The country also shows without the database: it comes from the ID's first 3 digits; with a database, an ID that is not in it gets no country (not registered: its digits may be anyone's);
-  - the position: when the call carries one (ETSI GPS Info, as sent by other radios), the pin with the distance and
-    the direction from your position ("12.3 km NE") on the right of the country's line; without your position, the
-    caller's coordinates;
+  - the position: when the call carries one (ETSI GPS Info, as sent by other radios), the caller's
+    coordinates and locator in place of the city and state ("43.6426N 79.3871W FN03hp"; 4 characters of the locator
+    with a longitude of 3 digits), and the pin with the distance and the direction from your position ("12.3 km NE") on
+    the right of the country's line (not without your position);
   - at the card's foot, under a hairline, the radio's receive and transmit frequencies (receive in white, transmit in
     red; `--` on a receive-only channel; none when the channel's frequencies are hidden);
   - under the card: the talk group (or whom a private call is for: a group call contact's name with its number after
@@ -672,6 +673,9 @@ receive filters take. A report only updates the position of a station already in
 stay); a station not there yet is added. Receive only: location requests are not answered.
 ▲ ▼ move (SK2 + ▲ ▼: first / last); menu key: transmit to that talk group from now on (SK2 + menu key: a private
 call to the caller); **#** held clears the list.
+**Menu key held**: the page of a caller whose position is known, of any mode: the distance and direction from you, when
+it was heard, its coordinates, locator, and its talker alias if it sent one; ▲ ▼ the other callers with a position, the
+menu key (**QR**) shows the position as a QR code.
 APRS stations heard (the packets of an APRS channel) are in the list too; Main menu → APRS → **Stations heard**
 shows them alone (there **#** held clears nothing). On one, the menu key opens its page: the
 distance and direction from you, when it was heard, its position, locator and comment; ▲ ▼ the other stations. There
@@ -782,7 +786,8 @@ APRS and the satellite screen can use the GPS location.
 
 <img src="manual/en/gps-menu.png" alt="GPS menu"> <img src="manual/en/position-qr.png" alt="Position QR code">
 
-A phone's camera opens the code in a map app: the position of an APRS station (its page in Last heard, menu key) or
+A phone's camera opens the code in a map app: the position of an APRS station or of a caller with a position (its
+page in Last heard, menu key) or
 yours (the GPS page, menu key → Position QR). It opens with the map of APRS options → **QR map**; **▲ ▼** or the knob
 show the others, for this time only:
 

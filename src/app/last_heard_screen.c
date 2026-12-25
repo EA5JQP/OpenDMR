@@ -31,7 +31,8 @@
  * the caller ("callsign first name"), under it the talk group or the private call and the timeslot (M17, YSF, D-STAR:
  * the mode and the destination), on the right how long ago. A caller whose call carried a position shows the distance and direction from ours after the timeslot
  * (position.c). UP / DOWN move (with SK2: to the first / the last), the left key transmits to that talk group from now
- * on (with SK2: a private call to the caller; a callsign mode's caller: nothing), # held clears the list. Again once a minute (the times) and when the
+ * on (with SK2: a private call to the caller; a callsign mode's caller: nothing), held: the page of a caller with a
+ * position (aprs_station.h, #739), # held clears the list. Again once a minute (the times) and when the
  * list changes (UI_DATA_LAST_HEARD). Nothing is heard until the DMR receive comes: "List empty".
  * Opened from the APRS menu (arg LAST_HEARD_SCREEN_APRS): the APRS stations only, "Stations heard"; # held clears
  * nothing there (the list is shared with the calls).
@@ -58,6 +59,7 @@
 static last_heard_entry_t entry; // 80 bytes: not on the UI task stack
 static uint32_t own_id;
 static int first; // the entry on the top row
+static bool green_down; // the left key pressed on a caller with a position: its release or its long press decides
 static bool only_aprs; // the APRS stations only (the rows: their places among them)
 // The caller selected with the keys (or on opening), found again when a call reorders the list (last_heard_find())
 static struct {
@@ -139,6 +141,7 @@ static void pick(int32_t *selected)
 static void enter(void *arg)
 {
     only_aprs = (arg == LAST_HEARD_SCREEN_APRS);
+    green_down = false;
     own_id = codeplug_get_dmr_id();
     aprs_heard_seen(); // the new APRS stations looked at: the status bar's count goes
     pick(ui_state());
@@ -195,12 +198,26 @@ static bool handle(const ui_event_t *ev)
         }
         if ((ev->key == UI_KEY_GREEN) && (ev->type == UI_EVENT_KEY_PRESS)) {
             if (row_get(*selected, &entry) && (entry.timeslot == LAST_HEARD_TS_APRS)) {
-                ui_push_titled(&aprs_station_screen, entry.text, ICONS_APRS); // its details
+                aprs_station_open(&entry); // its details
+                return false;
+            }
+            if (!sk2 && row_get(*selected, &entry) && entry.has_location) {
+                green_down = true;
                 return false;
             }
             select_for_tx(*selected, sk2);
             return false;
         }
+    }
+    if (green_down && (ev->key == UI_KEY_GREEN) &&
+        ((ev->type == UI_EVENT_KEY_LONG) || (ev->type == UI_EVENT_KEY_RELEASE))) {
+        green_down = false;
+        if (ev->type == UI_EVENT_KEY_RELEASE) {
+            select_for_tx(*selected, false);
+        } else if (row_get(*selected, &entry) && entry.has_location) {
+            aprs_station_open(&entry);
+        }
+        return false;
     }
     if ((ev->type == UI_EVENT_KEY_LONG) && (ev->key == UI_KEY_HASH) && !(ev->modifiers & UI_MODIFIER_SK1) && !sk2 &&
         !only_aprs) {
