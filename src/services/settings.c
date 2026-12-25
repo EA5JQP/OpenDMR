@@ -167,13 +167,13 @@ static bool aprs_ok(void)
            IN(p1 & 0x7F, 0, 90) && IN(p2 & 0x0F, 0, 9);
 }
 
-// Each nibble a signed step of -3 .. +3 (tone_control.h)
+// Each nibble a step of -3 .. +3 as sign and size (tone_control.h): 0 .. 3 or 9 .. 11 (0xFF, the old padding: no)
 static bool tone_controls_ok(void)
 {
     for (int shift = 0; shift < 8; shift += 4) {
         int nibble = (settings.tone_controls >> shift) & 0x0F;
 
-        if ((nibble > 3) && (nibble < 13)) {
+        if ((nibble & 0x07) > 3 || nibble == 0x08) {
             return false;
         }
     }

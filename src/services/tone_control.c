@@ -70,7 +70,7 @@ int tone_control_step(bool treble)
 {
     int nibble = (settings.tone_controls >> (treble ? 4 : 0)) & 0x0F;
 
-    return (nibble >= 8) ? (nibble - 16) : nibble;
+    return (nibble & 0x08) ? -(nibble & 0x07) : nibble;
 }
 
 void tone_control_set_step(bool treble, int step)
@@ -78,8 +78,9 @@ void tone_control_set_step(bool treble, int step)
     int shift = treble ? 4 : 0;
 
     step = (step < -TONE_STEP_MAX) ? -TONE_STEP_MAX : ((step > TONE_STEP_MAX) ? TONE_STEP_MAX : step);
-    settings.tone_controls =
-        (uint8_t)((settings.tone_controls & ~(0x0F << shift)) | (((unsigned)step & 0x0F) << shift));
+    unsigned nibble = (step < 0) ? (0x08u | (unsigned)-step) : (unsigned)step;
+
+    settings.tone_controls = (uint8_t)((settings.tone_controls & ~(0x0F << shift)) | (nibble << shift));
 }
 
 void tone_control_reset(tone_control_t *t)

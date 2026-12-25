@@ -33,7 +33,8 @@
 #include <stdint.h>
 
 // Bass and treble for the received voice (settings.tone_controls: the bass in bits 3:0, the treble in 7:4, each a
-// signed step of 2 dB, -3 .. +3, 0 flat). Shelving filters on the voice the CPU plays (voice_play.c, dmr_sound.c),
+// step of 2 dB, -3 .. +3, 0 flat, as sign and size: bit 3 the minus, bits 2:0 the size; 0xFF, the byte's old
+// padding, is out of range and reset to 0 by settings_load()). Shelving filters on the voice the CPU plays (voice_play.c, dmr_sound.c),
 // before the Rx AGC. FM goes through the CPU for them while one is set (#580: the baseband path of the APRS channels,
 // aprs_radio.c, radio_rx.c aprs_rx_update()); both 0: no filter, FM straight from the FM chip as before.
 #define TONE_STEP_MAX 3
