@@ -27,7 +27,7 @@
  */
 
 /*
- * OpenDMR, app: an APRS station's details (aprs_station.h).
+ * OpenDMR, app: the details of an APRS station, or of a caller with a position (aprs_station.h).
  */
 
 #include <stdio.h>
@@ -56,27 +56,45 @@
 #define GAP          4
 #define BANDWIDTH_25K 0x02 // codeplug_channel_t flag4
 
-static char current[LAST_HEARD_TEXT_SIZE]; // the station shown, by its callsign
+static char current[LAST_HEARD_TEXT_SIZE]; // the station shown, by its callsign (current_id 0)
+static uint32_t current_id;                // a caller by its ID (DMR, P25, NXDN)
+static uint8_t current_mode = LAST_HEARD_TS_APRS; // its entry's timeslot
 static last_heard_entry_t entry;           // its entry (not on the UI task's stack)
 static afrs_t afrs;                        // the frequency its comment gives (#453), when has_afrs
 static bool has_afrs;
 static bool closing; // opened by itself (the popup option Page): closed after APRS_HEARD_BANNER_MS without a key, as
                      // the banner is (#734: the dual watch under it stands still)
 
-// The station's entry, its place among the list's APRS stations (0 ..) and how many there are; false: gone
+static void set_current(const last_heard_entry_t *e)
+{
+    current_mode = e->timeslot;
+    current_id = last_heard_is_callsign(e) ? 0 : e->id;
+    memcpy(current, e->text, sizeof(current));
+}
+
+// One of those UP / DOWN go through: the APRS stations, or the callers with a position
+static bool listed(const last_heard_entry_t *e)
+{
+    bool aprs = (e->timeslot == LAST_HEARD_TS_APRS);
+
+    return (current_mode == LAST_HEARD_TS_APRS) ? aprs : (!aprs && e->has_location);
+}
+
+// The station's entry, its place among those listed() (0 ..) and how many there are; false: gone
 static bool find(int *place, int *total)
 {
     static last_heard_entry_t e;
+    int at = last_heard_find(current_id, current_mode, (current_id == 0) ? current : NULL);
     bool found = false;
 
     *total = 0;
     for (int i = 0; last_heard_get(i, &e); i++) {
-        if (e.timeslot != LAST_HEARD_TS_APRS) {
+        if (!listed(&e)) {
             continue;
         }
-        if (!found && (strcmp(e.text, current) == 0)) {
+        if (i == at) {
             entry = e;
-            has_afrs = afrs_parse(entry.talker_alias, &afrs);
+            has_afrs = (e.timeslot == LAST_HEARD_TS_APRS) && afrs_parse(entry.talker_alias, &afrs);
             *place = *total;
             found = true;
         }
@@ -85,25 +103,38 @@ static bool find(int *place, int *total)
     return found;
 }
 
-// The list's APRS station at place (0 ..) shown instead
+// The one at place (0 ..) shown instead
 static void show(int place)
 {
     static last_heard_entry_t e;
     int n = 0;
 
     for (int i = 0; last_heard_get(i, &e); i++) {
-        if ((e.timeslot == LAST_HEARD_TS_APRS) && (n++ == place)) {
-            memcpy(current, e.text, sizeof(current));
+        if (listed(&e) && (n++ == place)) {
+            set_current(&e);
             return;
         }
     }
 }
 
+// An APRS station by its callsign (the banner)
+static void set_station(const char *call)
+{
+    current_mode = LAST_HEARD_TS_APRS;
+    current_id = 0;
+    strncpy(current, call, sizeof(current) - 1);
+    current[sizeof(current) - 1] = 0;
+}
+
+void aprs_station_open(const last_heard_entry_t *e)
+{
+    set_current(e);
+    ui_push_titled(&aprs_station_screen, current, (e->timeslot == LAST_HEARD_TS_APRS) ? ICONS_APRS : ICONS_CONTACT);
+}
+
 static void enter(void *arg)
 {
     if (arg) {
-        strncpy(current, (const char *)arg, sizeof(current) - 1);
-        current[sizeof(current) - 1] = 0;
         closing = false; // banner_open() sets it
     }
     ui_timer_start(REFRESH_MS);
@@ -140,10 +171,23 @@ static void action_format(char *buffer, size_t size)
     (void)size;
 }
 
+// Its position for a phone, labelled with the callsign: the first word of a caller's text
+static void open_qr(void)
+{
+    char name[48];
+
+    last_heard_format_caller(&entry, name, sizeof(name));
+    if (entry.timeslot != LAST_HEARD_TS_APRS) {
+        name[strcspn(name, " ")] = 0;
+    }
+    qr_screen_open(name, entry.latitude_e5, entry.longitude_e5,
+                   (entry.timeslot == LAST_HEARD_TS_APRS) ? ICONS_APRS : ICONS_CONTACT);
+}
+
 static void qr_select(void)
 {
     ui_pop(); // back from the code: the station
-    qr_screen_open(entry.text, entry.latitude_e5, entry.longitude_e5, ICONS_APRS); // its position for a phone
+    open_qr();
 }
 
 static void qsy_format(char *buffer, size_t size)
@@ -195,7 +239,7 @@ static bool handle(const ui_event_t *ev)
         if (has_afrs) { // a frequency given: a list, QSY only on purpose
             ui_push(&list_screen, (void *)(entry.has_location ? &menu_both : &menu_qsy));
         } else if (entry.has_location) {
-            qr_screen_open(entry.text, entry.latitude_e5, entry.longitude_e5, ICONS_APRS); // its position for a phone
+            open_qr();
         }
         return true;
     }
@@ -208,6 +252,7 @@ static void draw(void)
     int place = 0;
     int total = 0;
     char position[16];
+    char title[48];
     char value[40];
     int32_t y = LIST_VIEW_TOP;
     uint32_t metres;
@@ -220,7 +265,8 @@ static void draw(void)
         return;
     }
     snprintf(position, sizeof(position), "%d/%d", place + 1, total);
-    bars_draw_title(current, position);
+    last_heard_format_caller(&entry, title, sizeof(title));
+    bars_draw_title(title, position);
     bars_draw_keys(has_afrs ? text(TEXT_MENU) : (entry.has_location ? "QR" : NULL), text(TEXT_UI_BACK));
 
     if (entry.has_location && position_from_own(entry.latitude_e5, entry.longitude_e5, &metres, &bearing)) {
@@ -273,11 +319,11 @@ static bool banner_open(const char *call, bool automatic)
         return false;
     }
     if (top == &aprs_station_screen) {
-        strncpy(current, call, sizeof(current) - 1);
-        current[sizeof(current) - 1] = 0;
+        set_station(call);
         ui_redraw();
     } else {
-        ui_push_titled(&aprs_station_screen, (void *)call, ICONS_APRS);
+        set_station(call);
+        ui_push_titled(&aprs_station_screen, current, ICONS_APRS);
         closing = automatic;
     }
     if (closing) {

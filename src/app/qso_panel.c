@@ -30,8 +30,8 @@
  * OpenDMR, the DMR caller panel (uiUtilities.c renderQSODataDM32(), DM-32 drawing; docs/manual dmr-rx): receiving and
  * the ID, the callsign; the name, the city and state (an option), the country (the database of tools/ids/id_db.py;
  * the country from the ID's first digits when it is not in it), the position when the call carries an ETSI GPS Info LC
- * (the distance and direction from ours, or its coordinates when ours is not known: position.c), as many as are known,
- * as large as they fit; the talk group over the S meter.
+ * (its coordinates and locator in the place of the city and state, #739; the distance and direction from ours when ours
+ * is known), as many as are known, as large as they fit; the talk group over the S meter.
  */
 
 #include <stdio.h>
@@ -57,7 +57,8 @@
 
 // Fixed lines, whatever is known (the position comes a second or two into a call: nothing moves when it does). The
 // card style (widgets.h): the caller on a plain card (no colour edge), the chips under it (the talk group, the
-// call's time, the NAC or RAN); the frequencies at the card's foot; the caller's position beside the country
+// call's time, the NAC or RAN); the frequencies at the card's foot; the caller's position in the place line, the
+// distance beside the country
 #define CARD_Y       60
 #define CARD_H       154 // the callsign, the three lines (name, place, country), the frequencies at its foot
 #define CARD_H_SHORT 96  // a mode with callsigns only (M17, YSF, D-STAR): the callsign, the frequencies
@@ -67,6 +68,7 @@
 #define FOOT_LINE    32  // the frequencies' hairline from the card's bottom
 #define FOOT_TEXT    26  // their text line's top from the card's bottom
 #define S_METER_Y    250 // the compact one, as on the channel and VFO screens
+#define LOCATOR_GAP  6   // at least, between the coordinates and the locator
 #define ALL_CALL     0xFFFFFF
 
 enum {
@@ -212,6 +214,28 @@ static void look_up(uint32_t key, bool digits)
     }
 }
 
+// The caller's coordinates, and on the right its locator: 6 characters, 4 where they don't fit (a longitude of 3
+// digits)
+static void draw_coordinates(int32_t y, int32_t width, int32_t latitude_e5, int32_t longitude_e5)
+{
+    const font_t *font = &font_roboto17;
+    char coordinates[24];
+    char locator[7];
+
+    if (!fb_window_rows(y - 4, y + 28)) {
+        return;
+    }
+    y += font_roboto20.ascent - font->ascent; // on the baseline of the line it replaces
+    position_format_coordinates(coordinates, sizeof(coordinates), latitude_e5, longitude_e5, true);
+    position_locator(locator, latitude_e5, longitude_e5);
+    if ((font_text_width(font, coordinates) + LOCATOR_GAP + font_text_width(font, locator)) > width) {
+        locator[4] = '\0';
+    }
+    draw_text(IN_X, y, coordinates, font, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_SECOND);
+    draw_text(IN_X + width - font_text_width(font, locator), y, locator, font, FONT_ALIGN_LEFT,
+              THEME_COLOUR_TEXT_SECOND);
+}
+
 // A talk group's name: its group call contact's, else ""
 static void group_name(uint32_t tg, char *out, size_t size)
 {
@@ -315,25 +339,27 @@ static void draw(const dmr_call_t *call, const char *mode, const char *status_it
     }
     details[DETAIL_NAME] = rest;
     place[0] = '\0';
-    if (lookup && info_found && !extra_option(EXTRA_OPTION_HIDE_CALLER_PLACE) && (info.city[0] || info.state[0])) {
+    if (call->has_location) { // where the caller is now, not the place registered
+        draw_coordinates(DETAIL_Y[DETAIL_PLACE], in_width, call->latitude_e5, call->longitude_e5);
+    } else if (lookup && info_found && !extra_option(EXTRA_OPTION_HIDE_CALLER_PLACE) &&
+               (info.city[0] || info.state[0])) {
         snprintf(place, sizeof(place), "%.47s%s%.45s", info.city, ((info.city[0] && info.state[0]) ? ", " : ""),
                  info.state);
     }
     details[DETAIL_PLACE] = place;
     details[DETAIL_COUNTRY] = lookup ? country : ""; // the database's, or from a DMR ID's digits
 
-    // The caller's position (ETSI GPS Info LC), when the call carries it: on the country's line, on the right (its
-    // icon, the distance and direction, or the coordinates), the country before it
+    // The distance and direction to the caller's position, when ours is known: on the country's line, on the right,
+    // after its icon, the country before it
     int32_t country_width = in_width;
+    int32_t own_latitude, own_longitude;
 
-    if (call->has_location && fb_window_rows(DETAIL_Y[DETAIL_COUNTRY] - 4, DETAIL_Y[DETAIL_COUNTRY] + 28)) {
+    if (call->has_location && position_own(&own_latitude, &own_longitude) &&
+        fb_window_rows(DETAIL_Y[DETAIL_COUNTRY] - 4, DETAIL_Y[DETAIL_COUNTRY] + 28)) {
         const font_t *font = DETAIL_FONTS[DETAIL_COUNTRY];
         int32_t right = IN_X + in_width;
 
         position_format(location, sizeof(location), call->latitude_e5, call->longitude_e5);
-        if (font_text_width(font, location) > ((in_width * 2) / 3)) {
-            position_format_short(location, sizeof(location), call->latitude_e5, call->longitude_e5);
-        }
         right -= font_text_width(font, location);
         draw_text(right, DETAIL_Y[DETAIL_COUNTRY], location, font, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_SECOND);
         right -= ICONS_WIDTH + 4;
