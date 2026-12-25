@@ -1623,6 +1623,7 @@ static void draw(void)
     ysf_call_t ysf;
     dstar_call_t dstar;
     mdc_rx_call_t mdc;
+    mdc_rx_dtmf_t dtmf;
     tetra_result_t tetra;
 
     if ((v->mode == CODEPLUG_MODE_DMR) && !digit_entry_active(&entry) && frame_dmr_call(&call)) {
@@ -1663,6 +1664,11 @@ static void draw(void)
     if ((v->mode == CODEPLUG_MODE_FM) && !digit_entry_active(&entry) && frame_mdc_call(&mdc)) {
         snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
         qso_panel_draw_mdc(&mdc, (v->flag4 & FLAG4_BANDWIDTH_25K) != 0, buffer, power_text(v));
+        return;
+    }
+    if ((v->mode == CODEPLUG_MODE_FM) && !digit_entry_active(&entry) && frame_dtmf(&dtmf)) {
+        snprintf(buffer, sizeof(buffer), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
+        qso_panel_draw_dtmf(dtmf.symbols, (v->flag4 & FLAG4_BANDWIDTH_25K) != 0, buffer, power_text(v));
         return;
     }
     draw_status_bar(v);

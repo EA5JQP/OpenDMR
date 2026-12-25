@@ -463,6 +463,8 @@ As the channel's editing screen (see [3](#editing-hold-the-menu-key)); after the
   digits; a private contact's name when a contact has that number, the ID then under it), `MDC1200` under it, `EMERG`
   in the status bar for an emergency. The card stays while the carrier is heard and 5 s after (a PTT ID sent at the
   end of a transmission), and the ID goes into Last heard. It is decoded under a closed squelch as well.
+- FM, DTMF: the DTMF symbols of a transmission (an ANI, a code typed) show the same way, the symbols large (the last
+  20) and `DTMF` under it; when the carrier closes they go into Last heard. A new transmission starts them again.
 
 ---
 
@@ -591,7 +593,8 @@ screen with one more path watched: the **selected path** is the home screen's ch
   now (on a channel: until another channel, the VFO or power off); a contact also brings its timeslot. Your own DMR ID is set in Settings (User DMR ID), not here.
 - In FM # is the DTMF entry: digits, * and # type the code, ◀ deletes, the menu key sends it. Its timing (digits
   a second, the delay before the first one...) is set in the CPS: Radio settings, DTMF; 5 digits a second when the
-  codeplug has none.
+  codeplug has none. DTMF goes out at a fixed level (both tones together 60 % of the channel's deviation, the two
+  tones equal); the Air tone level of FM Tx tones sets the start / end tones only.
 
 ### Contact list (SK2 + #)
 

@@ -793,6 +793,7 @@ static bool path_caller(const codeplug_channel_t *ch, char *who, size_t size, ui
     ysf_call_t ysf;
     dstar_call_t dstar;
     mdc_rx_call_t mdc;
+    mdc_rx_dtmf_t dtmf;
     uint32_t number;
 
     *id = 0;
@@ -840,12 +841,17 @@ static bool path_caller(const codeplug_channel_t *ch, char *who, size_t size, ui
             }
             snprintf(who, size, "%s", dstar.my1);
             return true;
-        case CODEPLUG_MODE_FM: // an MDC1200 caller: its contact's name, else the 4 hex digits (as the call panel, #472)
-            if (!frame_mdc_call(&mdc)) {
-                return false;
+        case CODEPLUG_MODE_FM: // an MDC1200 caller: its contact's name, else the 4 hex digits (as the call panel, #472);
+                               // else DTMF received: its symbols
+            if (frame_mdc_call(&mdc)) {
+                mdc_rx_caller_text(mdc.unit_id, who, (int)size);
+                return true;
             }
-            mdc_rx_caller_text(mdc.unit_id, who, (int)size);
-            return true;
+            if (frame_dtmf(&dtmf)) {
+                snprintf(who, size, "DTMF %s", dtmf.symbols);
+                return true;
+            }
+            return false;
         default:
             return false;
     }
