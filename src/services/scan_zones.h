@@ -58,5 +58,8 @@ void scan_priority_set(int number); // 0: none; written at once
 #define SCAN_IDENTIFY_ANALOG 0x40
 uint8_t scan_identify(void);
 void scan_identify_set(uint8_t kinds); // written at once
+// The VFO scan's picture (#747): the spectrum and waterfall (scan_view.h), or off: the frequency alone, large
+bool scan_spectrum(void);
+void scan_spectrum_set(bool on); // written at once
 
 #endif

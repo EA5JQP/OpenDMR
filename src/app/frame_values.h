@@ -46,6 +46,7 @@
 
 int frame_signal_dbm(void); // radio_signal_dbm()
 bool frame_receiving(void); // radio_is_receiving()
+uint16_t frame_heard_tone(void); // heard_tone()
 bool frame_dmr_call(dmr_call_t *out);
 bool frame_p25_call(p25_call_t *out);
 bool frame_nxdn_call(nxdn_call_t *out);

@@ -66,6 +66,7 @@
 #include "ident_radio.h"
 #include "tetra_radio.h"
 #include "mdc_rx.h"
+#include "heard_tone.h"
 #include "radio_internal.h"
 #include "tone_control.h"
 
@@ -1072,6 +1073,9 @@ void squelch_check(void)
         }
         close = (signal_low >= hold);
     }
+    // the tone the signal carries (#747), on a channel without its own; under a squelch held open a carrier, not noise
+    heard_tone_pass(fm && rs.has_carrier && !close && (rs.channel.rx_tone == CODEPLUG_CSS_NONE) &&
+                    ((level < SQUELCH_OPEN) || (noise < noise_level(band_default_sql()))));
     if (!rs.has_carrier && open && ((int32_t)(xTaskGetTickCount() - settled_at) >= 0)) {
         rs.has_carrier = true;
         css_missing = 0;
@@ -1092,7 +1096,8 @@ void squelch_check(void)
     // the speaker may play: the receive tone there (if any), and not a channel that receives APRS with its sound off
     // (#542: the packets decoded all the same, af_out_closed()), unless held open by the monitor
     bool tone_ok = (!tone || trx_rx_tone_detected(rs.channel.rx_tone)) &&
-                   (monitor || !aprs_rx_channel || !extra_option(EXTRA_OPTION_APRS_SOUND_OFF));
+                   (monitor || !aprs_rx_channel || !extra_option(EXTRA_OPTION_APRS_SOUND_OFF)) &&
+                   !(rs.channel.not_in_codeplug_flag & CODEPLUG_SILENT);
 
     if (rs.speaker_open && !rs.audio_needs_amp) { // the APRS receiver's switch moved under it (aprs_rx_update())
         audio_amp(true);

@@ -111,6 +111,7 @@ typedef struct {
     int16_t bar;        // the time left, 0 - 1000; -1: none
 } scan_card_t;
 void scan_card_draw(int32_t y, int32_t h, const scan_card_t *card);
+void scan_plain_draw(int32_t y, int32_t h, const scan_card_t *card); // its text alone, no card (the VFO scan's page)
 // A chip (a rounded label on a tint of colour) at x, y; strong: the text (and icon) in colour, else in the label
 // colour. Returns the x after it and its gap. icon: ICONS_COUNT for none
 int32_t chip_draw(int32_t x, int32_t y, const char *text, const font_t *font, theme_colour_t colour, bool strong);

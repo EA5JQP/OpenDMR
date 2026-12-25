@@ -39,6 +39,8 @@
 #include "ident_screen.h"
 #include "vfo_screen.h"
 #include "scan_ident.h"
+#include "heard_tone.h"
+#include "tones.h"
 
 #define RESULTS     16
 #define SKIP_MS     200  // the result of the frequency before may still be there
@@ -52,7 +54,7 @@
 #define KNOWN_MS    60000U
 #define NOTHING_MS  15000U // nothing was found there
 #define SAME_APART  625    // 10 Hz: one signal, found a step beside
-#define SILENT_TONE 2541   // the speaker closed while FM is checked: a tone hardly used
+#define TONE_MS     1000 // FM: its tone read by then (heard_tone.h), else it has none
 #define RX_ONLY       0x04 // codeplug_channel_t flag4
 #define BANDWIDTH_25K 0x02
 
@@ -234,7 +236,14 @@ scan_ident_t scan_ident_poll(void)
         if (waited < ANALOG_MS) {
             return SCAN_IDENT_BUSY;
         }
-        return done(radio_has_carrier() ? IDENT_ANALOG : IDENT_NONE);
+        if (!radio_has_carrier()) {
+            return done(IDENT_NONE);
+        }
+        if ((heard_tone() == CODEPLUG_CSS_NONE) && (waited < TONE_MS)) {
+            return SCAN_IDENT_BUSY;
+        }
+        now.found.value = (int16_t)heard_tone();
+        return done(IDENT_ANALOG);
     }
     if (waited < SKIP_MS) {
         return SCAN_IDENT_BUSY;
@@ -265,13 +274,13 @@ void scan_ident_channel(codeplug_channel_t *c)
 {
     c->rx_freq = now.frequency;
     c->flag4 = (uint8_t)((c->flag4 | RX_ONLY) & ~BANDWIDTH_25K);
+    c->rx_tone = CODEPLUG_CSS_NONE;
     c->tx_tone = CODEPLUG_CSS_NONE;
     if (now.analog) {
         c->mode = CODEPLUG_MODE_FM;
-        c->rx_tone = SILENT_TONE;
+        c->not_in_codeplug_flag |= CODEPLUG_SILENT;
     } else {
         c->mode = CODEPLUG_MODE_DMR;
-        c->rx_tone = CODEPLUG_CSS_NONE;
         c->not_in_codeplug_flag |= CODEPLUG_IDENTIFY;
     }
 }
@@ -305,7 +314,8 @@ bool scan_ident_row(int index, uint32_t *frequency, char *what, size_t size, int
     *dbm = r->dbm;
     switch (r->mode) {
         case IDENT_ANALOG:
-            snprintf(what, size, "%s", text(TEXT_SCAN_ANALOG));
+            tones_format((uint16_t)r->value, value, sizeof(value)); // "" for none
+            snprintf(what, size, "%s%s%s", text(TEXT_SCAN_ANALOG), value[0] ? " " : "", value);
             return true;
         case IDENT_DMR:
             snprintf(value, sizeof(value), (r->timeslot != 0) ? " CC%d TS%u" : " CC%d", r->value,
