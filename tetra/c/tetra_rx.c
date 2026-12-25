@@ -1,7 +1,7 @@
 // src/services/tetra_phy.c on the PC: a discriminator recording at 38.4 kHz (int16, little endian; tetra/py/tetra_tx.py
 // disc) through the receiver in chunks of 256, as the radio's recording comes; what it decoded printed. The calls
 // followed (tetra_mac.c); a call's speech decoded (tetra_codec.c) as on the radio (tetra_mac_call_clear(): never an
-// encrypted one's, nor on a cell with encryption): into SPEECH (int16 at 8 kHz), its good slots' frames into FRAMES
+// encrypted one's, nor one that could be): into SPEECH (int16 at 8 kHz), its good slots' frames into FRAMES
 // (A and B, 274 bytes a bit each, as tetra_tx.py --frames-out).
 #include <stdio.h>
 #include <stdlib.h>
@@ -93,7 +93,7 @@ int main(int argc, char **argv)
         phy.signal_mask = tetra_mac_signal_mask(&mac);
         phy.speech_first = mac.call.active && mac.call.setup_seen;
         if (mac.call.active) {
-            encrypted_seen = mac.call.encrypted;
+            encrypted_seen = tetra_mac_call_encrypted(&mac);
         }
         if (mac.call.talker) {
             talker_seen = mac.call.talker;
@@ -104,7 +104,7 @@ int main(int argc, char **argv)
                 printf("call at %.3f s: id %u to %u from %u, timeslots 0x%X, %s%s\n", samples / 38400.0,
                        mac.call.call_id, mac.call.called, mac.call.talker, mac.call.tn_mask,
                        mac.call.setup_seen ? "set up" : "found by its speech",
-                       mac.call.encrypted ? ", encrypted" : "");
+                       tetra_mac_call_encrypted(&mac) ? ", encrypted" : "");
             } else {
                 printf("call ended at %.3f s, talker was %u, %s\n", samples / 38400.0, talker_seen,
                        encrypted_seen ? "encrypted" : "clear");

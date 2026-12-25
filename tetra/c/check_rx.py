@@ -2,7 +2,8 @@
 the cell's SYNC and SYSINFO decoded from a clean signal, at 15 dB SNR, inverted, 3 kHz off frequency and after the
 signal is gone for 3 s; a group call (tetra_mac.c, tetra_codec.c): found from its set-up, its speech frames decoded
 bit for bit, its talker and its release; at 12 dB; end-to-end encrypted (nothing decoded); found by its speech alone
-(late entry). Built with the PC's gcc (GCC=... for another one), nothing written in the tree.
+(late entry); on a cell that offers air interface encryption, only a call known to be clear. Built with the PC's gcc
+(GCC=... for another one), nothing written in the tree.
 
   python tetra/c/check_rx.py
 
@@ -14,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -67,18 +69,30 @@ CALL_FRAMES = 160  # 80 slots: about 4.8 s
 def calls(exe, env, tmp):
     """the call cases: how many went wrong"""
     # (name, tetra_tx.py options, the call line wanted, its end wanted (clear / encrypted; None: no release sent),
-    # decoded frames: 'all' bit exact, 'tail' the last ones sent bit exact, a fraction at least, or 0)
+    # decoded frames: 'all' bit exact, 'tail' the last ones sent bit exact, 'head' the first ones, not past
+    # the middle, bit exact, a fraction at least, or 0)
     cases = (('call', [], 'id 77 to 1001 from 2620001, timeslots 0x2, set up\n', 'clear', 'all'),
              ('call 12 dB', ['--snr', '12'], 'id 77 to 1001 from 2620001, timeslots 0x2, set up\n', 'clear', 0.9),
              ('encrypted', ['--e2e'], 'id 77 to 1001 from 2620001, timeslots 0x2, set up, encrypted\n', 'encrypted',
               0),
-             ('late entry', ['--late'], 'id 0 to 0 from 0, timeslots 0x2, found by its speech', None, 'tail'))
-    bad = 0
-    for name, opts, want_call, want_end, want_frames in cases:
-        raw, sent_path, got_path = (os.path.join(tmp, 'call' + x) for x in ('.raw', '.sent', '.got'))
+             ('late entry', ['--late'], 'id 0 to 0 from 0, timeslots 0x2, found by its speech', None, 'tail'),
+             # a cell that offers air interface encryption: only a call known to be clear decoded
+             ('aie, clear', ['--aie'], 'id 77 to 1001 from 2620001, timeslots 0x2, set up\n', 'clear', 'all'),
+             ('aie, e2e', ['--aie', '--e2e'], 'id 77 to 1001 from 2620001, timeslots 0x2, set up, encrypted\n',
+              'encrypted', 0),
+             ('aie, late', ['--aie', '--late'], 'id 0 to 0 from 0, timeslots 0x2, found by its speech, encrypted\n',
+              None, 0),
+             ('aie, set-up encrypted', ['--aie', '--setup-enc'],
+              'id 0 to 0 from 0, timeslots 0x2, found by its speech, encrypted\n', None, 0),
+             ('aie, taken', ['--aie', '--taken'], 'id 77 to 1001 from 2620001, timeslots 0x2, set up\n', 'encrypted',
+              'head'))
+
+    def one(case):
+        name, opts, want_call, want_end, want_frames = case
+        raw, sent_path, got_path = (os.path.join(tmp, name.replace(' ', '_') + x) for x in ('.raw', '.sent', '.got'))
         subprocess.run([sys.executable, '-B', TX, 'disc', raw, '9', '--call', '1.5', '--call-frames', str(CALL_FRAMES),
                         '--frames-out', sent_path, '--seed', '5', *opts], check=True, capture_output=True)
-        out, got = run(exe, env, raw, '256', os.path.join(tmp, 'call.pcm'), got_path)
+        out, got = run(exe, env, raw, '256', os.path.splitext(raw)[0] + '.pcm', got_path)
         sent = np.fromfile(sent_path, np.uint8).reshape(-1, 274)
         dec = np.fromfile(got_path, np.uint8).reshape(-1, 274)
         wrong = []
@@ -93,14 +107,22 @@ def calls(exe, env, tmp):
             k = len(sent) - len(dec)
             if len(dec) < len(sent) * 0.8 or not np.array_equal(dec, sent[k:]):
                 wrong.append('frames (%d of %d slots)' % (len(dec), len(sent)))
+        elif want_frames == 'head':
+            if not len(sent) * 0.4 < len(dec) <= len(sent) // 2 + 1 or not np.array_equal(dec, sent[:len(dec)]):
+                wrong.append('frames (%d of %d slots)' % (len(dec), len(sent)))
         elif want_frames:
             if len(dec) < len(sent) * want_frames:
                 wrong.append('frames (%d of %d slots)' % (len(dec), len(sent)))
         elif len(dec):
             wrong.append('%d slots decoded' % len(dec))
-        print('%-10s %s' % (name, 'ok' if not wrong else 'WRONG ' + ', '.join(wrong)))
-        print('    ' + out.strip().splitlines()[-1])
-        bad += bool(wrong)
+        return name, out, wrong
+
+    bad = 0
+    with ThreadPoolExecutor(4) as pool:
+        for name, out, wrong in pool.map(one, cases):
+            print('%-10s %s' % (name, 'ok' if not wrong else 'WRONG ' + ', '.join(wrong)))
+            print('    ' + out.strip().splitlines()[-1])
+            bad += bool(wrong)
     return bad
 
 
