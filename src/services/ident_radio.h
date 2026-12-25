@@ -46,6 +46,7 @@ typedef enum {
     IDENT_NXDN96,
     IDENT_DSTAR,
     IDENT_M17,
+    IDENT_ANALOG, // FM: the VFO scan's (scan_ident.c), never a result of ident_radio_result()
 } ident_mode_t;
 
 typedef struct {

@@ -31,7 +31,8 @@
  * OpenDMR, service: the zones the "all channels" scan covers (#586): a bit a zone in a block of our own in the
  * settings' sector, after the frequency calibration (freq_cal.c, 0x6150). A codeplug written by the CPS may move the
  * zones: the choice is by their place, so it is checked again after one (the manual). The priority channel (#548) in
- * its spare bytes: a channel number, 0xFFFF (the blank of a block before it) none.
+ * its spare bytes: a channel number, 0xFFFF (the blank of a block before it) none. In the last one what the VFO scan
+ * identifies (#573).
  */
 
 #include <string.h>
@@ -47,7 +48,7 @@ typedef struct {
     uint32_t magic;
     uint8_t bits[ZONES / 8];
     uint8_t priority[2]; // the priority channel, little endian; 0xFFFF / out of range: none
-    uint8_t spare;       // 0xFF
+    uint8_t identify;    // SCAN_IDENTIFY_x; the top bit set (0xFF, a block before it): none
 } block_t;
 _Static_assert(sizeof(block_t) == 16, "the block's size is its place in the window");
 
@@ -104,4 +105,18 @@ void scan_priority_set(int number)
     block.priority[0] = (uint8_t)number;
     block.priority[1] = (uint8_t)(number >> 8);
     (void)flash_write(ADDRESS, (const uint8_t *)&block, sizeof(block));
+}
+
+uint8_t scan_identify(void)
+{
+    return (block.identify & 0x80) ? 0 : block.identify;
+}
+
+void scan_identify_set(uint8_t kinds)
+{
+    kinds &= 0x7F;
+    if (kinds != scan_identify()) {
+        block.identify = kinds;
+        (void)flash_write(ADDRESS, (const uint8_t *)&block, sizeof(block));
+    }
 }

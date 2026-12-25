@@ -118,10 +118,9 @@ const char *ident_screen_mode_name(int mode)
     }
 }
 
-// A VFO set to the mode found, as the channel details would (channel_details.c change())
-void ident_screen_apply(int vfo, const ident_result_t *f)
+// A channel set to the mode found, as the channel details would (channel_details.c change())
+void ident_screen_set_mode(codeplug_channel_t *v, const ident_result_t *f)
 {
-    codeplug_channel_t *v = vfo_screen_vfo(vfo);
     uint8_t old_mode = v->mode;
 
     switch (f->mode) {
@@ -154,11 +153,27 @@ void ident_screen_apply(int vfo, const ident_result_t *f)
             v->mode = CODEPLUG_MODE_M17;
             codeplug_set_m17_can(v, (uint8_t)((f->value >= 0) ? f->value : codeplug_m17_can(v)));
             break;
+        case IDENT_ANALOG:
+            if (!codeplug_mode_is_analog(v->mode)) { // an AM VFO stays AM
+                v->mode = CODEPLUG_MODE_FM;
+                v->rx_tone = CODEPLUG_CSS_NONE;
+                v->tx_tone = CODEPLUG_CSS_NONE;
+            }
+            vfo_screen_step_mode_changed(v, old_mode);
+            return;
         default:
             return;
     }
     vfo_screen_step_mode_changed(v, old_mode);
     v->flag4 &= (uint8_t)~BANDWIDTH_25K; // the digital modes are 12.5 kHz
+}
+
+void ident_screen_apply(int vfo, const ident_result_t *f)
+{
+    if (f->mode == IDENT_NONE) {
+        return;
+    }
+    ident_screen_set_mode(vfo_screen_vfo(vfo), f);
     if ((f->mode == IDENT_DMR) && (f->timeslot != 0)) {
         tx_target_vfo_set_timeslot(vfo, f->timeslot);
     }

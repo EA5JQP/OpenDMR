@@ -34,6 +34,7 @@
 #include "codeplug.h"
 #include "font.h"
 #include "widgets.h"
+#include "ident_radio.h"
 
 // The VFO screen (docs/ui-design.md 5.2): the home screen in VFO mode
 extern const ui_screen_t vfo_screen;
@@ -63,6 +64,8 @@ codeplug_channel_t *vfo_screen_vfo(int vfo);
 void vfo_screen_mark_changed(int vfo);
 void vfo_screen_save(int vfo); // after a change from another screen: written to the codeplug at once
 void vfo_screen_set_power(uint8_t power); // Power To All (codeplug_set_all_power()): the VFOs in RAM take it
+// A signal the scan identified (scan_ident.c): the VFO in use on its frequency (the TX offset kept) and mode, shown
+void vfo_screen_take_found(uint32_t frequency, const ident_result_t *found);
 int vfo_screen_scanning(void);    // 0 no scan, 1 scanning, 2 standing on a signal (the test interface)
 void vfo_screen_tone_scan(int type); // the quick menu: the receive tone scanned (0 all, 1 CTCSS, 2 DCS, 3 iDCS)
 // The dual watch: a frequency being typed drawn at x, y in font (false: none); typed

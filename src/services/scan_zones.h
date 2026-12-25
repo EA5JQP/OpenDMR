@@ -35,6 +35,7 @@
 #define DM32_SCAN_ZONES_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 // By the zone's place in the codeplug (codeplug_zone_t.index, 0 .. 67), kept in the flash. None chosen: the scan of
 // "all channels" covers them all, as before; some: only the channels of those zones. Another zone's scan is its own
@@ -46,5 +47,16 @@ int scan_zones_count(void);                   // how many are chosen
 // The priority channel (#548): a channel scan of a zone that has it looks at it every 2 s (channel_screen.c)
 int scan_priority_channel(void);  // its number, 0: none
 void scan_priority_set(int number); // 0: none; written at once
+
+// What the VFO scan identifies (#573, scan_ident.c): a bit a kind of signal, 0 none (the scan as without it)
+#define SCAN_IDENTIFY_DMR    0x01
+#define SCAN_IDENTIFY_P25    0x02
+#define SCAN_IDENTIFY_NXDN   0x04
+#define SCAN_IDENTIFY_YSF    0x08
+#define SCAN_IDENTIFY_DSTAR  0x10
+#define SCAN_IDENTIFY_M17    0x20
+#define SCAN_IDENTIFY_ANALOG 0x40
+uint8_t scan_identify(void);
+void scan_identify_set(uint8_t kinds); // written at once
 
 #endif

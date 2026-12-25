@@ -42,5 +42,6 @@ void ident_screen_open(void);
 const char *ident_screen_mode_name(int mode);
 int ident_screen_draw_values(int index, const ident_result_t *f);
 void ident_screen_apply(int vfo, const ident_result_t *f);
+void ident_screen_set_mode(codeplug_channel_t *v, const ident_result_t *f); // a channel's mode and values only
 
 #endif

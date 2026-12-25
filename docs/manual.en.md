@@ -519,6 +519,20 @@ While transmitting:
   step (a side key held: the VFO's step); the menu key types the frequency on the keypad as on the VFO (MHz, the
   digits not typed are zeros: `4334` = 433.400 MHz), the left key sets it, a limit past the other one is refused.
   In this list the digits jump to the row of that number.
+- **Identify** (the first row of the scan's settings): the signals the VFO scan identifies, a checkbox each: DMR, P25,
+  NXDN, C4FM, D-STAR, M17, Analog; the menu key on a row checks it or not. None checked is "Off": the scan as before.
+  With some checked the scan stands at a signal it finds and looks what it is ("Identifying..." in the title, mostly
+  1 - 3 s), and "Recent signals" shows it: `438.50000  DMR CC1 TS2  -82`, `439.12500  P25 293  -95`,
+  `433.46000  Analog  -71`. A kind that isn't checked is not listed and doesn't stop the scan.
+  - Stop on signal off: noted, and the scan goes on. On: it stops at the signals checked and plays them in the mode
+    found; the VFO's own mode is back when the scan goes on, and ending the scan there leaves the VFO on that frequency
+    and mode.
+  - A frequency identified is not looked at again for a minute. ◀ / ▶ while it identifies: on without waiting.
+  - **Signals found** (the second row): the last ones identified (up to 16, until power off); the menu key on a row sets
+    the VFO in use to its frequency, mode and colour code (NAC, RAN ...) and ends the scan.
+  - A wide range takes longer (10 ms a point: 10 MHz in 12.5 kHz steps about 8 s a pass), so a short transmission may
+    be missed. DMR without a repeater is on the air only half of the time: it may take a few passes. Steps under
+    12.5 kHz are slower.
 - After a Stop mode scan stopped on a signal its card stays: **▲** / **▼** or the knob scan again that way; any other
   key takes the card away (the channel or VFO screen as usual).
 - **Lockout** on the channel's or VFO's editing screen (hold the menu key; Off / Temp / Permanent, with the

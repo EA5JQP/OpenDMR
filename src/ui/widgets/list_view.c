@@ -246,7 +246,12 @@ static void draw_row_at_sized(int32_t y, int32_t h, const font_t *font, const fo
     int32_t name_right = right;
     const font_t *name_font = font;
 
-    if (on >= 0) {
+    if (data->has_checkbox) {
+        theme_colour_t colour = data->selected ? THEME_COLOUR_ON_ACCENT
+                                               : (data->checked ? THEME_COLOUR_RX : THEME_COLOUR_TEXT_DIM);
+
+        name_right = checkbox_draw(right, y + ((h - CHECKBOX_SIZE) / 2), data->checked, colour) - NAME_GAP;
+    } else if (on >= 0) {
         name_right = switch_draw(right, y + ((h - SWITCH_HEIGHT) / 2), (on == 1)) - NAME_GAP;
     } else if (data->value) {
         const font_t *value_font = (data->small_value ? small_font : font);

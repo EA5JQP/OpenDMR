@@ -597,6 +597,8 @@ static void pick_draw(void)
             .value = (value[0] ? value : NULL),
             .selected = (index == selected),
             .number = list_row_number(index),
+            .has_checkbox = (p->checked != NULL),
+            .checked = p->checked && p->checked(index),
         };
 
         list_view_draw_row_shown(row, &data);
@@ -674,6 +676,8 @@ bool ui_list_describe(char *out, size_t size)
             p->name(selected, name, sizeof(name));
             if (p->value) {
                 p->value(selected, value, sizeof(value));
+            } else if (p->checked) {
+                snprintf(value, sizeof(value), "%s", text(p->checked(selected) ? TEXT_ON : TEXT_OFF));
             }
         }
         snprintf(out, size, "title=%s\nsel=%d\ncount=%d\nrow=%s\nvalue=%s\n", text(p->title), (int)selected, count,
