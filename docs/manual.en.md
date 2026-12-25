@@ -622,7 +622,7 @@ SK2 + # on a main screen: choose one and press the menu key, it becomes the tran
 - **FM DTMF contacts**: DTMF numbers for FM.
 - **New contact**: name (letters on the digit keys), number, type, timeslot; the menu key saves it.
 - **TG lists**: the RX group lists of the codeplug. The menu key opens one: **Add contact** first (a group call
-  contact picked goes to the end of the list, up to 32), then its talk groups (the menu key on one removes it, after a
+  contact picked goes to the end of the list, up to 64), then its talk groups (the menu key on one removes it, after a
   question). Each change is saved at once. New lists and their names are made in the CPS.
 
 ---
