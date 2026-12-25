@@ -31,6 +31,7 @@
  */
 
 #include "radio.h"
+#include "heard_tone.h"
 #include "systime.h"
 #include "ui.h"
 #include "frame_values.h"
@@ -79,6 +80,20 @@ int frame_signal_dbm(void)
 
     if (!read || (frame != ui_frame())) {
         value = radio_signal_dbm();
+        frame = ui_frame();
+        read = true;
+    }
+    return value;
+}
+
+uint16_t frame_heard_tone(void)
+{
+    static uint32_t frame = 0;
+    static bool read = false;
+    static uint16_t value;
+
+    if (!read || (frame != ui_frame())) {
+        value = heard_tone();
         frame = ui_frame();
         read = true;
     }

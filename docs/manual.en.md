@@ -473,6 +473,10 @@ As the channel's editing screen (see [3](#editing-hold-the-menu-key)); after the
 - On DMR and P25 channels, the channel screen shows the last two callers of Last heard of that same protocol (callsign
   and name, how long ago, and the talk group or `PC` of each call). The caller shows there within about 0.7 s.
   Display options → **Recent callers** turns the block off (it is on by default); FM, AM, USB, LSB and NXDN channels never show it.
+- FM without a receive tone set: the CTCSS or DCS tone of the signal received is read by itself and shown in green
+  after `RX` over the receive frequency of the VFO screen (`RX 88.5Hz`), also when a scan has
+  stopped on it. It takes about a second, and is not read while the VFO has a receive tone of its own. An MDC1200 or
+  DTMF caller card hides it.
 - FM: audio when the squelch opens; ▶ ◀ change the squelch, shown on the screen for a moment. 0 % is always open
   (the noise is heard); a receive tone still applies. The squelch changed on a channel is for now (back to the
   channel's own after another channel, the VFO or power off); on a VFO it is kept. A channel without its own squelch
@@ -531,11 +535,16 @@ While transmitting:
   step (a side key held: the VFO's step); the menu key types the frequency on the keypad as on the VFO (MHz, the
   digits not typed are zeros: `4334` = 433.400 MHz), the left key sets it, a limit past the other one is refused.
   In this list the digits jump to the row of that number.
+- **Spectrum** (in the scan's settings, on by default): the VFO scan's picture is the spectrum and waterfall. Off: the
+  frequency large, running with the scan, and under it what the scan does and the keys. The scan is as fast, it
+  always stops on a signal (**Stop on signal** stays On; the CTCSS or DCS tone or the caller is shown there), and
+  **▲** / **▼** pause it and go on.
 - **Identify** (the first row of the scan's settings): the signals the VFO scan identifies, a checkbox each: DMR, P25,
   NXDN, C4FM, D-STAR, M17, Analog; the menu key on a row checks it or not. None checked is "Off": the scan as before.
   With some checked the scan stands at a signal it finds and looks what it is ("Identifying..." in the title, mostly
   1 - 3 s), and "Recent signals" shows it: `438.50000  DMR CC1 TS2  -82`, `439.12500  P25 293  -95`,
-  `433.46000  Analog  -71`. A kind that isn't checked is not listed and doesn't stop the scan.
+  `433.46000  Analog 88.5Hz  -71` (the CTCSS or DCS tone, when it has one). A kind that
+  isn't checked is not listed and doesn't stop the scan.
   - Stop on signal off: noted, and the scan goes on. On: it stops at the signals checked and plays them in the mode
     found; the VFO's own mode is back when the scan goes on, and ending the scan there leaves the VFO on that frequency
     and mode.

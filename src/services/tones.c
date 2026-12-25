@@ -106,3 +106,27 @@ void tones_format(uint16_t tone, char *out, size_t size)
         snprintf(out, size, "%d.%dHz", tone / 10, tone % 10);
     }
 }
+
+uint16_t tones_standard(uint16_t reading)
+{
+    uint16_t best = CODEPLUG_CSS_NONE;
+    int best_apart = 20;
+
+    if ((reading == CODEPLUG_CSS_NONE) || (reading & TONES_DCS)) {
+        return reading;
+    }
+    for (int i = 1; i < tones_count(); i++) {
+        uint16_t tone = tones_at(i);
+
+        if (tone & TONES_DCS) {
+            break; // the CTCSS tones come first
+        }
+        int apart = (int)tone - (int)reading;
+        apart = (apart < 0) ? -apart : apart;
+        if (apart < best_apart) {
+            best_apart = apart;
+            best = tone;
+        }
+    }
+    return best;
+}

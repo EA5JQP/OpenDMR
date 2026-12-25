@@ -32,7 +32,7 @@
  * settings' sector, after the frequency calibration (freq_cal.c, 0x6150). A codeplug written by the CPS may move the
  * zones: the choice is by their place, so it is checked again after one (the manual). The priority channel (#548) in
  * its spare bytes: a channel number, 0xFFFF (the blank of a block before it) none. In the last one what the VFO scan
- * identifies (#573).
+ * identifies (#573), in the last zone's bit (the codeplug has 68) the scan's picture (#747).
  */
 
 #include <string.h>
@@ -42,11 +42,13 @@
 
 #define ADDRESS 0x6160     // after freq_cal.c's block (0x6150, 16 bytes)
 #define MAGIC   0x314E5A53 // "SZN1"
-#define ZONES   72         // the codeplug's 68, rounded to whole bytes
+#define ZONES   68         // the codeplug's
+#define BYTES   9          // for them
+#define PLAIN   0x80       // in the last byte: the VFO scan without its spectrum
 
 typedef struct {
     uint32_t magic;
-    uint8_t bits[ZONES / 8];
+    uint8_t bits[BYTES];
     uint8_t priority[2]; // the priority channel, little endian; 0xFFFF / out of range: none
     uint8_t identify;    // SCAN_IDENTIFY_x; the top bit set (0xFF, a block before it): none
 } block_t;
@@ -117,6 +119,19 @@ void scan_identify_set(uint8_t kinds)
     kinds &= 0x7F;
     if (kinds != scan_identify()) {
         block.identify = kinds;
+        (void)flash_write(ADDRESS, (const uint8_t *)&block, sizeof(block));
+    }
+}
+
+bool scan_spectrum(void)
+{
+    return (block.bits[BYTES - 1] & PLAIN) == 0;
+}
+
+void scan_spectrum_set(bool on)
+{
+    if (on != scan_spectrum()) {
+        block.bits[BYTES - 1] ^= PLAIN;
         (void)flash_write(ADDRESS, (const uint8_t *)&block, sizeof(block));
     }
 }

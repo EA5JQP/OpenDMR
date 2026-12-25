@@ -557,6 +557,7 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_SCAN_HINT_STOPPED] = "or knob: scan again",
     [TEXT_SCAN_RECENT] = "Recent signals",
     [TEXT_SCAN_SETTINGS] = "Scan settings",
+    [TEXT_SCAN_SPECTRUM] = "Spectrum",
     [TEXT_SCAN_STOP_ON_SIGNAL] = "Stop on signal",
     [TEXT_SCAN_THRESHOLD] = "Threshold",
     [TEXT_SCAN_FROM] = "Scan from",

@@ -288,22 +288,17 @@ static void draw_mark(int32_t x, int32_t y, int32_t w, bool up, uint16_t colour)
 #define SCAN_RIGHT     (FB_WIDTH - WIDGET_SAFE - 8)
 #define SCAN_RIGHT_GAP 8 // at least between the right text and what is left of it
 
-void scan_card_draw(int32_t y, int32_t h, const scan_card_t *card)
+static void scan_text(int32_t x, int32_t y, int32_t h, const scan_card_t *card)
 {
     const font_t *title_font = &font_roboto17_bold;
     const font_t *hint_font = &font_roboto14;
     uint16_t colour = theme_colour(card->colour);
-    int32_t x = WIDGET_SAFE + CARD_EDGE + 8;
     bool two_lines = (h >= 40) && card->hint;
     int32_t title_y = two_lines ? (y + 4) : (y + ((h - title_font->line_height) / 2));
     int32_t hint_y = title_y + title_font->line_height + 1;
     int32_t hint_x = x + (2 * SCAN_MARK) + 9;
     int32_t title_end = x + font_text_width(title_font, card->title);
 
-    if (!fb_window_rows(y, y + h)) {
-        return;
-    }
-    card_draw(y, y + h, CARD_RADIUS, true, colour);
     font_draw_text(x, title_y, card->title, title_font, FONT_ALIGN_LEFT, colour);
     if (card->arrow != 0) {
         draw_mark(title_end + 6, title_y + ((title_font->line_height - SCAN_MARK) / 2), SCAN_MARK + 2,
@@ -334,6 +329,21 @@ void scan_card_draw(int32_t y, int32_t h, const scan_card_t *card)
         int32_t w = ((SCAN_RIGHT - x) * card->bar) / 1000;
 
         draw_fill_rect(x, y + h - 4, w, 2, card->colour);
+    }
+}
+
+void scan_card_draw(int32_t y, int32_t h, const scan_card_t *card)
+{
+    if (fb_window_rows(y, y + h)) {
+        card_draw(y, y + h, CARD_RADIUS, true, theme_colour(card->colour));
+        scan_text(WIDGET_SAFE + CARD_EDGE + 8, y, h, card);
+    }
+}
+
+void scan_plain_draw(int32_t y, int32_t h, const scan_card_t *card)
+{
+    if (fb_window_rows(y, y + h)) {
+        scan_text(WIDGET_SAFE, y, h, card);
     }
 }
 
