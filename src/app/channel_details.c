@@ -584,7 +584,7 @@ static void format_item(int item, char *label, size_t label_size, char *out, siz
             } else if (is_dstar()) {
                 snprintf(label, label_size, "RPT");
                 if (codeplug_dstar_via_repeater(edit)) {
-                    dstar_radio_repeater(out, size); // "VA3BPF B" (the D-STAR settings), or "-" if none set
+                    dstar_radio_repeater(codeplug_dstar_repeater(edit), out, size); // "VA3BPF B", or "-" if none set
                 } else {
                     snprintf(out, size, "DIRECT");
                 }

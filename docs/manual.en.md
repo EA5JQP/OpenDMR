@@ -372,7 +372,13 @@ played, there is no callsign filter).
   gateway's echo test) and a 20-character message.
 - **Via a repeater or hotspot**: a channel marked so (the CPS's "Via repeater / hotspot", or the **RPT** row of the
   channel details on the radio, LEFT / RIGHT) sends RPT1 = the repeater's callsign + module (`VA3BPF B`), RPT2 = its
-  callsign + G; otherwise simplex (DIRECT).
+  callsign + G; otherwise simplex (DIRECT). Which repeater: the one of the D-STAR settings, or one of the CPS's
+  **D-STAR repeaters** list chosen for the channel (several local repeaters, each its own callsign and module).
+- **YOUR on the radio**: # on a D-STAR channel or VFO lists `CQCQCQ`, the CPS's **D-STAR contacts** (a name and a
+  YOUR, e.g. `REF001CL` to link module C of REF001), then the reflector commands **Unlink** (`       U`), **Info**
+  (`       I`) and **Echo test** (`       E`). The one picked shows beside `All` and is sent from the next
+  transmission on (a short press of the PTT links or unlinks), until another is picked or the radio is switched off;
+  then the D-STAR settings' YOUR again.
 - Received by software demodulation (GMSK) and our own D-STAR vocoder, transmitted with our own D-STAR encoder; tested
   with an MMDVM hotspot (it receives our transmissions at 0.0 % BER).
 
@@ -1215,7 +1221,7 @@ firmware: see the README.
   see [13](#13-cps-hotspot-firmware-update)), else as its ID.
 - M17: simplex voice and text messages only (no other packet data, no encryption), always to ALL; the voice is duller than DMR / NXDN (Codec 2 3200).
 - YSF: DN / VW simplex voice only, always to ALL; no Wires-X, pictures or other data. GPS rides in DN / V-D1 calls only (VW has none); the transmit side has not been tested with a Yaesu radio.
-- D-STAR: voice and the message (no GPS / D-PRS, fast data); one repeater (the CPS's General page); YOUR set in the CPS only; tone frames are not played.
+- D-STAR: voice and the message (no GPS / D-PRS, fast data); tone frames are not played.
 - SSTV: one received picture and one to send are kept; no text or callsign is added to a picture; the receiver
   runs only on its page; FM only. Sending from a satellite has not been tried on the air.
 - Not fully tested on the air yet: the hotspot's CW ID, satellite passes, talkaround, distance sort.

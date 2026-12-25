@@ -60,6 +60,7 @@
 #include "dstar_core.h"
 #include "dstar_demod.h"
 #include "dstar_radio.h"
+#include "dstar_lists.h"
 #include "ui.h"
 #include "last_heard.h"
 #include "voice_play.h"
@@ -316,10 +317,18 @@ volatile uint32_t dstar_tx_stats[4];     // calls, frames, the longest AMBE enco
 /* ---- the route: the settings and the channel's flag ---- */
 
 static volatile bool via_repeater;
+static volatile uint8_t repeater_number; // the channel's (#592): 0 the settings', else of the D-STAR repeater list
+static char your_picked[9];              // YOUR picked on the radio (#524), "" none: the settings'
 
-void dstar_radio_set_channel(bool on)
+void dstar_radio_set_channel(bool on, int repeater)
 {
     via_repeater = on;
+    repeater_number = (uint8_t)(((repeater > 0) && (repeater <= DSTAR_REPEATERS_MAX)) ? repeater : 0);
+}
+
+void dstar_radio_set_your(const char *your)
+{
+    snprintf(your_picked, sizeof(your_picked), "%s", your ? your : "");
 }
 
 // n characters of a settings field into out (n + 1): NUL and 0xFF (never written) as spaces, trailing spaces cut
@@ -345,25 +354,44 @@ static void dstar_settings_load(dstar_settings_t *s)
     }
 }
 
-void dstar_radio_repeater(char *out, int size)
+// A repeater's callsign and module: that number of the list when it has it, else the settings' (false: none)
+static bool repeater_of(int number, const dstar_settings_t *s, char call[9], char *module)
+{
+    if ((number > 0) && dstar_repeater_get(number, call, module)) {
+        return true;
+    }
+    field(s->rpt_call, 8, call);
+    *module = s->module;
+    return call[0] && (s->module >= 'A') && (s->module <= 'Z');
+}
+
+void dstar_radio_repeater(int number, char *out, int size)
 {
     dstar_settings_t s;
-    char call[9];
+    char call[9], module;
     dstar_settings_load(&s);
-    field(s.rpt_call, 8, call);
-    if (call[0] && (s.module >= 'A') && (s.module <= 'Z')) {
-        snprintf(out, (size_t)size, "%s %c", call, s.module);
+    if (repeater_of(number, &s, call, &module)) {
+        snprintf(out, (size_t)size, "%s %c", call, module);
     } else {
         snprintf(out, (size_t)size, "-");
     }
 }
 
+// The settings' YOUR read once: the screens ask on every draw, and the settings change only with a CPS write (a
+// restart after)
 const char *dstar_radio_your(void)
 {
     static char your[9];
-    dstar_settings_t s;
-    dstar_settings_load(&s);
-    field(s.your, 8, your);
+    static bool loaded = false;
+    if (your_picked[0]) {
+        return your_picked;
+    }
+    if (!loaded) {
+        dstar_settings_t s;
+        dstar_settings_load(&s);
+        field(s.your, 8, your);
+        loaded = true;
+    }
     return your[0] ? your : "CQCQCQ";
 }
 
@@ -380,10 +408,9 @@ static void route(dstar_route_t *r, char *msg)
     memset(r, 0, sizeof(*r));
     snprintf(r->your, sizeof(r->your), "%s", dstar_radio_your());
     field(s.my2, 4, r->my2);
-    char call[9];
-    field(s.rpt_call, 8, call);
-    if (via_repeater && call[0] && (s.module >= 'A') && (s.module <= 'Z')) {
-        snprintf(r->rpt1, sizeof(r->rpt1), "%-7.7s%c", call, s.module); // "VA3BPF B"
+    char call[9], module;
+    if (via_repeater && repeater_of(repeater_number, &s, call, &module)) {
+        snprintf(r->rpt1, sizeof(r->rpt1), "%-7.7s%c", call, module); // "VA3BPF B"
         snprintf(r->rpt2, sizeof(r->rpt2), "%-7.7sG", call);            // "VA3BPF G"
     } else {
         strcpy(r->rpt1, "DIRECT");

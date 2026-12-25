@@ -102,6 +102,8 @@
 #include "options.h"
 #include "extra_options.h"
 #include "group_pick.h"
+#include "dstar_your.h"
+#include "dstar_radio.h"
 
 #define FREQ_DIGITS     8 // xxx.xxxxx MHz: the frequency in 10 Hz
 #define FREQ_DOT_AFTER  3
@@ -890,7 +892,7 @@ static bool do_action(keymap_action_t action)
             if (vfo()->mode == CODEPLUG_MODE_YSF) {
                 number_entry_open_dgid(codeplug_ysf_dgid(vfo()), set_dgid); // YSF has no TG: its DG-ID
             } else if (vfo()->mode == CODEPLUG_MODE_DSTAR) {
-                // D-STAR: no TG; YOUR is in the D-STAR settings (the CPS)
+                ui_push(&pick_list_screen, (void *)&dstar_your_list); // D-STAR has no TG: YOUR (#524)
             } else {
                 ui_push(&number_entry_screen, (!v_is_fm()) ? NUMBER_ENTRY_TX_TARGET : NUMBER_ENTRY_DTMF);
             }
@@ -1744,6 +1746,8 @@ static void draw(void)
         } else if (v->mode == CODEPLUG_MODE_YSF) {
             snprintf(code, sizeof(code), "DG-ID %u", (unsigned)codeplug_ysf_dgid(v));
             chip_row_add(&chips, ICONS_COUNT, code, THEME_COLOUR_TEXT_DIM, false);
+        } else {
+            chip_row_add(&chips, ICONS_COUNT, dstar_radio_your(), THEME_COLOUR_TEXT_DIM, false); // YOUR as sent
         }
     } else if (v->mode == CODEPLUG_MODE_TETRA) {
         // receive only: no cell followed yet (the cell's panel once there is, qso_panel_draw_tetra())

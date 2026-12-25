@@ -374,7 +374,8 @@ static void path_target(int i)
     } else if (paths[i].channel.mode == CODEPLUG_MODE_YSF) {
         ysf_radio_set_channel(codeplug_ysf_dgid(&paths[i].channel), codeplug_channel_ysf_vw(&paths[i].channel));
     } else if (paths[i].channel.mode == CODEPLUG_MODE_DSTAR) {
-        dstar_radio_set_channel(codeplug_dstar_via_repeater(&paths[i].channel));
+        dstar_radio_set_channel(codeplug_dstar_via_repeater(&paths[i].channel),
+                                codeplug_dstar_repeater(&paths[i].channel));
     }
 }
 
