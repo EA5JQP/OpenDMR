@@ -65,11 +65,15 @@ typedef struct {
     uint8_t reserved[6];
 } dstar_settings_t;      // 48 bytes
 
-// The channel's route (tx_target_apply()): via the settings' repeater or hotspot (codeplug_dstar_via_repeater()), or
-// simplex (RPT1 = RPT2 = DIRECT)
-void dstar_radio_set_channel(bool via_repeater);
-const char *dstar_radio_your(void); // YOUR as it will be sent: the settings' (CQCQCQ when empty)
-void dstar_radio_repeater(char *out, int size); // the settings' repeater ("VA3BPF B"), "-" if none (channel details)
+// The channel's route (tx_target_apply()): via a repeater or hotspot (codeplug_dstar_via_repeater(); repeater the
+// channel's codeplug_dstar_repeater(): 0 the settings', else of the D-STAR repeater list), or simplex (RPT1 = RPT2 =
+// DIRECT)
+void dstar_radio_set_channel(bool via_repeater, int repeater);
+// YOUR picked on the radio (# on a D-STAR channel, #524): kept till another is picked or the power off; "" / NULL: the
+// settings' again
+void dstar_radio_set_your(const char *your);
+const char *dstar_radio_your(void); // YOUR as it will be sent: the one picked, else the settings' (CQCQCQ when empty)
+void dstar_radio_repeater(int repeater, char *out, int size); // "VA3BPF B" (the list's number, else the settings'), "-" none
 
 // Where the last transmission went (NUL terminated, space padded when sent). Tests over the cable: with
 // dstar_tx_route_fixed not 0, sent as written here instead
