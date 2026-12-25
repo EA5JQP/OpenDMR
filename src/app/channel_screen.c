@@ -1137,6 +1137,7 @@ static void draw(void)
     ysf_call_t ysf;
     dstar_call_t dstar;
     mdc_rx_call_t mdc;
+    mdc_rx_dtmf_t dtmf;
     tetra_result_t tetra;
 
     if ((channel.mode == CODEPLUG_MODE_DMR) && frame_dmr_call(&call)) {
@@ -1177,6 +1178,11 @@ static void draw(void)
     if ((channel.mode == CODEPLUG_MODE_FM) && frame_mdc_call(&mdc)) {
         format_names(zone_text, sizeof(zone_text), name, sizeof(name));
         qso_panel_draw_mdc(&mdc, (channel.flag4 & FLAG4_BANDWIDTH_25K) != 0, name, power_text());
+        return;
+    }
+    if ((channel.mode == CODEPLUG_MODE_FM) && frame_dtmf(&dtmf)) {
+        format_names(zone_text, sizeof(zone_text), name, sizeof(name));
+        qso_panel_draw_dtmf(dtmf.symbols, (channel.flag4 & FLAG4_BANDWIDTH_25K) != 0, name, power_text());
         return;
     }
     meter.active = true;
