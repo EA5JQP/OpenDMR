@@ -968,6 +968,7 @@ Your own tones (CPS, General > Tones): a **boot tone**, a **talk permit tone** (
 before the radio transmits) and a **low battery tone**, as Hz/ms notes; empty: the built-in tone (talk permit: none).
 | Rx AGC | Automatic gain of digital voice receive: DMR, P25, YSF, D-STAR, M17, NXDN (Off / Very soft / Soft / Medium / Loud / Max: how loud it levels the voice; Loud suits most, Max is at the edge of clipping); FM is not processed |
 | APRS denoise | On (default): on a channel that receives APRS, the FM sound (played through the radio's CPU there) has its background hiss and whine reduced; Off: played as received |
+| Bass / Treble | The received voice's low (below ~400 Hz) and high (above ~2 kHz) tones, -6 .. +6 dB in 2 dB steps, 0 = off (default), in every mode. On FM, while one is set, the sound goes through the radio's CPU (as on APRS channels: about 10 ms later, its hiss reduced with APRS denoise on) |
 | APRS sound | On (default): a channel that receives APRS plays as any FM channel (the packets heard); Off: its speaker stays silent, the packets are still decoded (Last heard, the banner), e.g. an APRS frequency on VFO B in dual watch. The Monitor key still opens it |
 
 <img src="manual/en/fm-tx-tones.png" alt="FM Tx tones">

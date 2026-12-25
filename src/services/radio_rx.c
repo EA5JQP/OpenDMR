@@ -67,6 +67,7 @@
 #include "tetra_radio.h"
 #include "mdc_rx.h"
 #include "radio_internal.h"
+#include "tone_control.h"
 
 #define TUNE_SETTLE_MS 20 // after a channel change the FD6818 noise reading is low a moment: no squelch opening
 #define SCAN_SETTLE_MS 10 // scanning a digital channel: the signal read only from this long after the retune
@@ -318,11 +319,16 @@ void aprs_rx_update(void)
 {
     // Not in a scan, but in the dual watch when it stays on the path (the 135 ms between paths too short for it)
     bool watched = !rs.is_scanning || (rs.dual_watch && rs.dual_watch_held);
-    bool want = is_fm() && !rs.is_transmitting && watched && !aprs_tuned_away() &&
-                (aprs_rx_asked || aprs_rx_channel) && !sstv_tx_running(); // the SSTV sender's: its overlay RAM
+    bool frames = (aprs_rx_asked || aprs_rx_channel) && !aprs_tuned_away();
+    // also for the bass and treble on any FM channel: its audio through the CPU (#580), no APRS frames looked for
+    bool want = is_fm() && !rs.is_transmitting && watched && (frames || tone_control_on()) &&
+                !sstv_tx_running(); // the SSTV sender's: its overlay RAM
 
-    if (rs.aprs_running && aprs_radio_denoise_changed()) { // the option changed: again with it
+    if (rs.aprs_running && aprs_radio_denoise_changed()) { // the option, bass or treble changed: again with them
         aprs_rx_stop();
+    }
+    if (rs.aprs_running) {
+        aprs_radio_decode(frames);
     }
 
     if (want == rs.aprs_running) {
@@ -332,7 +338,7 @@ void aprs_rx_update(void)
         aprs_rx_stop();
         return;
     }
-    rs.aprs_running = aprs_radio_start(!rs.broadcast_needs_amp && !audio_sw_broadcast);
+    rs.aprs_running = aprs_radio_start(!rs.broadcast_needs_amp && !audio_sw_broadcast, frames);
     if (rs.aprs_running) {
         bool amp = rs.audio_needs_amp; // the squelch open: its sound stops while the switch moves
 
