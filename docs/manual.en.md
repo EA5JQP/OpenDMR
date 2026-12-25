@@ -507,6 +507,10 @@ While transmitting:
   confirmation tone) for good: a channel gets Zone Skip (All Skip in All Channels) in the codeplug, a VFO frequency
   is kept in the radio (up to 32). The scan goes on, and shows how many are locked out. **PTT** stops the scan and
   transmits; **any other key** stops it.
+- VFO scan, the menu key: the scan's settings. **Scan from** / **Scan to** (the limits): the knob or ◀ ▶ 1 MHz a
+  step (a side key held: the VFO's step); the menu key types the frequency on the keypad as on the VFO (MHz, the
+  digits not typed are zeros: `4334` = 433.400 MHz), the left key sets it, a limit past the other one is refused.
+  In this list the digits jump to the row of that number.
 - After a Stop mode scan stopped on a signal its card stays: **▲** / **▼** or the knob scan again that way; any other
   key takes the card away (the channel or VFO screen as usual).
 - **Lockout** on the channel's or VFO's editing screen (hold the menu key; Off / Temp / Permanent, with the
