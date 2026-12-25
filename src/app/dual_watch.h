@@ -50,6 +50,8 @@ typedef struct {
     int current;
     int tx; // the path the PTT would transmit on now
     const char *state;
+    const char *last_time[2]; // when each path's last call was ("14:32:05"); NULL: none shown
+    const char *last_who[2];  // its caller, "": not known
 } dual_watch_info_t;
 void dual_watch_info(dual_watch_info_t *info);
 // A VFO or channel changed from outside the screens (the command line's "set vfo="): the paths loaded again

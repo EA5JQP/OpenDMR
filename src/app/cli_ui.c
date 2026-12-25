@@ -205,7 +205,7 @@ static void state_channel(cli_out_t *out)
 }
 
 // "dual": on, its paths (A / B for the VFOs, else the channel's number), the selected one and the one on the radio
-// (1 / 2), its state (watching, checking, receiving, hang)
+// (1 / 2), its state (watching, checking, receiving, hang), each path's last call
 static void put_path(cli_out_t *out, const char *key, int16_t ref)
 {
     if (ref < 0) {
@@ -227,6 +227,15 @@ static void state_dual(cli_out_t *out)
     cli_put(out, "dual_current", "%d", info.current + 1);
     cli_put(out, "dual_tx", "%d", info.tx + 1);
     cli_put(out, "dual_state", "%s", info.state);
+    for (int i = 0; i < 2; i++) { // the last call on the path's card (#734)
+        const char *key = (i == 0) ? "dual_last1" : "dual_last2";
+
+        if (info.last_time[i] == NULL) {
+            cli_put(out, key, "none");
+        } else {
+            cli_put(out, key, "%s %s", info.last_time[i], info.last_who[i]);
+        }
+    }
 }
 
 const cli_state_t cli_ui_states[] = {

@@ -34,6 +34,7 @@
 #include <string.h>
 
 #include "afrs.h"
+#include "aprs_heard.h"
 #include "aprs_station.h"
 #include "channel_screen.h"
 #include "codeplug.h"
@@ -59,6 +60,8 @@ static char current[LAST_HEARD_TEXT_SIZE]; // the station shown, by its callsign
 static last_heard_entry_t entry;           // its entry (not on the UI task's stack)
 static afrs_t afrs;                        // the frequency its comment gives (#453), when has_afrs
 static bool has_afrs;
+static bool closing; // opened by itself (the popup option Page): closed after APRS_HEARD_BANNER_MS without a key, as
+                     // the banner is (#734: the dual watch under it stands still)
 
 // The station's entry, its place among the list's APRS stations (0 ..) and how many there are; false: gone
 static bool find(int *place, int *total)
@@ -101,6 +104,7 @@ static void enter(void *arg)
     if (arg) {
         strncpy(current, (const char *)arg, sizeof(current) - 1);
         current[sizeof(current) - 1] = 0;
+        closing = false; // banner_open() sets it
     }
     ui_timer_start(REFRESH_MS);
 }
@@ -163,11 +167,19 @@ static bool handle(const ui_event_t *ev)
     int total = 0;
 
     if (ev->type == UI_EVENT_TIMER) {
+        if (closing) {
+            ui_pop();
+            return false;
+        }
         ui_timer_start(REFRESH_MS);
         return true;
     }
     if (ev->type == UI_EVENT_DATA) {
         return (ev->what & (UI_DATA_LAST_HEARD | UI_DATA_GPS)) != 0; // a new packet, our position
+    }
+    if (closing) { // a key or the knob: being read, it stays
+        closing = false;
+        ui_timer_start(REFRESH_MS);
     }
     if ((ev->type == UI_EVENT_KEY_PRESS) || (ev->type == UI_EVENT_KEY_REPEAT)) {
         if (((ev->key == UI_KEY_UP) || (ev->key == UI_KEY_DOWN)) && find(&place, &total)) {
@@ -266,6 +278,10 @@ static bool banner_open(const char *call, bool automatic)
         ui_redraw();
     } else {
         ui_push_titled(&aprs_station_screen, (void *)call, ICONS_APRS);
+        closing = automatic;
+    }
+    if (closing) {
+        ui_timer_start(APRS_HEARD_BANNER_MS); // from the last station shown
     }
     return true;
 }
