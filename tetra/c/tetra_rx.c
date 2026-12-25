@@ -20,7 +20,23 @@ static bool call_shown;
 static void on_signal(void *ctx, const uint8_t *b, int n, uint8_t tn)
 {
     (void)ctx;
+    if (phy.cell.dmo) {
+        tetra_mac_dm_block(&mac, b, n, phy.clock);
+        return;
+    }
     tetra_mac_block(&mac, b, n, tn, phy.clock);
+}
+
+static void on_dm(void *ctx, const uint8_t *s, const uint8_t *h)
+{
+    (void)ctx;
+    tetra_mac_dm_sync(&mac, s, h, phy.clock);
+    phy.e30 = mac.dm_dcc;
+    phy.cell.mcc = (uint16_t)(mac.dm_mni >> 14);
+    phy.cell.mnc = (uint16_t)(mac.dm_mni & 0x3FFF);
+    // the next burst may be the traffic's, before the next look at the masks
+    phy.speech_mask = tetra_mac_traffic_mask(&mac, phy.fn);
+    phy.signal_mask = tetra_mac_signal_mask(&mac);
 }
 
 static void on_speech(void *ctx, uint8_t tn, const uint8_t *a, const uint8_t *b, bool good)
@@ -67,6 +83,7 @@ int main(int argc, char **argv)
     tetra_acelp_init(&acelp);
     phy.on_signal = on_signal;
     phy.on_speech = on_speech;
+    phy.on_dm = on_dm;
     speech_out = (argc > 3) ? fopen(argv[3], "wb") : NULL;
     frames_out = (argc > 4) ? fopen(argv[4], "wb") : NULL;
     static int16_t x[4096];
@@ -84,6 +101,9 @@ int main(int argc, char **argv)
         if (phy.cell.sysinfo_valid && !had_sysinfo) {
             had_sysinfo = true;
             printf("sysinfo at %.3f s\n", samples / 38400.0);
+        }
+        if (mac.dmo && !phy.cell.dmo) {
+            tetra_mac_init(&mac); // a cell after direct mode: nothing of it kept, its encryption not known yet
         }
         if (phy.cell.sysinfo_valid) {
             tetra_mac_cell(&mac, phy.cell.main_carrier, phy.cell.bs_service);
@@ -121,6 +141,7 @@ int main(int argc, char **argv)
     const tetra_cell *c = &phy.cell;
     const tetra_stats *s = &phy.stats;
     printf("locked %d inverted %d tn %u fn %u mn %u\n", phy.locked, phy.inverted, phy.tn, phy.fn, phy.mn);
+    printf("dmo %d\n", c->dmo);
     printf("mcc %u mnc %u cc %u system code %u sharing %u\n", c->mcc, c->mnc, c->colour_code, c->system_code,
            c->sharing_mode);
     printf("carrier %u band %u offset %u duplex %u reverse %u la %u class 0x%04X service 0x%03X hyperframe %u\n",

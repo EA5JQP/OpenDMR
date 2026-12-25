@@ -77,6 +77,9 @@ typedef struct {
     bool frag_on, frag_encrypted;
     uint32_t frag_addr;
     tetra_late_t late[4];    // late entry: speech outside a call, on each timeslot
+    bool dmo;                // direct mode followed (tetra_mac_dm_sync())
+    uint32_t dm_mni;         // ... the talker's network (MCC 10 bits, MNC 14)
+    uint32_t dm_dcc;         // ... and the traffic's colour code (EN 300 396-3 8.2.4); 0: none known
     tetra_mac_stats stats;
 } tetra_mac;
 
@@ -86,6 +89,10 @@ void tetra_mac_cell(tetra_mac *m, uint16_t main_carrier, uint16_t bs_service);
 // A signalling block's type-1 bits (CRC good: SCH/F 268, SCH/HD / STCH 124), one bit a byte; on timeslot tn; now:
 // the caller's clock (bursts)
 void tetra_mac_block(tetra_mac *m, const uint8_t *b, int n, uint8_t tn, uint32_t now);
+// Direct mode (EN 300 396-3): a synchronization burst's SCH/S (60 bits) and SCH/H (124; NULL: not decoded)
+void tetra_mac_dm_sync(tetra_mac *m, const uint8_t *s, const uint8_t *h, uint32_t now);
+// ... and an STCH block (124 bits)
+void tetra_mac_dm_block(tetra_mac *m, const uint8_t *b, int n, uint32_t now);
 // Speech decoded on timeslot tn (its CRC good; a: its first frame): the call it belongs to kept alive, or one found by
 // its speech: 3 slots in a row on that timeslot (tried every third frame), each unlike the last (an idle channel repeats one block, which can pass
 // the speech's 8-bit CRC every time)

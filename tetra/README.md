@@ -22,8 +22,9 @@ end-to-end encryption; not known: encrypted. Encrypted speech is never decoded; 
 | `src/services/tetra_radio.c` | On the radio: the recording at 38.4 kHz (afrx, `AFREC_38K4`), the FD6818's widest filters (`trx_wide_baseband()`), the state in the overlay RAM (`OVERLAY_TETRA`); the calls, the voice tile (`tetra_radio_set_voice()`), the playback (voice_play, 30 ms frames); a test hook to inject samples over the cable |
 | `tetra/py/tetra_l1.py` | The transmit side from the standard (training sequences, CRC, RCPC, interleaving, scrambling, bursts; TCH/S; MAC-RESOURCE with D-SETUP, D-TX GRANTED, D-RELEASE) |
 | `tetra/py/tetra_tx.py` | A continuous downlink (MCC 302, MNC 1, CC 5, LA 1234, carrier 1940 in band 4): `iq` for a HackRF, `disc` through a model of the radio's discriminator (38.4 kHz int16, as the recording); `--call` a group call (to 1001 from 2620001, talker 2620002 half way, timeslot 2), its speech from a codec serial file or random frames, `--e2e`, `--late` |
+| `tetra/py/tetra_dmo_tx.py` | A direct mode (DMO) group call (EN 300 396-2 / -3): `disc` as above, `pluto` sent by an ADALM-Pluto; `--e2e`, `--aie`, `--late`, `--data` |
 | `tetra/c/tetra_rx.c` | `tetra_phy.c`, `tetra_mac.c` and `tetra_codec.c` on a recording file: the cell, the calls, the speech (PCM, frames) |
-| `tetra/c/check_rx.py` | The test (`tests/firmware/test_tetra_rx.py`): clean, 15 dB, inverted, 3 kHz off, 3 s without signal; a call (its frames bit exact, its talker, its release), at 12 dB, end-to-end encrypted (nothing decoded), late entry; the same on a cell with air interface encryption (only the clear call decoded) |
+| `tetra/c/check_rx.py` | The test (`tests/firmware/test_tetra_rx.py`): clean, 15 dB, inverted, 3 kHz off, 3 s without signal; a call (its frames bit exact, its talker, its release), at 12 dB, end-to-end encrypted (nothing decoded), late entry; the same on a cell with air interface encryption (only the clear call decoded); direct mode calls, clear, encrypted, data, and a cell's call after one |
 
 ```
 py tetra/py/tetra_tx.py disc out.raw 20 --snr 15 --call 2

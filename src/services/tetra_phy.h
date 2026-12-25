@@ -32,6 +32,9 @@
 // other signalling blocks (SCH/F, SCH/HD, STCH) and the full slot speech (TCH/S, tetra_codec.c) given above it.
 // Written from ETSI EN 300 392-2 V3.8.1 (clauses 5, 8, 9, 18, 21). No OS, no hardware: also built on the PC
 // (tetra/c). Receive only.
+// Direct mode (DMO, ETSI EN 300 396-2) on the same time line: told apart by the synchronization message's system code.
+// Its synchronization burst has the training sequence, the SCH/S (as a BSCH) and the frequency field where the
+// downlink's are; its bursts' block 2 sits 30 bits earlier; the transmitter is off between them.
 #ifndef TETRA_PHY_H
 #define TETRA_PHY_H
 
@@ -54,6 +57,7 @@ typedef struct {
     uint8_t rxlev_access_min, ms_txpwr_max;
     bool hyperframe_valid;
     uint16_t hyperframe;
+    bool dmo; // direct mode: no cell (mcc, mnc: the talker's network, from the layer above)
 } tetra_cell;
 
 typedef struct {
@@ -76,6 +80,9 @@ typedef struct {
 // first), good: their CRC right
 typedef void (*tetra_signal_fn)(void *ctx, const uint8_t *b, int n, uint8_t tn);
 typedef void (*tetra_speech_fn)(void *ctx, uint8_t tn, const uint8_t *frame_a, const uint8_t *frame_b, bool good);
+// direct mode's synchronization burst: SCH/S (60 bits) and SCH/H (124; NULL: its CRC wrong). The traffic's scrambling
+// (e30) is the layer above's to set from them
+typedef void (*tetra_dm_fn)(void *ctx, const uint8_t *sch_s, const uint8_t *sch_h);
 
 typedef struct {
     // the samples: their running sum (wraps), ring[n % TETRA_RING] after sample n
@@ -86,6 +93,7 @@ typedef struct {
     uint16_t clock_part;   // ... and samples
     // the time line: in 1/15 of a sample (a symbol is 32, a burst 8160)
     bool locked;
+    bool heard;            // a BSCH decoded since locked: a lock on noise shows nothing of the last cell
     bool inverted;         // the discriminator's polarity (found hunting)
     uint32_t next;         // the next burst's start (hunting: the next start looked at)
     int misses;            // bursts in a row whose training was not found
@@ -104,7 +112,9 @@ typedef struct {
     tetra_stats stats;
     tetra_signal_fn on_signal;
     tetra_speech_fn on_speech;
+    tetra_dm_fn on_dm;
     void *ctx;
+    uint8_t dm_sch_s[60];  // the last direct mode SCH/S
     uint8_t speech_mask;   // the timeslots (bit tn) whose normal bursts are tried as speech ...
     bool speech_first;     // ... before SCH/F (the call's channel known from its set-up)
     uint8_t signal_mask;   // the timeslots (bit tn) whose normal bursts are tried as SCH/F (tetra_phy_init(): all)

@@ -55,6 +55,11 @@
  * the rate 2/3 RCPC code (8.2.3.1) by Viterbi on soft bits, the CRC (8.2.3.3). The synchronization bursts' SCH/HD
  * (SYSINFO, the same each multiframe) when its CRC is bad: its soft bits added to the last one's, then the last two's,
  * decoded again (2 - 3 dB on weak signals).
+ *
+ * Direct mode (EN 300 396-2 9.4.3): the bursts have 235 symbols (the rest of the slot silent: noise here, kept out of
+ * the equaliser), a 12 bit preamble and no q sequences; a synchronization burst can be in any slot, so none is due;
+ * SCH/S and SCH/H with the colour code all zeros, the others with the caller's colour code. A normal burst with training
+ * sequence 2 holds STCH blocks, given to on_signal().
  */
 
 #include <string.h>
@@ -68,6 +73,7 @@
 #define HUNT_R2    400               // the y sequence's correlation hunting, at least (r^2, permille) ...
 #define COARSE_R2  300               // ... every other sample this, then that on it and either side
 #define TRAIN_R2   360               // a locked burst's known symbols, at least
+#define DM_TRAIN_R2 300              // direct mode's normal bursts: fewer known symbols (17), so lower
 #define FOUND_R2   300               // a hunt's find: all the synchronization burst's known symbols (70), at least
 // the y sequence's 19 phase changes (/ 64) spread at least so much (19^2 x their variance; measured 2026-12-23: a
 // cell's some 2^23 - 2^24, at -117 dBm too, noise the same; an unmodulated carrier's 0 - 2^20 by its level): a few
@@ -83,6 +89,9 @@
 #endif
 #define REBASE_BY  (REBASE_AT / 2)   // a multiple of the ring
 #define EQ_HALF    (TETRA_EQ / 2)
+#define DM_SYMBOLS 235 // direct mode: a burst's symbols
+#define DM_PARTS_S 3   // its synchronization burst's known parts
+#define DM_PARTS_N 2   // its normal bursts'
 
 // 9.4.4.3: the training sequences' symbols (phase changes in pi/4, table 5.1)
 static const uint8_t Y_BITS[38] = {1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1,
@@ -108,6 +117,8 @@ typedef struct {
 #endif
 
 static known_t k_sdb[KNOWN_PARTS] WORK, k_ndb1[KNOWN_PARTS] WORK, k_ndb2[KNOWN_PARTS] WORK;
+static known_t k_dsb[DM_PARTS_S] WORK, k_dnb1[DM_PARTS_N] WORK, k_dnb2[DM_PARTS_N] WORK;
+static uint8_t dm_scr[216] WORK; // direct mode's SCH/H: the colour code all zeros (8.2.5.2)
 static int8_t y_sym[19] WORK;
 // hunting, from a whole sample: the y sequence's 20 symbol edges (sample, the fraction to the next Q15), its symbols'
 // sums (n r, and s)
@@ -159,6 +170,17 @@ static void tables(void)
     k_ndb1[3].n = 0;
     memcpy(k_ndb2, k_ndb1, sizeof(k_ndb2));
     known_from(&k_ndb2[1], 122, P_BITS, 22);
+    // direct mode (EN 300 396-2 9.4.3.3): the preambles P1, P2, P3
+    static const uint8_t P1_BITS[12] = {0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1};
+    static const uint8_t P2_BITS[12] = {1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1};
+    static const uint8_t P3_BITS[12] = {0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 1, 1};
+    known_from(&k_dsb[0], 0, P3_BITS, 12);
+    k_dsb[1] = k_sdb[1];
+    k_dsb[2] = k_sdb[2];
+    known_from(&k_dnb1[0], 0, P1_BITS, 12);
+    known_from(&k_dnb1[1], 115, N_BITS, 22);
+    known_from(&k_dnb2[0], 0, P2_BITS, 12);
+    known_from(&k_dnb2[1], 115, P_BITS, 22);
     y_ss = 0;
     int32_t rr = 0;
     for (int i = 0; i < 19; i++) {
@@ -194,6 +216,7 @@ static void tables(void)
         }
     }
     scrambling(0, bsch_scr, 120);
+    scrambling(0, dm_scr, 216);
     cell_scr_e30 = 0xFFFFFFFF;
 }
 
@@ -562,7 +585,7 @@ static int nearest(int32_t zq)
 }
 
 // the equaliser fitted on this burst too: its known symbols and its sure decisions (within a quarter of the level)
-static void eq_update(tetra_phy *p, uint32_t t, const known_t *k, int parts)
+static void eq_update(tetra_phy *p, uint32_t t, const known_t *k, int parts, int nsym)
 {
     for (int i = 0; i <= TETRA_EQ; i++) {
         p->p[i] -= p->p[i] / FORGET_DIV;
@@ -572,7 +595,7 @@ static void eq_update(tetra_phy *p, uint32_t t, const known_t *k, int parts)
     }
     int8_t want[255];
     memset(want, 0, sizeof(want));
-    for (int sym = 0; sym < 255; sym++) {
+    for (int sym = 0; sym < nsym; sym++) {
         int32_t zq = p->z[sym];
         int d = nearest(zq);
         int32_t err = zq - d * 256;
@@ -636,6 +659,21 @@ static bool bsch(tetra_phy *p, const int8_t *soft)
     }
     tetra_cell *c = &p->cell;
     c->system_code = (uint8_t)field(b, 0, 4);
+    bool dmo = (c->system_code & 8) != 0; // EN 300 396-3 9.3.29; EN 300 392-2's start with 0
+    if (dmo != c->dmo) {
+        c->dmo = dmo;
+        c->sysinfo_valid = false;
+        c->mcc = 0;
+        c->mnc = 0;
+    }
+    if (dmo) { // DMAC-SYNC (or DPRES-SYNC): the slot and frame at the same place in both
+        p->tn = (uint8_t)field(b, 12, 2);
+        p->fn = (uint8_t)field(b, 14, 5);
+        memcpy(p->dm_sch_s, b, 60);
+        c->sync_valid = true;
+        p->tdma_known = true;
+        return true;
+    }
     c->colour_code = (uint8_t)field(b, 4, 6);
     p->tn = (uint8_t)field(b, 10, 2);
     p->fn = (uint8_t)field(b, 12, 5);
@@ -663,6 +701,17 @@ static bool schhd(tetra_phy *p, const int8_t *soft, bool sdb)
     uint8_t *b = block_bits;
     decode_block(soft, 216, 101, cell_scr, b);
     bool ok = crc_ok(b, 124);
+    if (p->cell.dmo) { // STCH
+        if (!ok) {
+            p->stats.schhd_bad++;
+            return false;
+        }
+        p->stats.schhd_ok++;
+        if (p->on_signal) {
+            p->on_signal(p->ctx, b, 124, p->tn);
+        }
+        return true;
+    }
     if (sdb) {
         int8_t (*last)[216] = p->sysinfo_soft;
         for (int m = 1; (m <= 2) && !ok; m++) {
@@ -706,6 +755,38 @@ static bool schhd(tetra_phy *p, const int8_t *soft, bool sdb)
     return true;
 }
 
+// block 2 of a burst, its first soft bit: bit 283, direct mode's 253
+static int bkn2_at(const tetra_phy *p)
+{
+    return p->cell.dmo ? 252 : 282;
+}
+
+// direct mode's synchronization burst, its SCH/S decoded: block 2 (SCH/H) with it to the layer above
+static void dm_sync(tetra_phy *p, const int8_t *soft)
+{
+    uint8_t *b = block_bits;
+    decode_block(&soft[252], 216, 101, dm_scr, b);
+    bool ok = crc_ok(b, 124);
+    if (ok) {
+        p->stats.schhd_ok++;
+    } else {
+        p->stats.schhd_bad++;
+    }
+    if (p->on_dm) {
+        p->on_dm(p->ctx, p->dm_sch_s, ok ? b : NULL);
+    }
+}
+
+// a synchronization burst's blocks
+static void sync_blocks(tetra_phy *p, const int8_t *soft)
+{
+    if (p->cell.dmo) {
+        dm_sync(p, soft);
+    } else {
+        schhd(p, &soft[282], true); // bkn2: bits 283 .. 498
+    }
+}
+
 // a normal burst with training sequence 1 (one block of 432 bits: SCH/F or TCH/S): on a speech timeslot (not in frame
 // 18) its speech tried, on a signalling timeslot SCH/F (8.3.1.4.5: 268 bits, (432, 103), a 16-bit CRC); on one that
 // is both SCH/F first unless the call's channel is known (speech_first): the speech's 8-bit CRC alone would pass one
@@ -717,7 +798,7 @@ static void full(tetra_phy *p, const int8_t *soft)
         cell_scr_e30 = p->e30;
     }
     memcpy(full_slot, &soft[14], 216);        // bkn1: bits 15 .. 230
-    memcpy(&full_slot[216], &soft[282], 216); // bkn2: bits 283 .. 498
+    memcpy(&full_slot[216], &soft[bkn2_at(p)], 216);
     bool speech = p->on_speech && (p->speech_mask & (1u << p->tn)) && (p->fn != 18);
     bool signal = (p->signal_mask & (1u << p->tn)) != 0;
     uint8_t *b = block_bits;
@@ -775,28 +856,38 @@ static void burst(tetra_phy *p)
     uint32_t t = p->next;
     // its kind by its known symbols where it is due (the tail bits and training sequence: 22 symbols at least)
     int32_t sign = p->inverted ? -1 : 1;
-    int32_t cy = sign * corr_known(p, t, k_sdb, KNOWN_PARTS);
-    int32_t cn = sign * corr_known(p, t, k_ndb1, 3);
-    int32_t cp = sign * corr_known(p, t, k_ndb2, 3);
+    // direct mode's kinds while it is followed, the downlink's while it is, both while neither is known
+    bool try_tmo = !p->tdma_known || !p->cell.dmo;
+    bool try_dmo = !p->tdma_known || p->cell.dmo;
+    const known_t *kinds[6] = {k_sdb, k_ndb1, k_ndb2, k_dsb, k_dnb1, k_dnb2};
+    static const uint8_t PARTS[6] = {KNOWN_PARTS, 3, 3, DM_PARTS_S, DM_PARTS_N, DM_PARTS_N};
+    int32_t cy = -2000; // the synchronization burst's
     const known_t *k = k_sdb;
     int parts = KNOWN_PARTS;
-    int32_t best = cy;
+    int32_t best = -2000;
     int kind = 0;
-    if (cn > best) {
-        best = cn;
-        k = k_ndb1;
-        parts = 3;
-        kind = 1;
-    }
-    if (cp > best) {
-        best = cp;
-        k = k_ndb2;
-        parts = 3;
-        kind = 2;
+    bool dm = false;
+    for (int i = 0; i < 6; i++) {
+        if (!((i < 3) ? try_tmo : try_dmo)) {
+            continue;
+        }
+        int32_t c = sign * corr_known(p, t, kinds[i], PARTS[i]);
+        if (((i % 3) == 0) && (c > cy)) {
+            cy = c;
+        }
+        if (c > best) {
+            best = c;
+            k = kinds[i];
+            parts = PARTS[i];
+            kind = i % 3;
+            dm = (i >= 3);
+        }
     }
     // where a synchronization burst is: by the TDMA once known, else where the next ones can be from the hunt's
     bool due;
-    if (p->tdma_known) {
+    if (p->tdma_known && p->cell.dmo) {
+        due = false; // any slot
+    } else if (p->tdma_known) {
         due = (p->fn == 18) && (p->tn == (uint8_t)(3 - ((p->mn + 1) % 4)));
     } else {
         uint16_t q = ++p->since_sdb;
@@ -807,10 +898,10 @@ static void burst(tetra_phy *p)
             return;
         }
     }
-    bool weak = (best < TRAIN_R2);
+    bool weak = (best < ((dm && (kind != 0)) ? DM_TRAIN_R2 : TRAIN_R2));
     if (due) {
-        k = k_sdb;
-        parts = KNOWN_PARTS;
+        k = dm ? k_dsb : k_sdb;
+        parts = dm ? DM_PARTS_S : KNOWN_PARTS;
         kind = 0;
         weak = (cy < TRAIN_R2);
     }
@@ -854,7 +945,7 @@ static void burst(tetra_phy *p)
             memset(p->p, 0, sizeof(p->p));
         }
         symbols(p, t, soft);
-        eq_update(p, t, k, parts);
+        eq_update(p, t, k, parts, dm ? DM_SYMBOLS : 255);
     }
     // a normal burst with training sequence 1 decoded once the cell is known, on a timeslot something above takes
     // (its symbols alone cost more than its Viterbi)
@@ -875,13 +966,18 @@ static void burst(tetra_phy *p)
         }
         if (ok) {
             p->stats.sync_ok++;
+            p->heard = true;
         }
-        schhd(p, &soft[282], true); // bkn2: bits 283 .. 498
+        if (ok) {
+            sync_blocks(p, soft);
+        } else if (!p->cell.dmo) {
+            schhd(p, &soft[282], true);
+        }
     } else if (kind == 2) {
         // training sequence 2: two half slots, signalling (or on a speech timeslot the first stolen: STCH, the
         // second speech frame B, not decoded: both frames concealed)
         schhd(p, &soft[14], false); // bkn1: bits 15 .. 230
-        schhd(p, &soft[282], false);
+        schhd(p, &soft[bkn2_at(p)], false);
         if (p->on_speech && (p->speech_mask & (1u << p->tn)) && (p->fn != 18) && p->tdma_known) {
             p->on_speech(p->ctx, p->tn, speech_a, speech_b, false);
         }
@@ -921,12 +1017,16 @@ static bool hunt(tetra_phy *p, uint32_t have_u)
         // the best within a sample either side, by the whole burst's known symbols
         int32_t bc = -2000;
         int bd = 0;
+        bool dm = false; // the better fit: direct mode's synchronization burst
         for (int d = -U_SAMPLE; d <= U_SAMPLE; d++) {
-            int32_t q = corr_known(p, t0 + (uint32_t)d, k_sdb, KNOWN_PARTS);
-            q = (yc < 0) ? -q : q; // the discriminator's polarity
-            if (q > bc) {
-                bc = q;
-                bd = d;
+            for (int m = 0; m < 2; m++) {
+                int32_t q = corr_known(p, t0 + (uint32_t)d, m ? k_dsb : k_sdb, m ? DM_PARTS_S : KNOWN_PARTS);
+                q = (yc < 0) ? -q : q; // the discriminator's polarity
+                if (q > bc) {
+                    bc = q;
+                    bd = d;
+                    dm = (m != 0);
+                }
             }
         }
         if (bc < FOUND_R2) {
@@ -939,15 +1039,18 @@ static bool hunt(tetra_phy *p, uint32_t have_u)
         eq_start(p, g, dc);
         int8_t *soft = soft_bits;
         symbols(p, t, soft);
-        eq_update(p, t, k_sdb, KNOWN_PARTS);
+        const known_t *k = dm ? k_dsb : k_sdb;
+        int parts = dm ? DM_PARTS_S : KNOWN_PARTS;
+        eq_update(p, t, k, parts, dm ? DM_SYMBOLS : 255);
         symbols(p, t, soft);
-        if (bsch(p, soft)) {
+        p->heard = bsch(p, soft);
+        if (p->heard) {
             p->stats.hunts++;
             p->stats.sync_bursts++;
             p->stats.sync_ok++;
             p->stats.bursts++;
-            train_stats(p, k_sdb, KNOWN_PARTS);
-            schhd(p, &soft[282], true);
+            train_stats(p, k, parts);
+            sync_blocks(p, soft);
         } else {
             p->tdma_known = false; // its timing kept: the BSCH tried again at the next ones (burst())
             p->since_sdb = 0;

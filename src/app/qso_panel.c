@@ -577,7 +577,15 @@ void qso_panel_draw_tetra(const tetra_result_t *cell, const char *channel_name)
                 break;
             }
         }
+        if (c->dmo) {
+            snprintf(ts, sizeof(ts), "DMO");
+        }
         draw_callsign_call("TETRA", talker, to[0] ? to : NULL, status, ts[0] ? ts : cc, place, network,
+                           channel_name, text(TEXT_RX_ONLY), "25K");
+        return;
+    }
+    if (c->dmo) { // direct mode, no call: no cell to show
+        draw_callsign_call("TETRA", "DMO", NULL, NULL, NULL, c->mcc ? place : NULL, c->mcc ? network : NULL,
                            channel_name, text(TEXT_RX_ONLY), "25K");
         return;
     }

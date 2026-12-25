@@ -44,7 +44,7 @@
 // encrypted or could be: encrypted speech is never decoded.
 
 typedef struct {
-    bool locked;       // the cell's bursts followed
+    bool locked;       // the cell's bursts followed, a SYNC decoded since they were found
     tetra_cell cell;   // as last decoded (sync_valid, sysinfo_valid: anything yet)
     tetra_stats stats;
     uint8_t tn, fn, mn; // the next burst's timeslot (0 .. 3), frame, multiframe
