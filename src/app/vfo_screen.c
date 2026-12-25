@@ -92,6 +92,7 @@
 #include "tx_target.h"
 #include "ysf_hash.h"
 #include "number_entry.h"
+#include "freq_entry.h"
 #include "fm_radio.h"
 #include "scan.h"
 #include "scan_view.h"
@@ -1077,28 +1078,39 @@ static void menu_threshold_change(int direction, uint8_t modifiers)
     scan_threshold_step(direction);
 }
 
-// A limit of the range: 1 MHz a step (a side key held: the VFO's step); the range kept valid
-static void range_change(bool high_edge, int direction, uint8_t modifiers)
+// A limit of the range set (10 Hz): refused (an error beep) when the range would not be valid
+static bool range_set(bool high_edge, uint32_t frequency)
 {
     int n = vfo_screen_current();
     uint32_t low;
     uint32_t high;
-    uint32_t step = (modifiers & (UI_MODIFIER_SK1 | UI_MODIFIER_SK2)) ? vfo_screen_step_of(vfo()) : 100000U;
-    uint32_t *edge;
 
     scan_range(&low, &high);
-    edge = high_edge ? &high : &low;
-    if ((direction < 0) && (*edge < step)) {
-        ui_key_beep(SOUND_ERROR);
-        return;
-    }
-    *edge = (direction > 0) ? (*edge + step) : (*edge - step);
+    *(high_edge ? &high : &low) = frequency;
     if ((low >= high) || !codeplug_frequency_is_valid(low) || !codeplug_frequency_is_valid(high)) {
         ui_key_beep(SOUND_ERROR);
-        return;
+        return false;
     }
     settings.vfo_scan_low[n] = low;
     settings.vfo_scan_high[n] = high;
+    return true;
+}
+
+// A limit of the range: 1 MHz a step (a side key held: the VFO's step); the range kept valid
+static void range_change(bool high_edge, int direction, uint8_t modifiers)
+{
+    uint32_t low;
+    uint32_t high;
+    uint32_t step = (modifiers & (UI_MODIFIER_SK1 | UI_MODIFIER_SK2)) ? vfo_screen_step_of(vfo()) : 100000U;
+    uint32_t edge;
+
+    scan_range(&low, &high);
+    edge = high_edge ? high : low;
+    if ((direction < 0) && (edge < step)) {
+        ui_key_beep(SOUND_ERROR);
+        return;
+    }
+    (void)range_set(high_edge, (direction > 0) ? (edge + step) : (edge - step));
 }
 
 static void menu_low_format(char *buffer, size_t size)
@@ -1127,6 +1139,56 @@ static void menu_low_change(int direction, uint8_t modifiers)
 static void menu_high_change(int direction, uint8_t modifiers)
 {
     range_change(true, direction, modifiers);
+}
+
+// The limits typed (#717): the menu key on them
+static uint32_t range_low(void)
+{
+    uint32_t low;
+    uint32_t high;
+
+    scan_range(&low, &high);
+    return low;
+}
+
+static uint32_t range_high(void)
+{
+    uint32_t low;
+    uint32_t high;
+
+    scan_range(&low, &high);
+    return high;
+}
+
+static bool set_low(uint32_t frequency)
+{
+    if (range_set(false, frequency)) {
+        settings_changed();
+        return true;
+    }
+    return false;
+}
+
+static bool set_high(uint32_t frequency)
+{
+    if (range_set(true, frequency)) {
+        settings_changed();
+        return true;
+    }
+    return false;
+}
+
+static const freq_entry_t low_entry = {TEXT_SCAN_FROM, range_low, set_low};
+static const freq_entry_t high_entry = {TEXT_SCAN_TO, range_high, set_high};
+
+static void menu_low_select(void)
+{
+    ui_push(&freq_entry_screen, (void *)&low_entry);
+}
+
+static void menu_high_select(void)
+{
+    ui_push(&freq_entry_screen, (void *)&high_entry);
 }
 
 // The VFO's step ("12.5 kHz")
@@ -1158,8 +1220,8 @@ static void menu_step_change(int direction, uint8_t modifiers)
 
 static const ui_custom_t menu_stops = {menu_stops_format, menu_stops_change, NULL, true};
 static const ui_custom_t menu_threshold = {menu_threshold_format, menu_threshold_change, NULL, false};
-static const ui_custom_t menu_low = {menu_low_format, menu_low_change, NULL, false};
-static const ui_custom_t menu_high = {menu_high_format, menu_high_change, NULL, false};
+static const ui_custom_t menu_low = {menu_low_format, menu_low_change, menu_low_select, false};
+static const ui_custom_t menu_high = {menu_high_format, menu_high_change, menu_high_select, false};
 static const ui_custom_t menu_step = {menu_step_format, menu_step_change, NULL, false};
 
 static const ui_item_t scan_menu_items[] = {
