@@ -38,6 +38,7 @@
 #define REG_37_TX     0x1D0F // transmit, and each DMR burst sent
 #define REG_37_DMR_RX 0x1F1F // each DMR burst received
 #define AF_DMR        0x0140 // REG_AF in DMR receive: the raw audio out to the baseband
+#define AF_WIDE       0x6140 // ... in TETRA receive
 #define DMR_50_RX     0xBB20 // the raw baseband to the HR_C7000 (dmr_settings[])
 
 // Power on (AT1846InitSettings)
@@ -186,9 +187,11 @@ static void dmr_burst_rx(uint32_t frequency)
     trx_spi_write(0x50, DMR_50_RX);
 }
 
-static void dmr_af(bool on)
+// 0x47 0x6140, measured 2026-12-22 at 38.4 kHz: the discriminator flat to 4 kHz, -6 dB at 8, -10.5 at 10, -20 at 12,
+// 6 dB lower overall (DMR's 0x4048: nothing above 7 kHz)
+static void wide_baseband(bool on)
 {
-    trx_spi_write(REG_AF, on ? AF_DMR : AF_MUTED);
+    fd68xx_wide_baseband(on, AF_WIDE);
 }
 
 trx_driver_t trx_fd6818 = {
@@ -223,7 +226,7 @@ trx_driver_t trx_fd6818 = {
 
     .dmr_burst_tx = dmr_burst_tx,
     .dmr_burst_rx = dmr_burst_rx,
-    .dmr_af = dmr_af,
+    .dmr_af = fd68xx_dmr_af,
 
     .tx_tone = fd68xx_tx_tone,
     .tx_tone_end = fd68xx_tx_tone_end,
@@ -233,7 +236,7 @@ trx_driver_t trx_fd6818 = {
     .tx_fsk = fd68xx_tx_fsk,
     .tx_baseband = fd68xx_tx_baseband,
     .ssb_baseband = fd68xx_ssb_baseband,
-    .wide_baseband = fd68xx_wide_baseband,
+    .wide_baseband = wide_baseband,
     .rf_gain = fd68xx_rf_gain,
 
     .af_out = fd68xx_af_out,

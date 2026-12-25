@@ -416,13 +416,26 @@ void fd68xx_ssb_baseband(void)
     trx_spi_write(REG_AF, (uint16_t)((AF_SSB << 8) | 0x40));
 }
 
-// TETRA through the baseband (tetra_radio.c, the DMR settings otherwise; #669, measured 2026-12-22 at 38.4 kHz): the
-// filters at their widest (0x43 |= 0x7E20) and 0x47 0x6140: the discriminator flat to 4 kHz, -6 dB at 8, -10.5 at 10,
-// -20 at 12, 6 dB lower overall (DMR's 0x4048: nothing above 7 kHz). Off: both as they were
-#define BANDWIDTH_WIDEST 0x7E20
-#define AF_WIDE          0x6140
+// The audio out to the baseband muted, and back as it was: DMR's, but SSB and TETRA have their own (below)
+void fd68xx_dmr_af(bool on)
+{
+    static uint16_t af_before;
+    uint16_t af = trx_spi_read(REG_AF);
+    bool out = (af & AF_OUT_MASK) != 0;
 
-void fd68xx_wide_baseband(bool on)
+    if (!on && out) {
+        af_before = af;
+        trx_spi_write(REG_AF, AF_MUTED);
+    } else if (on && !out) { // out already: set by a channel change meanwhile
+        trx_spi_write(REG_AF, af_before);
+    }
+}
+
+// TETRA through the baseband (tetra_radio.c, the DMR settings otherwise; #669): the filters at their widest
+// (0x43 |= 0x7E20) and af_wide, the chip's audio out for it. Off: both as they were
+#define BANDWIDTH_WIDEST 0x7E20
+
+void fd68xx_wide_baseband(bool on, uint16_t af_wide)
 {
     static uint16_t bandwidth, af;
     static bool saved;
@@ -434,7 +447,7 @@ void fd68xx_wide_baseband(bool on)
             saved = true;
         }
         trx_spi_write(REG_BANDWIDTH, (uint16_t)(bandwidth | BANDWIDTH_WIDEST));
-        trx_spi_write(REG_AF, AF_WIDE);
+        trx_spi_write(REG_AF, af_wide);
     } else if (saved) {
         trx_spi_write(REG_BANDWIDTH, bandwidth);
         trx_spi_write(REG_AF, af);
