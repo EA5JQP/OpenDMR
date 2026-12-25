@@ -621,4 +621,6 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_FONT_SIZE_NORMAL] = "Normal",
     [TEXT_FONT_SIZE_LARGE] = "Large",
     [TEXT_OWN_POSITION] = "My position",
+    [TEXT_SCAN_ANALOG] = "Analog",
+    [TEXT_SCAN_FOUND] = "Signals found",
 };

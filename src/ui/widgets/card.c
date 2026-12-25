@@ -589,6 +589,22 @@ int32_t switch_draw(int32_t right, int32_t y, bool on)
     return x;
 }
 
+int32_t checkbox_draw(int32_t right, int32_t y, bool checked, theme_colour_t colour)
+{
+    int32_t x = right - CHECKBOX_SIZE;
+
+    draw_fill_rect(x, y, CHECKBOX_SIZE, 2, colour);
+    draw_fill_rect(x, y + CHECKBOX_SIZE - 2, CHECKBOX_SIZE, 2, colour);
+    draw_fill_rect(x, y, 2, CHECKBOX_SIZE, colour);
+    draw_fill_rect(right - 2, y, 2, CHECKBOX_SIZE, colour);
+    if (checked) { // the tick: down to its corner, then up, 3 px thick
+        for (int i = 0; i < 10; i++) {
+            draw_fill_rect(x + 4 + i, y + 7 + ((i < 3) ? i : (6 - i)), 1, 3, colour);
+        }
+    }
+    return x;
+}
+
 int switch_value(const char *value)
 {
     if (!value) {

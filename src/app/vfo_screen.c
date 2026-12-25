@@ -96,6 +96,7 @@
 #include "fm_radio.h"
 #include "scan.h"
 #include "scan_view.h"
+#include "scan_ident.h"
 #include "dual_watch.h"
 #include "contacts.h"
 #include "aprs.h"
@@ -189,6 +190,8 @@ static scan_t scan = {.swallow_key = UI_KEY_COUNT, .threshold = true}; // the sc
 static scan_view_t scan_page; // what the scan page shows (scan_view.h)
 static bool sweeping;             // the scan's radio sweep runs (scan_sweep()); else it checks a signal it found
 static codeplug_channel_t sweep_ch; // the VFO as the sweep receives: FM, receive only, no tones, narrow
+static bool identifying;   // the scan stands at a signal the sweep found: what is it (scan_ident.h)
+static bool stop_in_mode;  // it stopped at an identified one: received in the mode found, the VFO's kept until it ends
 static bool scan_stops;    // a signal stops the scan (EXTRA_OPTION_SCAN_STOPS); false: it sweeps on, the cursor picks one
 static int16_t scan_cursor; // the cursor's bin while it sweeps on (the knob moves it)
 static bool menu_down;      // MENU pressed while scanning: its release opens the scan page's menu, held: the cursor
@@ -291,6 +294,9 @@ unsigned vfo_screen_step(void)
 static void compute_radio_channel(void)
 {
     memcpy(&radio_ch, vfo(), sizeof(radio_ch)); // with the VFO's own power (0: the radio's), as vfo_power() shows
+    if (stop_in_mode) {
+        ident_screen_set_mode(&radio_ch, scan_ident_result());
+    }
     tx_target_apply(&radio_ch, &target);
 }
 
@@ -305,6 +311,11 @@ static const codeplug_channel_t *radio_channel(void)
         sweep_ch.flag4 = (uint8_t)((sweep_ch.flag4 | CODEPLUG_FLAG4_RX_ONLY) & ~FLAG4_BANDWIDTH_25K);
         sweep_ch.rx_tone = CODEPLUG_CSS_NONE;
         sweep_ch.tx_tone = CODEPLUG_CSS_NONE;
+        return &sweep_ch;
+    }
+    if (scan.active && identifying) {
+        memcpy(&sweep_ch, &radio_ch, sizeof(sweep_ch));
+        scan_ident_channel(&sweep_ch);
         return &sweep_ch;
     }
     return &radio_ch;
@@ -534,7 +545,7 @@ static void scan_range(uint32_t *low, uint32_t *high)
 
 static scan_kind_t scan_kind(void)
 {
-    return scan_kind_of(vfo()->mode);
+    return scan_kind_of(stop_in_mode ? radio_ch.mode : vfo()->mode);
 }
 
 static uint32_t scan_dwell(void)
@@ -560,6 +571,9 @@ static bool scan_skipped(uint32_t frequency)
    VFO: sweep_ch) and stops at a point over the noise (and the threshold). The VFO then goes there, on its own mode,
    and the scan checks it as a step (scan_tick(): a carrier, a sync, the pause); nothing there: the sweep goes on from
    the next point. A full channel change at each step only where there may be a signal. */
+static uint32_t sweep_near; // the signal the scan just looked at (0: none) and its dBm: radio_sweep_t.near
+static int16_t sweep_near_dbm;
+
 static void sweep_from(uint32_t frequency, int ahead)
 {
     uint32_t low;
@@ -585,7 +599,11 @@ static void sweep_from(uint32_t frequency, int ahead)
     sweep.bins = SCAN_VIEW_BINS;
     sweep.settle_ms = SWEEP_SETTLE_MS;
     sweep.direction = scan.direction;
-    sweep.trigger = scan_stops;
+    sweep.trigger = scan_stops || scan_ident_on();
+    sweep.peak = scan_ident_on();
+    sweep.near = sweep_near;
+    sweep.near_dbm = sweep_near_dbm;
+    sweep_near = 0;
     sweep.threshold_dbm = (int16_t)scan_threshold();
     if (step == RADIO_STEP_8K33) {
         index = (frequency >= low) ? (int32_t)(radio_8k33_number(frequency) - radio_8k33_number(low)) : 0;
@@ -595,6 +613,8 @@ static void sweep_from(uint32_t frequency, int ahead)
     index += ahead * scan.direction;
     index = (index < 0) ? (int32_t)(sweep.count - 1) : ((index >= (int32_t)sweep.count) ? 0 : index);
     sweeping = radio_sweep_start(&sweep, (uint32_t)index);
+    identifying = false;
+    stop_in_mode = false;
     sweep_paused = false;
 }
 
@@ -603,12 +623,20 @@ static void sweep_from(uint32_t frequency, int ahead)
 // left the VFO's frequency
 static void sweep_end(void)
 {
-    uint32_t at = radio_sweep_position();
+    uint32_t at = identifying ? scan_ident_frequency() : radio_sweep_position();
 
-    if (!sweeping) {
+    if (stop_in_mode) { // it ends on an identified signal: the VFO in its mode (not for the scan page's menu)
+        stop_in_mode = false;
+        if (scan_resume == 0) {
+            ident_screen_apply(vfo_screen_current(), scan_ident_result());
+        }
+        return;
+    }
+    if (!sweeping && !identifying) {
         return;
     }
     sweeping = false;
+    identifying = false;
     sweep_paused = false;
     radio_sweep_stop();
     if (scan_stops && (scan_resume == 0) && (at != 0) && codeplug_frequency_is_valid(at)) {
@@ -678,6 +706,7 @@ static void tune_cursor(void)
     }
 
     sweeping = false;
+    identifying = false;
     radio_sweep_stop();
     scan_stop(&scan);
     if (codeplug_frequency_is_valid(f)) {
@@ -688,7 +717,48 @@ static void tune_cursor(void)
 
 static bool sweeping_on(void)
 {
-    return scan.active && sweeping && !scan_stops;
+    return scan.active && (sweeping || identifying) && !scan_stops;
+}
+
+// The sweep on past the signal it stopped at: the points of its channel left out
+static void sweep_past(uint32_t frequency, int dbm)
+{
+    unsigned step = vfo_screen_step_of(vfo());
+
+    sweep_near = frequency;
+    sweep_near_dbm = (int16_t)dbm;
+    sweep_from(frequency, (step == RADIO_STEP_8K33) ? 1 : (int)((1250U + step - 1U) / step));
+}
+
+#define IDENTIFIED_DWELL_MS 1500 // on an identified signal: its receiver finds it again
+
+// What the signal at f is (scan_ident.h): stopping on signals the VFO goes there, else the sweep goes on
+static void identified(uint32_t f, int dbm, scan_ident_t what)
+{
+    if ((what != SCAN_IDENT_WANTED) || !scan_stops) {
+        sweep_past(f, dbm);
+        return;
+    }
+    sweeping = false;
+    identifying = false;
+    stop_in_mode = true;
+    vfo()->rx_freq = f;
+    changed();
+    compute_radio_channel(); // the mode found: scan_kind()
+    scan_moved(&scan, IDENTIFIED_DWELL_MS);
+}
+
+// A signal the scan identified, picked in its list: the menu left without scanning again
+void vfo_screen_take_found(uint32_t frequency, const ident_result_t *found)
+{
+    if (!codeplug_frequency_is_valid(frequency)) {
+        return;
+    }
+    scan_resume = 0;
+    set_rx_keeping_offset(vfo(), frequency);
+    ident_screen_apply(vfo_screen_current(), found);
+    changed();
+    vfo_screen_show();
 }
 
 // On the timer while scanning; true: redraw. The VFO is saved when the scan ends, not at each step
@@ -700,14 +770,40 @@ static bool scan_step(void)
     if (sweeping && sweep_paused) {
         return false;
     }
+    if (identifying) {
+        scan_ident_t what = scan_ident_poll();
+
+        if (scan.move_now) { // the knob: on
+            scan.move_now = false;
+            what = SCAN_IDENT_NO;
+        }
+        if (what == SCAN_IDENT_BUSY) {
+            return false;
+        }
+        identified(scan_ident_frequency(), scan_ident_dbm(), what);
+        return true;
+    }
     if (sweeping) {
+        int dbm;
         uint8_t signals[SCAN_VIEW_BINS];
         uint32_t passes = radio_sweep_read(signals, SCAN_VIEW_BINS);
 
         scan_view_sweep(&scan_page, signals, passes, vfo()->rx_freq, scan_threshold());
-        if (radio_sweep_found(&f)) {
+        if (radio_sweep_found(&f, &dbm)) {
             if (scan_skipped(f)) { // left out with *: on past it
                 sweep_from(f, 1);
+                return true;
+            }
+            if (scan_ident_on()) {
+                scan_ident_t what = scan_ident_known(f, dbm);
+
+                if (what == SCAN_IDENT_UNKNOWN) {
+                    sweeping = false;
+                    identifying = true;
+                    scan_ident_start(f, dbm);
+                } else {
+                    identified((what == SCAN_IDENT_WANTED) ? scan_ident_frequency() : f, dbm, what);
+                }
                 return true;
             }
             sweeping = false; // the VFO there, checked as a step
@@ -724,7 +820,12 @@ static bool scan_step(void)
     uint8_t peak = radio_scan_peak(&samples); // DMR / P25: read every few ms; else the last reading
 
     scan_view_reading(&scan_page, vfo()->rx_freq, (samples > 0) ? peak : radio_signal_raw(), vfo()->rx_freq);
-    sweep_from(vfo()->rx_freq, 1); // nothing more here: sweeping on from the next point
+    if (stop_in_mode) {
+        sweep_past(vfo()->rx_freq, scan_ident_dbm());
+    } else {
+        sweep_from(vfo()->rx_freq, 1); // nothing more here: sweeping on from the next point
+    }
+    scan_moved(&scan, scan_dwell()); // not paused any more
     if (!sweeping) {
         scan_stop(&scan);
     }
@@ -1226,7 +1327,16 @@ static const ui_custom_t menu_low = {menu_low_format, menu_low_change, menu_low_
 static const ui_custom_t menu_high = {menu_high_format, menu_high_change, menu_high_select, false};
 static const ui_custom_t menu_step = {menu_step_format, menu_step_change, NULL, false};
 
+static void menu_identify_select(void)
+{
+    ui_push(&pick_list_screen, (void *)&scan_ident_kinds_list);
+}
+
+static const ui_custom_t menu_identify = {scan_ident_kinds_format, NULL, menu_identify_select, false};
+
 static const ui_item_t scan_menu_items[] = {
+    {TEXT_IDENTIFY, ICONS_COUNT, UI_ITEM_CUSTOM, &menu_identify, NULL},
+    {TEXT_SCAN_FOUND, ICONS_COUNT, UI_ITEM_SCREEN, &pick_list_screen, (void *)&scan_ident_found_list},
     {TEXT_SCAN_STOP_ON_SIGNAL, ICONS_COUNT, UI_ITEM_CUSTOM, &menu_stops, NULL},
     {TEXT_SCAN_MODE, ICONS_COUNT, UI_ITEM_CHOICE, &options_scan_mode, NULL},
     {TEXT_SCAN_DELAY, ICONS_COUNT, UI_ITEM_NUMBER, &options_scan_delay, NULL},
@@ -1280,6 +1390,13 @@ static bool handle_event(const ui_event_t *ev)
                 ((ev->key == UI_KEY_UP) || (ev->key == UI_KEY_DOWN))) {
                 if ((ev->type == UI_EVENT_KEY_PRESS) || (ev->type == UI_EVENT_KEY_REPEAT)) {
                     scan_threshold_step((ev->key == UI_KEY_UP) ? 1 : -1);
+                }
+                return true;
+            }
+            if (scan.active && identifying && horizontal && (ev->modifiers == 0)) { // on, not waiting for what it is
+                if (ev->type == UI_EVENT_KEY_PRESS) {
+                    scan.direction = (int8_t)((ev->key == UI_KEY_RIGHT) ? 1 : -1);
+                    sweep_past(scan_ident_frequency(), scan_ident_dbm());
                 }
                 return true;
             }
@@ -1425,12 +1542,13 @@ static bool handle(const ui_event_t *ev)
         scan_stop(&scan);
         sweep_end();
         digit_entry_stop(&entry);
+        compute_radio_channel(); // the scan may have left the VFO in another mode
         snprintf(name, sizeof(name), "VFO %c", (vfo_screen_current() == 0) ? 'A' : 'B');
         tx_screen_open("VFO", name, &radio_ch);
         return false;
     }
     redraw = handle_event(ev);
-    if (sweeping && !scan.active) { // a key stopped the scan while it swept
+    if ((sweeping || identifying || stop_in_mode) && !scan.active) { // a key stopped the scan while it swept
         sweep_end();
         redraw = true;
     }
@@ -1573,20 +1691,21 @@ static void draw_scan_page(const codeplug_channel_t *v)
     format_mhz_short(high, high_text, sizeof(high_text));
     snprintf(range, sizeof(range), "%s - %s", low_text, high_text);
     scan_card_fill(&scan, &card, state, sizeof(state)); // its title: the state, in the header after the VFO
-    if (sweep_paused) {
-        snprintf(state, sizeof(state), "%s", text(TEXT_SCAN_PAUSED));
+    if (sweep_paused || identifying) {
+        snprintf(state, sizeof(state), "%s", text(identifying ? TEXT_IDENTIFYING : TEXT_SCAN_PAUSED));
     }
     snprintf(name, sizeof(name), "VFO %c  %s", (vfo_screen_current() == 0) ? 'A' : 'B', state);
     page.left = name;
     page.right = range;
     page.threshold = scan_threshold();
+    page.identified = scan_ident_on() ? scan_ident_row : NULL;
     if (fb_window_rows(0, 1) && !sweep_paused) { // the frame's first strip: the sweep's place for all of it
         sweep_at = radio_sweep_position();
     }
     if (sweeping_on()) { // the cursor where the knob put it
         page.cursor = cursor_frequency();
     } else if (sweeping || !scan_on_signal(&scan)) { // stopping on signals: the cursor goes with the sweep (or checks)
-        page.cursor = (sweeping && (sweep_at != 0)) ? sweep_at : v->rx_freq;
+        page.cursor = identifying ? scan_ident_frequency() : ((sweeping && (sweep_at != 0)) ? sweep_at : v->rx_freq);
     } else { // standing on a signal: the stop
         page.cursor = v->rx_freq;
         page.stop = v->rx_freq;
@@ -1675,7 +1794,7 @@ static void draw(void)
     }
     draw_status_bar(v);
     if (scan_card_shown(&scan)) {
-        draw_scan_page(v);
+        draw_scan_page(stop_in_mode ? &radio_ch : v); // stopped at an identified signal: in its mode
         return;
     }
 

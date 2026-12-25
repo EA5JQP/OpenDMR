@@ -42,6 +42,7 @@
 #include "settings.h"
 #include "channel_screen.h"
 #include "vfo_screen.h"
+#include "scan_ident.h"
 #include "channel_grid.h"
 #include "channel_value.h"
 #include "menus.h"
@@ -175,6 +176,14 @@ static void state_channel(cli_out_t *out)
         cli_put(out, "tx", "%lu", (unsigned long)v->tx_freq);
         cli_put(out, "mode", "%s", codeplug_mode_name(v->mode));
         cli_put(out, "scan", "%s", SCAN_STATES[vfo_screen_scanning()]);
+
+        uint32_t frequency; // the last signal the scan identified
+        int dbm;
+        char what[40];
+
+        if (scan_ident_row(0, &frequency, what, sizeof(what), &dbm)) {
+            cli_put(out, "scan_found", "%lu %d %s", (unsigned long)frequency, dbm, what);
+        }
     } else {
         codeplug_channel_t c;
         int number = channel_screen_channel;

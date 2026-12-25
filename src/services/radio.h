@@ -204,11 +204,24 @@ typedef struct {
     int8_t direction; // 1 up, -1 down
     bool trigger;
     int16_t threshold_dbm;
+    bool peak; // trigger: on the signal's strongest point (the middle of those 3 dB under it), not on its first one;
+               // the sides of a stronger signal ahead (radio_sweep_is_side()) are not signals
+    uint32_t near;    // with peak: a signal just looked at (0: none), its sides are not signals either
+    int16_t near_dbm;
 } radio_sweep_t;
+
+// A reading db_under dB under a signal apart from it (10 Hz): only that signal's side (a transmitter a few metres away,
+// measured: 23 dB down at 12.5 kHz, 38 at 20, 50 at 25, 60 from 30 to over 100)
+static inline bool radio_sweep_is_side(uint32_t apart, int db_under)
+{
+    return (apart <= 10000U) &&
+           (db_under >= ((apart <= 1500U) ? 15 : ((apart <= 3000U) ? 25 : ((apart <= 5000U) ? 35 : 40))));
+}
+
 bool radio_sweep_start(const radio_sweep_t *sweep, uint32_t from); // the same row again: its readings kept
 void radio_sweep_stop(void);
 uint32_t radio_sweep_read(uint8_t *out, uint16_t count); // the bins; returns the passes done
-bool radio_sweep_found(uint32_t *frequency);             // once: the trigger stopped it at frequency
+bool radio_sweep_found(uint32_t *frequency, int *dbm);   // once: the trigger stopped it at frequency, its signal
 uint32_t radio_sweep_position(void);                     // the frequency tuned now
 uint32_t radio_sweep_peak(uint16_t bin); // where a bin's reading was (its strongest point); 0: none yet
 
