@@ -140,8 +140,8 @@ def main():
     array('bitmap', 'FLASH_CONST', bitmap)
     if ext:
         array('bitmap_ext', 'FWDATA_CONST', ext)  # in the data flash: read with fwdata_read(), never by the CPU
-    def table(name, range_first, table_glyphs):
-        out.append('static const font_glyph_t %s[] FLASH_CONST = {\n' % name)
+    def table(name, range_first, table_glyphs, section='FLASH_CONST'):
+        out.append('static const font_glyph_t %s[] %s = {\n' % (name, section))
         for code, (w, h, xo, yo, adv, off, in_ext) in zip(range(range_first, range_first + len(table_glyphs)),
                                                            table_glyphs):
             printable = (0x20 < code < 0x7F) or (0xA0 <= code <= 0x17F) or (0x400 <= code <= 0x491)
@@ -151,11 +151,11 @@ def main():
 
     table('glyphs', first, glyphs)
     if more:
-        table('glyphs_more', more_first, more)
+        table('glyphs_more', more_first, more, 'FWDATA_CONST')  # the data flash too: read with fwdata_read()
     out.append('const font_t %s FLASH_CONST = { %d, %d, 0x%04X, %d, glyphs, bitmap, %s, 0x%04X, %d, %s };\n'
                % (args.name, ascent + descent, ascent, first, last - first + 1,
                   '(uint32_t)bitmap_ext' if ext else '0', more_first if more else 0, len(more),
-                  'glyphs_more' if more else '0'))
+                  '(uint32_t)glyphs_more' if more else '0'))
 
     os.makedirs(OUT_DIR, exist_ok=True)
     file_name = args.out_file or (args.name[5:] if args.name.startswith('font_') else args.name)

@@ -1361,7 +1361,7 @@ static const font_glyph_t glyphs[] FLASH_CONST = {
 	{ 5, 13, 0, 3, 4, FONT_GLYPH_EXT | 13421 }, // ſ
 };
 
-static const font_glyph_t glyphs_more[] FLASH_CONST = {
+static const font_glyph_t glyphs_more[] FWDATA_CONST = {
 	{ 8, 16, 0, 0, 8, FONT_GLYPH_EXT | 13460 }, // Ѐ
 	{ 8, 15, 0, 1, 8, FONT_GLYPH_EXT | 13524 }, // Ё
 	{ 11, 12, 0, 4, 11, FONT_GLYPH_EXT | 13584 }, // Ђ
@@ -1510,4 +1510,4 @@ static const font_glyph_t glyphs_more[] FLASH_CONST = {
 	{ 7, 12, 0, 4, 7, FONT_GLYPH_EXT | 19229 }, // ґ
 };
 
-const font_t font_roboto17 FLASH_CONST = { 21, 16, 0x0020, 352, glyphs, bitmap, (uint32_t)bitmap_ext, 0x0400, 146, glyphs_more };
+const font_t font_roboto17 FLASH_CONST = { 21, 16, 0x0020, 352, glyphs, bitmap, (uint32_t)bitmap_ext, 0x0400, 146, (uint32_t)glyphs_more };

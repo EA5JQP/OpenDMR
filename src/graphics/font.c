@@ -71,14 +71,18 @@ uint32_t font_utf8_next(const char **text)
     return code;
 }
 
-static const font_glyph_t *get_glyph(const font_t *font, uint32_t code)
+// A glyph of the font: in its table in the program flash, or (the second range) read from the data flash into *copy
+static const font_glyph_t *get_glyph(const font_t *font, uint32_t code, font_glyph_t *copy)
 {
     const font_glyph_t *glyph;
 
     if ((code >= font->first) && (code < (font->first + font->count))) {
         glyph = &font->glyphs[code - font->first];
     } else if ((code >= font->more_first) && (code < (font->more_first + font->more_count))) {
-        glyph = &font->more[code - font->more_first];
+        if (!fwdata_read(font->more + ((code - font->more_first) * sizeof(*copy)), copy, sizeof(*copy))) {
+            return NULL;
+        }
+        glyph = copy;
     } else {
         return NULL;
     }
@@ -93,8 +97,9 @@ static const font_glyph_t *get_glyph(const font_t *font, uint32_t code)
 bool font_has_char(const font_t *font, uint32_t code)
 {
     font_cjk_glyph_t ext;
+    font_glyph_t copy;
 
-    return ((get_glyph(font, code) != NULL) || ((code >= 0x80) && font_cjk_get_glyph(code, font->ascent, &ext)));
+    return ((get_glyph(font, code, &copy) != NULL) || ((code >= 0x80) && font_cjk_get_glyph(code, font->ascent, &ext)));
 }
 
 bool font_has_text(const font_t *font, const char *text)
@@ -115,9 +120,10 @@ bool font_has_text_sized(const font_t *font, const char *text)
 {
     uint32_t code;
     font_cjk_glyph_t ext;
+    font_glyph_t copy;
 
     while ((code = font_utf8_next(&text)) != 0) {
-        if (get_glyph(font, code) != NULL) {
+        if (get_glyph(font, code, &copy) != NULL) {
             continue;
         }
         if ((code < 0x80) || !font_cjk_get_glyph(code, font->ascent, &ext) || ((ext.advance + 2) < font->ascent)) {
@@ -130,7 +136,8 @@ bool font_has_text_sized(const font_t *font, const char *text)
 // Advance of a character: from the font, else from the Chinese font in the SPI flash; 0 when neither has it
 static int32_t char_advance(const font_t *font, uint32_t code)
 {
-    const font_glyph_t *glyph = get_glyph(font, code);
+    font_glyph_t copy;
+    const font_glyph_t *glyph = get_glyph(font, code, &copy);
     font_cjk_glyph_t ext;
 
     if (glyph) {
@@ -171,7 +178,8 @@ static uint32_t char_key(int32_t x, int32_t y, uint32_t glyph, const font_t *fon
 
 int32_t RAM_CODE font_draw_char(int32_t x, int32_t y, uint32_t code, const font_t *font, uint16_t colour)
 {
-    const font_glyph_t *glyph = get_glyph(font, code);
+    font_glyph_t copy;
+    const font_glyph_t *glyph = get_glyph(font, code, &copy);
 
     fb_set_solid_levels((font->line_height < SOLID_BELOW_LINE_HEIGHT) && (font != &font_atkinson15));
 
