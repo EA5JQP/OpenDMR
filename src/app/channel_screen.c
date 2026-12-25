@@ -150,6 +150,15 @@ static struct {
 
 static scan_t scan = {.swallow_key = UI_KEY_COUNT};
 
+/* The priority channel (#548, Radio options; scan_zones.c): a scan of a zone that has it steps there every
+   PRIORITY_EVERY_MS between two channels (as the scanners' priority), then on to the channel it would have gone to.
+   A signal there pauses the scan as anywhere. While the scan stands on another one's signal it is not looked at */
+#define PRIORITY_EVERY_MS 2000
+
+static int priority_at = -1;   // its position in the zone; -1: none (not set, not in this zone)
+static int priority_back = -1; // on it for a look: where the scan goes after
+static uint32_t priority_ms;   // last looked at
+
 static int zone_size(void)
 {
     return (zone.index >= 0) ? zone.channel_count : codeplug_channel_count();
@@ -501,7 +510,40 @@ static void scan_begin(int direction)
         position = at; // starts on a channel it scans
         load();
     }
+    priority_at = -1;
+    priority_back = -1;
+    priority_ms = systime_get_ms();
+    for (int i = 0, number = scan_priority_channel(); (number != 0) && (i < zone_size()); i++) {
+        if ((zone_channel(i) == number) && !scan_skipped(i)) {
+            priority_at = i;
+            break;
+        }
+    }
     scan_start(&scan, scan_dwell(), direction);
+}
+
+// Where the scan goes from a channel without a signal: the priority channel when its time came, else at (-1: none)
+static int priority_step(int at)
+{
+    uint32_t now = systime_get_ms();
+
+    if (priority_back >= 0) { // back from a look
+        at = priority_back;
+        priority_back = -1;
+        return scan_skipped(at) ? scan_next() : at;
+    }
+    if ((priority_at < 0) || (at < 0) || (at == priority_at) || (position == priority_at)) {
+        if ((at == priority_at) || (position == priority_at)) {
+            priority_ms = now; // passed it anyway
+        }
+        return at;
+    }
+    if ((now - priority_ms) < PRIORITY_EVERY_MS) {
+        return at;
+    }
+    priority_ms = now;
+    priority_back = at;
+    return priority_at;
 }
 
 // On the timer while scanning; true: redraw
@@ -513,7 +555,7 @@ static bool scan_step(void)
     if (!scan_tick(&scan, scan_kind())) {
         return was_active && !scan.active; // stopped (stop mode)
     }
-    at = scan_next();
+    at = priority_step(scan_next());
     if (at < 0) {
         scan_stop(&scan);
         return true;
