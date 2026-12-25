@@ -68,10 +68,6 @@ void tetra_mac_init(tetra_mac *m)
 
 void tetra_mac_cell(tetra_mac *m, uint16_t main_carrier, uint16_t bs_service)
 {
-    if (m->dmo) { // a cell after direct mode
-        m->dmo = false;
-        memset(&m->call, 0, sizeof(m->call));
-    }
     m->main_carrier = main_carrier;
     m->aie = (bs_service & 0x002) != 0; // 18.5.2.1: air interface encryption service
     m->aie_known = true;
@@ -480,7 +476,14 @@ static void dm_message(tetra_mac *m, const uint8_t *b, int n, int at, uint32_t n
     at += 5;
     tetra_call_t *c = &m->call;
     if ((msg == DM_SETUP) || (msg == DM_CONNECT_ACK) || (msg == DM_OCCUPIED)) {
-        // 21 bits of message dependent elements, then the DM-SDU: the end-to-end encryption flag first
+        // 21 bits of message dependent elements, the circuit mode type (4) from the 12th on, then the DM-SDU: the
+        // end-to-end encryption flag first
+        m->dm_mni = mni;
+        if (bits(b, n, at + 11, 4) != 0) { // data (or a proprietary codec's speech): not followed, as on a cell
+            memset(c, 0, sizeof(*c));
+            c->carrier = TETRA_CARRIER_SAME;
+            return;
+        }
         if (!c->active || (c->talker != src) || (c->called != dst)) {
             memset(c, 0, sizeof(*c));
             m->stats.setups++;
@@ -493,7 +496,6 @@ static void dm_message(tetra_mac *m, const uint8_t *b, int n, int at, uint32_t n
         c->tn_mask = 0x0F; // the traffic in any slot the transmitter sends a normal burst in
         c->encrypted = bits(b, n, at + 21, 1) != 0;
         c->last_heard = now;
-        m->dm_mni = mni;
         m->dm_dcc = ((mni & 0x3F) << 24) | src;
         m->stats.cmce++;
     } else if (((msg == DM_TX_CEASED) || (msg == DM_RELEASE)) && c->active && (c->talker == src)) {

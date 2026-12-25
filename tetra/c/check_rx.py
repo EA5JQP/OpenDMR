@@ -3,7 +3,8 @@ the cell's SYNC and SYSINFO decoded from a clean signal, at 15 dB SNR, inverted,
 signal is gone for 3 s; a group call (tetra_mac.c, tetra_codec.c): found from its set-up, its speech frames decoded
 bit for bit, its talker and its release; at 12 dB; end-to-end encrypted (nothing decoded); found by its speech alone
 (late entry); on a cell that offers air interface encryption, only a call known to be clear; the same for direct mode
-calls (tetra_dmo_tx.py). Built with the PC's gcc (GCC=... for another one), nothing written in the tree.
+calls (tetra_dmo_tx.py), a data call (nothing decoded), and a cell's call after a direct mode one. Built with the PC's
+gcc (GCC=... for another one), nothing written in the tree.
 
   python tetra/c/check_rx.py
 
@@ -139,21 +140,23 @@ def direct(exe, env, tmp):
              ('dmo 3 kHz', ['--snr', '15'], 3000, 1, clear, 0.95),
              ('dmo late', ['--late'], 0, 1, clear, 'tail'),
              ('dmo e2e', ['--e2e'], 0, 1, enc, 0),
+             ('dmo data', ['--data'], 0, 1, '', 0),
              ('dmo aie', ['--aie'], 0, 1, 'id 0 to 0 from 0, timeslots 0x0, found by its speech, encrypted\n', 0))
-    bad = 0
-    for name, opts, off, sign, want_call, want_frames in cases:
-        raw, sent_path, got_path = (os.path.join(tmp, 'dm' + x) for x in ('.raw', '.sent', '.got'))
+
+    def one(case):
+        name, opts, off, sign, want_call, want_frames = case
+        raw, sent_path, got_path = (os.path.join(tmp, name.replace(' ', '_') + x) for x in ('.raw', '.sent', '.got'))
         subprocess.run([sys.executable, '-B', DMO_TX, 'disc', raw, '--call-frames', str(CALL_FRAMES), '--frames-out',
                         sent_path, *opts], check=True, capture_output=True)
         x = np.fromfile(raw, '<i2').astype(np.int32) * sign + int(1.49 * off)
         np.clip(x, -32768, 32767).astype('<i2').tofile(raw)
-        out, got = run(exe, env, raw, '256', os.path.join(tmp, 'dm.pcm'), got_path)
+        out, got = run(exe, env, raw, '256', os.path.splitext(raw)[0] + '.pcm', got_path)
         sent = np.fromfile(sent_path, np.uint8).reshape(-1, 274)
         dec = np.fromfile(got_path, np.uint8).reshape(-1, 274)
         wrong = []
         if got.get('dmo') != 1:
             wrong.append('not seen as direct mode')
-        if not re.search(r'call at [\d.]+ s: ' + re.escape(want_call), out):
+        if not re.search(r'call at [\d.]+ s: ' + re.escape(want_call), out) if want_call else 'call at' in out:
             wrong.append('the call')
         if want_frames == 'all':
             if not np.array_equal(dec, sent):
@@ -166,9 +169,26 @@ def direct(exe, env, tmp):
                 wrong.append('frames (%d of %d slots)' % (len(dec), len(sent)))
         elif len(dec):
             wrong.append('%d slots decoded' % len(dec))
-        print('%-10s %s' % (name, 'ok' if not wrong else 'WRONG ' + ', '.join(wrong)))
-        print('    ' + out.strip().splitlines()[-1])
-        bad += bool(wrong)
+        return name, out, wrong
+
+    bad = 0
+    with ThreadPoolExecutor(4) as pool:
+        for name, out, wrong in pool.map(one, cases):
+            print('%-10s %s' % (name, 'ok' if not wrong else 'WRONG ' + ', '.join(wrong)))
+            print('    ' + out.strip().splitlines()[-1])
+            bad += bool(wrong)
+    # a cell's call (calls()) on the same frequency after a direct mode one: both decoded
+    raw, got_path = (os.path.join(tmp, 'both' + x) for x in ('.raw', '.got'))
+    for path, parts in ((raw, ('dmo.raw', 'call.raw')), (raw + '.sent', ('dmo.sent', 'call.sent'))):
+        with open(path, 'wb') as f:
+            for part in parts:
+                with open(os.path.join(tmp, part), 'rb') as g:
+                    f.write(g.read())
+    out, got = run(exe, env, raw, '256', os.path.join(tmp, 'both.pcm'), got_path)
+    good = np.array_equal(np.fromfile(got_path, np.uint8), np.fromfile(raw + '.sent', np.uint8)) and got.get('dmo') == 0
+    print('%-10s %s' % ('dmo, cell', 'ok' if good else 'WRONG frames'))
+    print('    ' + out.strip().splitlines()[-1])
+    bad += not good
     return bad
 
 

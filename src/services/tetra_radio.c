@@ -144,6 +144,9 @@ static void rx_init(void)
 // after each chunk: the cell to the MAC, the call's timeslots to the receiver, the playback with the call
 static void follow_call(void)
 {
+    if (mac.dmo && !phy.cell.dmo) {
+        tetra_mac_init(&mac); // a cell after direct mode: nothing of it kept, its encryption not known yet
+    }
     if (phy.cell.sysinfo_valid) {
         tetra_mac_cell(&mac, phy.cell.main_carrier, phy.cell.bs_service);
     }

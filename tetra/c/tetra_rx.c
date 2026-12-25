@@ -102,6 +102,9 @@ int main(int argc, char **argv)
             had_sysinfo = true;
             printf("sysinfo at %.3f s\n", samples / 38400.0);
         }
+        if (mac.dmo && !phy.cell.dmo) {
+            tetra_mac_init(&mac); // a cell after direct mode: nothing of it kept, its encryption not known yet
+        }
         if (phy.cell.sysinfo_valid) {
             tetra_mac_cell(&mac, phy.cell.main_carrier, phy.cell.bs_service);
         }

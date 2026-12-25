@@ -7,7 +7,7 @@ carrier off between the bursts.
                                                              recording)
   py tetra/py/tetra_dmo_tx.py pluto --freq HZ [--atten DB] (an ADALM-Pluto, the call over and over until Ctrl-C;
                                                              needs pyadi-iio)
-  ... [--speech FILE] [--call-frames N] [--e2e] [--aie] [--late] [--frames-out FILE] [--pause S]
+  ... [--speech FILE] [--call-frames N] [--e2e] [--aie] [--late] [--data] [--frames-out FILE] [--pause S]
 
 Transmit only where you are licensed to: the Pluto's frequency is kept to 430 - 440 MHz. By cable put 30 dB or more
 between the Pluto and the radio."""
@@ -61,13 +61,15 @@ def pad(b, n):
     return b + ([1] + [0] * (n - len(b) - 1) if len(b) < n else [])
 
 
-def sch_h(message, countdown, e2e):
-    """table 22, then DM-SETUP / DM-OCCUPIED (tables 31, 36) or DM-TX CEASED (table 38)"""
+def sch_h(message, countdown, e2e, circuit=0):
+    """table 22, then DM-SETUP / DM-OCCUPIED (tables 31, 36; circuit: the circuit mode type, 0 speech) or
+    DM-TX CEASED (table 38)"""
     if message == DM_TX_CEASED:
         dependent = L.bits_of(10, 6) + [0, 0, 0, 0, 0] + L.bits_of(0, 2)
         sdu = L.bits_of(0, 4)
     else:
-        dependent = [1, 0, 0] + L.bits_of(1, 3) + [0, 0, 0] + [0, 0] + L.bits_of(0, 4) + [0] * 4 + L.bits_of(0, 2)
+        dependent = [1, 0, 0] + L.bits_of(1, 3) + [0, 0, 0] + [0, 0] + L.bits_of(circuit, 4) + [0] * 4
+        dependent += L.bits_of(0, 2)
         sdu = [e2e, 1, 0, 0, 0]
     b = [0] * 10 + [1, 0] + L.bits_of(countdown, 2) + addresses(message, dependent, sdu)
     return pad(b, 124)
@@ -81,11 +83,11 @@ def stch(message, countdown, stolen_second):
     return pad(b, 124)
 
 
-def dsb(tn, fn, message, countdown, e2e=0, aie=0):
+def dsb(tn, fn, message, countdown, e2e=0, aie=0, circuit=0):
     """table 16: the synchronization burst, 470 bits; SCH/S and SCH/H not scrambled"""
     zero = [0] * 30
     b = P3 + [0, 0] + L.F_CORR + L.bsch_block(sch_s(tn, fn, aie)) + L.Y_TRAIN
-    b += L.schhd_block(sch_h(message, countdown, e2e), zero) + [0, 0]
+    b += L.schhd_block(sch_h(message, countdown, e2e, circuit), zero) + [0, 0]
     assert len(b) == 470
     L.phase_adjust(b, 7, 8, 126)
     return b
@@ -99,14 +101,14 @@ def dnb(bkn1, bkn2, two=False):
     return b
 
 
-def call(frames, e2e=0, aie=0, late=False, log_frames=None):
+def call(frames, e2e=0, aie=0, late=False, log_frames=None, circuit=0):
     """the call's slots in order (None: nothing sent): the set-up over 2 frames (none: late), the speech while frames
     last, DM-TX CEASED in 2 frames"""
     key = dcc((MCC << 14) | MNC, SOURCE)
     slots = []
     if not late:
         for f, countdown in ((16, 1), (17, 0)):
-            slots += [dsb(tn, f, DM_SETUP, countdown, e2e, aie) for tn in range(4)]
+            slots += [dsb(tn, f, DM_SETUP, countdown, e2e, aie, circuit) for tn in range(4)]
     fn = 18
     fi = 0
     ceased = 0
@@ -114,8 +116,8 @@ def call(frames, e2e=0, aie=0, late=False, log_frames=None):
         frame = [None] * 4
         if fn == 18:
             msg = DM_OCCUPIED if fi < len(frames) else DM_TX_CEASED
-            frame[0] = dsb(0, fn, msg, 0, e2e, aie)
-            frame[2] = dsb(2, fn, msg, 0, e2e, aie)
+            frame[0] = dsb(0, fn, msg, 0, e2e, aie, circuit)
+            frame[2] = dsb(2, fn, msg, 0, e2e, aie, circuit)
         elif fi < len(frames):
             a, b = frames[fi], frames[fi + 1] if fi + 1 < len(frames) else [0] * 137
             if log_frames is not None:
@@ -124,7 +126,7 @@ def call(frames, e2e=0, aie=0, late=False, log_frames=None):
             blk = L.tch_s_block(a, b, key)
             frame[0] = dnb(blk[:216], blk[216:])
             if fn in (6, 12):
-                frame[2] = dsb(2, fn, DM_OCCUPIED, 0, e2e, aie)
+                frame[2] = dsb(2, fn, DM_OCCUPIED, 0, e2e, aie, circuit)
         else:
             frame[0] = dnb(L.schhd_block(stch(DM_TX_CEASED, 1 - ceased, True), key),
                            L.schhd_block(stch(DM_TX_CEASED, 1 - ceased, False), key), two=True)
@@ -198,6 +200,7 @@ def main():
     ap.add_argument('--call-frames', type=int, default=160)
     ap.add_argument('--e2e', action='store_true', help='end-to-end encrypted, as the call says')
     ap.add_argument('--aie', action='store_true', help='air interface encryption, as the synchronization bursts say')
+    ap.add_argument('--data', action='store_true', help='signalled as a data call (TCH/7.2), its slots all the same')
     ap.add_argument('--late', action='store_true', help='no set-up: the call found by its occupation')
     ap.add_argument('--frames-out', default=None, help='the speech frames sent (as tetra_tx.py)')
     ap.add_argument('--pause', type=float, default=2.0, help='silence before and after the call, seconds')
@@ -207,7 +210,7 @@ def main():
     ap.add_argument('--uri', default='usb:')
     a = ap.parse_args()
     sent = []
-    slots = call(speech_frames(a.speech, a.call_frames), int(a.e2e), int(a.aie), a.late, sent)
+    slots = call(speech_frames(a.speech, a.call_frames), int(a.e2e), int(a.aie), a.late, sent, int(a.data))
     if a.frames_out:
         np.array([fa + fb for fa, fb in sent], np.uint8).tofile(a.frames_out)
     pause = int(a.pause * SYM_RATE / SLOT_SYMS)

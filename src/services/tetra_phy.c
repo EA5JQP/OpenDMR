@@ -58,8 +58,8 @@
  *
  * Direct mode (EN 300 396-2 9.4.3): the bursts have 235 symbols (the rest of the slot silent: noise here, kept out of
  * the equaliser), a 12 bit preamble and no q sequences; a synchronization burst can be in any slot, so none is due;
- * SCH/S and SCH/H with the colour code all zeros, the others with the caller's colour code. A normal burst with training sequence 2 holds
- * STCH blocks, given to on_signal().
+ * SCH/S and SCH/H with the colour code all zeros, the others with the caller's colour code. A normal burst with training
+ * sequence 2 holds STCH blocks, given to on_signal().
  */
 
 #include <string.h>
@@ -73,7 +73,7 @@
 #define HUNT_R2    400               // the y sequence's correlation hunting, at least (r^2, permille) ...
 #define COARSE_R2  300               // ... every other sample this, then that on it and either side
 #define TRAIN_R2   360               // a locked burst's known symbols, at least
-#define DM_TRAIN_R2 300               // direct mode's normal bursts: fewer known symbols (17), so lower
+#define DM_TRAIN_R2 300              // direct mode's normal bursts: fewer known symbols (17), so lower
 #define FOUND_R2   300               // a hunt's find: all the synchronization burst's known symbols (70), at least
 // the y sequence's 19 phase changes (/ 64) spread at least so much (19^2 x their variance; measured 2026-12-23: a
 // cell's some 2^23 - 2^24, at -117 dBm too, noise the same; an unmodulated carrier's 0 - 2^20 by its level): a few
