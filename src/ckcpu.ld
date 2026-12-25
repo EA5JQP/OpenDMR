@@ -59,6 +59,19 @@ SECTIONS
 		__etext = . ;
     } > MEM0
 
+    /* First in the RAM: its vector table is aligned to 1 KB (startup/crt0.S), after .data that left a gap of up to
+       1 KB, which grew with newlib's data (a GNU newlib has 776 bytes more of it than the Xuantie one) */
+    .text_in_ram : {
+		. = ALIGN(0x4) ;
+		__text_in_ram_start = . ;
+		*crt0.o(.exp_table)
+		*/startup/*(.text*)
+		*/freertos/*(.text*)
+		*(.staticcode*)
+		. = ALIGN(0x4) ;
+		__text_in_ram_end = . ;
+    } > MEM1 AT> MEM0
+
     .data : {
 		. = ALIGN(0x4) ;
 		__sdata = . ;
@@ -86,17 +99,6 @@ SECTIONS
 		. = ALIGN(0x4) ;
 		__erodata = . ;
     } > MEM0
-
-    .text_in_ram : {
-		. = ALIGN(0x4) ;
-		__text_in_ram_start = . ;
-		*crt0.o(.exp_table)
-		*/startup/*(.text*)
-		*/freertos/*(.text*)
-		*(.staticcode*)
-		. = ALIGN(0x4) ;
-		__text_in_ram_end = . ;
-    } > MEM1 AT> MEM0
 
 	.bss : {
 		. = ALIGN(0x4) ;
@@ -248,6 +250,7 @@ SECTIONS
 	__p25_flash_start = LOADADDR(.p25_overlay);
 	__m17_flash_start = LOADADDR(.m17_overlay);
 	__text_in_ram_load = LOADADDR(.text_in_ram);
+	__data_load = LOADADDR(.data);
 
 	/* the start stack is at _estartstack, not a section */
 	/DISCARD/ : { *(.startstack.sec) *(.fstack.sec) *(.dahua_entry) }
