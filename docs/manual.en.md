@@ -1102,7 +1102,8 @@ SK1 + 3) and **APRS options**, these settings.
 
 - Mode: Off / Manual (SK1 + 3 sends one) / PTT (after each transmission) / Auto (on the interval, with decay) /
   Smart (SmartBeaconing);
-- Location: the fixed location of the channel's APRS configuration, or the GPS;
+- Location: the fixed location of the channel's APRS configuration, or the GPS (then the beacon also carries the speed
+  and course while moving, and the height, `/A=` in feet, unless the configuration has a fixed position or an ambiguity);
 - Interval, Decay, Compress; for Smart: Slow / Fast Rate, Low / Hi Speed, Turn Angle / Slope / Time.
 - SK1 + 1 switches APRS on / off at any time. Beacons are sent as AFSK (1200 baud) in FM.
 - A bubble in the middle of the screen, over any screen, shows the beacon: a manual one (SK1 + 3, the menu's Send

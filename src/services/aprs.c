@@ -324,6 +324,24 @@ static bool qsy_text(char *out, size_t size)
     return true;
 }
 
+// The GPS's height as APRS 1.0.1 puts it into the comment ("/A=001234", feet), with the position from the GPS and sent
+// whole (#761); else empty. After the QSY text, which must be first
+static void altitude_text(char *out, size_t size)
+{
+    const codeplug_aprs_config_t *c = &aprs.config;
+    gps_data_t g;
+
+    out[0] = 0;
+    if (!(aprs.s.state & STATE_LOCATION_FROM_GPS) || (c->flags & 0x02) || (((c->flags >> 4) & 0x07) != 0) ||
+        !gps_has_fix()) {
+        return;
+    }
+    gps_read(&g);
+    if (g.has_height) {
+        snprintf(out, size, "/A=%06ld", lround(g.height_m / 0.3048));
+    }
+}
+
 static void put_payload(const char *lat, const char *lon, const char *course_speed)
 {
     const codeplug_aprs_config_t *c = &aprs.config;
@@ -332,6 +350,7 @@ static void put_payload(const char *lat, const char *lon, const char *course_spe
     uint8_t symbol = (uint8_t)(c->icon_index + '!');
     uint8_t table = (c->icon_table == 0) ? '/' : '\\';
     char comment[sizeof(c->comment) + 1];
+    char altitude[16];
 
     put_char('!', true);
     if (aprs.s.state & STATE_COMPRESSED) {
@@ -357,11 +376,13 @@ static void put_payload(const char *lat, const char *lon, const char *course_spe
             comment[i] = 0;
         }
     }
+    altitude_text(altitude, sizeof(altitude));
     if (has_qsy) {
         put_string(qsy);
-        if (comment[0] != 0) {
-            put_char(' ', true);
-        }
+    }
+    put_string(altitude);
+    if ((has_qsy || (altitude[0] != 0)) && (comment[0] != 0)) {
+        put_char(' ', true);
     }
     put_string(comment);
 }
