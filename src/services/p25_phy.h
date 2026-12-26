@@ -94,6 +94,10 @@ extern volatile uint32_t p25_phy_tx_underrun; // blocks sent as zeros, the strea
 // waits for the RF): the RF on the channel's Tx frequency (low_power: 50 mW, else the channel's power), the first
 // blocks from the FIFO into the send RAM, the modem sending; -1 if the physical layer is busy. p25_phy_tx_end(): the
 // modem as it was, back to receive.
+// GMSK (D-STAR) instead of the modem's 4FSK for the next transmission: after p25_phy_tx_reset(), before the begin
+void p25_phy_tx_gmsk(uint32_t deviation);
+void p25_phy_tx_tick(void); // the FreeRTOS tick hook (systime.c)
+extern volatile uint32_t p25_phy_tx_late;
 void p25_phy_tx_reset(void); // the FIFO emptied, the counters zeroed
 void p25_phy_tx_put(const uint8_t *dibits, int n);
 uint32_t p25_phy_tx_level(void); // dibits in the FIFO

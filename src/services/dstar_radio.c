@@ -42,8 +42,8 @@
  * Transmit (transmit(), the PTT): the recording stopped, the mic's 20 ms frames through our vocoder's D-STAR encoder:
  * the bit sync, the frame sync, the header (from the radio's callsign; YOUR, MY2 and the repeater or hotspot from the
  * D-STAR settings block and the channel's flag: route()), voice frames with the header resent and the settings' message
- * in their slow data, the end pattern; the bits through the P25 physical layer's transmit FIFO (4800 symbols/s,
- * only +3 and -3), the modem's 4FSK level scaled to D-STAR's deviation (dstar_tx_dev).
+ * in their slow data, the end pattern; the bits through the P25 physical layer's transmit FIFO (4800 a second, as +3
+ * and -3), shaped as GMSK by the software and sent by the baseband's FM path at 38.4 kHz (p25_phy_tx_gmsk()).
  *
  * The receiver's state lives in the AMBE overlay's RAM after the vocoder's (ckcpu.ld .dstar_rx, as YSF's).
  */
@@ -309,6 +309,8 @@ static void end_call(void)
 // 683 has the run right (1.24 kHz) but 1.72 kHz for alternating bits, and an IC-705 received none of it (#760).
 // 470: 0.85 and 1.18 kHz. The IC-705 took 300 to 525 (400 to 525 also +-900 Hz off), 560 now and then, 600 never
 volatile uint32_t dstar_tx_dev = 470;
+volatile uint32_t dstar_tx_gmsk = 3800; // GMSK, the FM path's units: a run at 1200 Hz, alternating bits 1040 Hz
+                                        // (measured 2026-12-26); 0: the modem's 4FSK at dstar_tx_dev
 volatile uint32_t dstar_tx_low_power;    // not 0: 50 mW (tests with the radios side by side)
 // bits of bit sync (1010...) before the frame sync: the standard's 64 (13 ms); the hotspot (MMDVM_HS) received the
 // header with 32 to 320, 3 of 3 each. 160 cost 20 ms of voice delay for nothing (2026-12-03: 310 - 326 ms PTT to voice)
@@ -452,6 +454,7 @@ static void transmit(void)
     p25_ev_log(70, 0); // the delay log (p25_radio.c): D-STAR transmit() begins (the mic on)
     vocoderReset();
     afrx_fifo_prepare(dstar_tx_dev);
+    p25_phy_tx_gmsk(dstar_tx_gmsk);
     dstar_tx_stats[0]++;
     dstar_tx_stats[1] = 0;
 
