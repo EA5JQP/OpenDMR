@@ -584,6 +584,9 @@ While transmitting:
   at the next power on.
 - DMR, P25 and NXDN channels take at least 50 ms each; where the signal strength rises over the noise, the scan waits up to
   0.4 s for the DMR sync (P25: a data unit), then up to 2 s for the audio, so it also stops in the middle of a call.
+- [TETRA](#tetra-calls): the scan stops on a call that is not encrypted, with TETRA voice on or off, not on a cell or an
+  encrypted call. A base station transmits all the time, so each TETRA channel or frequency takes at least 1.2 s to
+  find the cell, and 0.6 s more on one found to see a call.
 
 ---
 
@@ -609,6 +612,8 @@ screen with one more path watched: the **selected path** is the home screen's ch
 - A path on an APRS channel decodes the packets while the dual watch stays on it (its signal and the moment after).
 - The paths are watched in turn; a path with a signal is kept while the signal lasts and a moment after (for the
   answer).
+- A TETRA path is kept by a call that is not encrypted (TETRA voice on or off), not by the cell. It is watched 1.2 s at
+  a time, 1.8 s with its cell found, so the other path is away that long.
 - A P25 path can be a trunked system's control channel ([P25 trunk following](#p25-trunk-following)): a grant it
   follows keeps the radio on the call; the control channel alone doesn't hold the
   path. There is one receiver: calls can be missed while it is on the other path. Its card shows **CC** while its

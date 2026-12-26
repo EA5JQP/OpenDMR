@@ -42,6 +42,7 @@
 #include "m17_radio.h"
 #include "ysf_radio.h"
 #include "dstar_radio.h"
+#include "tetra_radio.h"
 #include "codeplug.h"
 #include "scan.h"
 #include "custom_data.h"
@@ -85,8 +86,10 @@ scan_kind_t scan_kind_of(int mode)
             return SCAN_YSF;
         case CODEPLUG_MODE_DSTAR:
             return SCAN_DSTAR;
+        case CODEPLUG_MODE_TETRA:
+            return SCAN_TETRA;
         default:
-            return SCAN_ANALOG; // FM, AM, SSB (a carrier); TETRA too
+            return SCAN_ANALOG; // FM, AM, SSB (a carrier)
     }
 }
 
@@ -96,6 +99,9 @@ uint32_t scan_dwell_ms(scan_kind_t kind)
 
     if (kind == SCAN_ANALOG) {
         return step;
+    }
+    if (kind == SCAN_TETRA) {
+        return (step < SCAN_TETRA_LOCK_MS) ? SCAN_TETRA_LOCK_MS : step;
     }
     return (step < DIGITAL_STEP_MS) ? DIGITAL_STEP_MS : step;
 }
@@ -161,6 +167,8 @@ static bool found(const scan_t *scan, scan_kind_t kind, uint32_t now)
             return ysf_radio_heard_within(now - scan->step_ms);
         case SCAN_DSTAR:
             return dstar_radio_heard_within(now - scan->step_ms);
+        case SCAN_TETRA: // a call, not the cell
+            return tetra_radio_call();
         default:
             return radio_has_carrier();
     }
@@ -176,6 +184,23 @@ static void signal_check(scan_t *scan, scan_kind_t kind)
         scan->waiting = true;
         scan->due_ms = scan->step_ms + ((kind == SCAN_DSTAR) ? DSTAR_WAIT_MS : SIGNAL_WAIT_MS);
     }
+}
+
+// TETRA: a cell (or a direct mode transmission) found keeps the step for its call
+static void cell_check(scan_t *scan, uint32_t now)
+{
+    tetra_result_t cell;
+
+    if (!scan->waiting && ((now - scan->step_ms) >= SETTLE_MS) && tetra_radio_cell(&cell)) {
+        scan->waiting = true;
+        scan->due_ms = now + SCAN_TETRA_CALL_MS;
+    }
+}
+
+// Something to hear on the channel: its audio, or a TETRA call (with TETRA voice off too)
+static bool heard(void)
+{
+    return radio_audio_heard() || tetra_radio_call();
 }
 
 // DMR / P25 moving on from a step without a signal: its peak into the floor. A step kept for a signal that gave no sync
@@ -293,7 +318,11 @@ bool scan_tick(scan_t *scan, scan_kind_t kind)
         return false;
     }
     if (digital && (scan->state == STATE_SCANNING)) {
-        signal_check(scan, kind);
+        if (kind == SCAN_TETRA) {
+            cell_check(scan, now);
+        } else {
+            signal_check(scan, kind);
+        }
     }
     if ((scan->state == STATE_SCANNING) && ((now - scan->step_ms) >= SETTLE_MS) && found(scan, kind, now)) {
         scan->state = STATE_SHORT_PAUSED;
@@ -301,7 +330,7 @@ bool scan_tick(scan_t *scan, scan_kind_t kind)
     }
     if ((scan->state == STATE_SHORT_PAUSED) ||
         ((scan->state == STATE_PAUSED) && (settings.scan_mode_pause == MODE_HOLD))) {
-        if (radio_audio_heard()) {
+        if (heard()) {
             if (settings.scan_mode_pause == MODE_STOP) {
                 scan_stop(scan);
                 scan->stopped = true; // its card stays: UP / DOWN / the knob scan again
@@ -314,7 +343,7 @@ bool scan_tick(scan_t *scan, scan_kind_t kind)
     if ((int32_t)(now - scan->due_ms) < 0) {
         return false;
     }
-    if (digital && (scan->state == STATE_SCANNING)) {
+    if (digital && (kind != SCAN_TETRA) && (scan->state == STATE_SCANNING)) { // a cell's signal is not noise
         floor_update(scan);
     }
     return true;
@@ -415,7 +444,7 @@ static int view_of(const scan_t *scan, uint32_t *left_ms)
         return VIEW_HELD;
     }
     // a pause counting down: pause mode, or hold mode once the audio went
-    if ((scan->state == STATE_PAUSED) && !((settings.scan_mode_pause == MODE_HOLD) && radio_audio_heard())) {
+    if ((scan->state == STATE_PAUSED) && !((settings.scan_mode_pause == MODE_HOLD) && heard())) {
         int32_t left = (int32_t)(scan->due_ms - systime_get_ms());
 
         *left_ms = (left > 0) ? (uint32_t)left : 0;

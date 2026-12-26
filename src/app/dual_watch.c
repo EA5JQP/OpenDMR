@@ -88,6 +88,8 @@
 #include "dual_watch.h"
 #include "p25_radio.h"
 #include "nxdn_id.h"
+#include "scan.h"
+#include "tetra_radio.h"
 
 #define BIT_DUAL_WATCH    (1UL << 10) // BIT_DUAL_WATCH (BIT_UNUSED_1)
 #define BIT_DW_TX_1       (1UL << 25) // the selected path: the first (neither, older settings: the first too)
@@ -419,10 +421,25 @@ static bool p25(void)
     return paths[current].channel.mode == CODEPLUG_MODE_P25;
 }
 
+static bool tetra(void)
+{
+    return paths[current].channel.mode == CODEPLUG_MODE_TETRA;
+}
+
+// Something to hear on the path: its audio, or a TETRA call (with TETRA voice off too)
+static bool heard(void)
+{
+    return radio_audio_heard() || tetra_radio_call();
+}
+
 // Something on the path that may become a call: FM a carrier, DMR its sync, P25 a trunk grant followed (gone to the
-// voice channel: the call starts with the voice there, p25_radio.c; a control channel alone is no signal)
+// voice channel: the call starts with the voice there, p25_radio.c; a control channel alone is no signal), TETRA a
+// call (heard() sees it first: a cell alone is no signal)
 static bool signal_seen(void)
 {
+    if (tetra()) {
+        return false;
+    }
     return p25() ? p25_radio_following() : (dmr() ? dmr_has_sync() : radio_has_carrier());
 }
 
@@ -434,6 +451,11 @@ static bool check_over(uint32_t elapsed)
 
 static uint32_t dwell_ms(void)
 {
+    if (tetra()) { // long enough for the cell, then longer on one found, for its call
+        tetra_result_t cell;
+
+        return SCAN_TETRA_LOCK_MS + (tetra_radio_cell(&cell) ? SCAN_TETRA_CALL_MS : 0);
+    }
     return p25() ? DW_DWELL_P25_MS : (dmr() ? DW_DWELL_DMR_MS : DW_DWELL_FM_MS);
 }
 
@@ -596,7 +618,7 @@ static bool watch(uint32_t now)
             if (elapsed < DW_SETTLE_MS) {
                 break;
             }
-            if (radio_audio_heard()) {
+            if (heard()) {
                 state = STATE_RECEIVING;
                 signal_ms = now;
             } else if (signal_seen()) {
@@ -607,7 +629,7 @@ static bool watch(uint32_t now)
             }
             break;
         case STATE_CHECKING:
-            if (radio_audio_heard()) {
+            if (heard()) {
                 state = STATE_RECEIVING;
                 signal_ms = now;
             } else if (check_over(elapsed)) {
@@ -619,7 +641,7 @@ static bool watch(uint32_t now)
             break;
         case STATE_RECEIVING:
         case STATE_HANG:
-            if (radio_audio_heard()) {
+            if (heard()) {
                 state = STATE_RECEIVING;
                 signal_ms = now;
             } else {
