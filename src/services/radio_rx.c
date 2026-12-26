@@ -1234,7 +1234,7 @@ bool radio_audio_heard(void)
 // speaker is the FM squelch's only)
 bool radio_is_receiving(void)
 {
-    return rs.speaker_open || rs.audio_needs_amp;
+    return rs.speaker_open || rs.audio_needs_amp || tetra_radio_call(); // a TETRA call with TETRA voice off too
 }
 
 uint8_t radio_signal(void)

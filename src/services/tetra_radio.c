@@ -41,6 +41,7 @@
 #include "trx.h"
 #include "systime.h"
 #include "ui.h"
+#include "leds.h"
 #include "tetra_codec.h"
 #include "tetra_mac.h"
 #include "voice_play.h"
@@ -58,6 +59,7 @@ volatile uint32_t tetra_radio_inject_at, tetra_radio_inject_n;
 #define PLAY_START_MS 60
 
 static volatile bool voice_on; // not saved: off at power on (the UI task writes, the receiver reads)
+static bool call_led;          // the green LED lit for a call
 
 static tetra_phy phy TETRA_BSS;
 static tetra_mac mac TETRA_BSS;
@@ -179,6 +181,16 @@ static void samples(int16_t *x, int n)
     follow_call();
 }
 
+// The green LED with a call, played or not: set again each time (the playback turns it off between its frames, the
+// DMR engine under the receiver at times)
+static void led(bool call)
+{
+    if (call || call_led) {
+        leds_green(call);
+        call_led = call;
+    }
+}
+
 // every few ms: the result copied out of the overlay
 static void poll(void)
 {
@@ -203,6 +215,7 @@ static void poll(void)
     bool changed = (r.seq != tetra_radio_view.seq);
     memcpy((void *)&tetra_radio_view, &r, sizeof(r));
     taskEXIT_CRITICAL();
+    led(tetra_radio_call());
     if (changed) {
         ui_event_t ev = {.type = UI_EVENT_DATA, .what = UI_DATA_SIGNAL};
 
@@ -256,6 +269,7 @@ void tetra_radio_stop(void)
     if (afrx_running(&ops)) {
         afrx_stop();
     }
+    led(false);
     trx_wide_baseband(false);
 }
 
@@ -273,4 +287,11 @@ bool tetra_radio_cell(tetra_result_t *out)
     }
     tetra_radio_result(out);
     return out->locked && out->cell.sync_valid;
+}
+
+bool tetra_radio_call(void)
+{
+    tetra_result_t r;
+
+    return tetra_radio_cell(&r) && r.call.active && (r.call.carrier == TETRA_CARRIER_SAME) && !r.encrypted;
 }

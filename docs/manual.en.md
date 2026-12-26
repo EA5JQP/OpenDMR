@@ -408,6 +408,9 @@ A call already going is found by its speech alone. On the status bar:
 - `ENC`: the call is encrypted, or could be, and its speech is never decoded;
 - `MUTE`: the speech is not played (TETRA voice off).
 
+While a call that is not encrypted is on the carrier tuned, the status bar is green, the S meter lit and the green LED
+on, with TETRA voice on or off.
+
 **TETRA voice** (the editing screen's tile, TETRA only) is **off by default and off again at every power on**: it is
 never saved. On, the speech of a call that is not encrypted is decoded (ACELP, our own decoder) and played:
 - on a cell without air interface encryption: every call, unless its set-up says it is end-to-end encrypted;
