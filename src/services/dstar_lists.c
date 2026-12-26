@@ -96,6 +96,28 @@ bool dstar_repeater_get(int number, char call[9], char *module)
     return (call[0] != '\0') && (r.module >= 'A') && (r.module <= 'Z');
 }
 
+int dstar_repeater_next(int number, int direction)
+{
+    static uint32_t used; // bit n: number n + 1 is there. Read once: the list changes with a CPS write, a restart after
+    static bool loaded = false;
+
+    if (!loaded) {
+        char call[9];
+        char module;
+
+        for (int i = 0; i < DSTAR_REPEATERS_MAX; i++) {
+            used |= dstar_repeater_get(i + 1, call, &module) ? (1UL << i) : 0;
+        }
+        loaded = true;
+    }
+    for (int n = number + direction; (n >= 1) && (n <= DSTAR_REPEATERS_MAX); n += direction) {
+        if (used & (1UL << (n - 1))) {
+            return n;
+        }
+    }
+    return 0;
+}
+
 bool dstar_contact_get(int index, char name[17], char your[9])
 {
     contact_t c;
