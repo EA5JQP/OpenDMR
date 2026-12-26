@@ -91,7 +91,7 @@ void fd68xx_tx_tail(bool dcs, bool phase_shift);
 void fd68xx_tx_tail_end(void);
 void fd68xx_tx_fsk(const uint8_t *data, uint32_t length, bool wide);
 void fd68xx_fsk_rx(const uint8_t sync[4], uint8_t length, bool on);
-uint8_t fd68xx_fsk_rx_poll(uint8_t *data, uint8_t length, char *dtmf);
+bool fd68xx_fsk_rx_poll(uint8_t *data, uint8_t length);
 void fd68xx_tx_baseband(bool on);
 void fd68xx_ssb_baseband(void);
 void fd68xx_dmr_af(bool on);

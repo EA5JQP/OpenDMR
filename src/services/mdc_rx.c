@@ -31,7 +31,8 @@
  *
  * A caller is shown from its packet till the carrier closes, and MDC_HOLD_MS after (a PTT ID sent at the end, as most
  * radios do, comes just before the carrier goes). A new carrier without a packet takes it away. DTMF the same: the
- * symbols of a carrier in a row (an ANI, a code typed), into the last heard list when the carrier closes.
+ * symbols of a carrier in a row (an ANI, a code typed), into the last heard list when the carrier closes. They come
+ * from the FM audio through the CPU (dtmf_demod.c, aprs_radio.c), while the option DTMF receive has it run.
  */
 
 #include <stdio.h>
@@ -44,6 +45,7 @@
 #include "codeplug.h"
 #include "dmr_ids.h"
 #include "last_heard.h"
+#include "aprs_radio.h"
 #include "radio_internal.h"
 #include "mdc_rx.h"
 
@@ -165,8 +167,7 @@ void mdc_rx_pass(bool has_carrier)
     if (!armed) {
         return;
     }
-    char symbol = 0;
-    uint8_t got;
+    char symbol;
 
     taskENTER_CRITICAL();
     if (has_carrier && !carrier) {
@@ -178,11 +179,10 @@ void mdc_rx_pass(bool has_carrier)
     carrier = has_carrier;
     taskEXIT_CRITICAL();
 
-    got = trx_fsk_rx_poll(coded, sizeof(coded), &symbol);
-    if ((got & TRX_RX_PACKET) && decode(coded, &packet)) {
+    if (trx_fsk_rx_poll(coded, sizeof(coded)) && decode(coded, &packet)) {
         heard_packet(&packet, now);
     }
-    if (got & TRX_RX_DTMF) {
+    while (aprs_radio_dtmf(&symbol)) {
         heard_dtmf(symbol, now);
     }
     if (!has_carrier && (dtmf_count > 0) && !dtmf_listed) { // the carrier closed: the symbols into the list

@@ -63,7 +63,7 @@ extern volatile aprs_radio_stats_t aprs_radio_stats;
 
 // The radio task (radio_rx.c aprs_rx_update()); false: the recording is busy. speaker: the FM played from here
 // (aprs_radio_denoise: the whine out; or the bass and treble set, #580). frames: the APRS frames looked for (not on an
-// FM channel running only for the bass and treble)
+// FM channel running only for the bass and treble or DTMF)
 bool aprs_radio_start(bool speaker, bool frames);
 void aprs_radio_decode(bool frames); // the same while running
 void aprs_radio_stop(void);
@@ -71,6 +71,7 @@ void aprs_radio_stop(void);
 // back. Only while running with aprs_radio_denoise or the bass and treble
 void aprs_radio_play(bool on);
 bool aprs_radio_playing(void); // the speaker's FM from here: the modem's own FM audio left off
+bool aprs_radio_dtmf(char *symbol); // the next DTMF symbol found (the option DTMF receive; the radio task), false: none
 bool aprs_radio_denoise_wanted(void);  // the option (Sound options' APRS denoise)
 bool aprs_radio_denoise_changed(void); // running with the option, bass and treble as they were: restart
 

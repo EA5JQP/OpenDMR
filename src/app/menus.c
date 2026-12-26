@@ -296,6 +296,24 @@ static const ui_custom_t p25_lookup = {
     .is_bool = true,
 };
 
+// DTMF received on FM, shown as the caller and listed (mdc_rx.c, #763): all FM then goes through the CPU
+static void dtmf_rx_format(char *buffer, size_t size)
+{
+    snprintf(buffer, size, "%s", text(extra_options_dtmf_rx() ? TEXT_ON : TEXT_OFF));
+}
+
+static void dtmf_rx_change(int direction, uint8_t modifiers)
+{
+    (void)modifiers;
+    extra_options_set_dtmf_rx(direction > 0);
+}
+
+static const ui_custom_t dtmf_rx = {
+    .format = dtmf_rx_format,
+    .change = dtmf_rx_change,
+    .is_bool = true,
+};
+
 static void recent_callers_format(char *buffer, size_t size)
 {
     snprintf(buffer, size, "%s", text(extra_option(EXTRA_OPTION_HIDE_RECENT_CALLERS) ? TEXT_OFF : TEXT_ON));
@@ -417,6 +435,7 @@ static const ui_item_t display_options_items[] = {
     {TEXT_TIME, ICONS_COUNT, UI_ITEM_CUSTOM, &time_shown, NULL},
     {TEXT_CALLER_PLACE, ICONS_COUNT, UI_ITEM_CUSTOM, &caller_place, NULL},
     {TEXT_P25_ID_LOOKUP, ICONS_COUNT, UI_ITEM_CUSTOM, &p25_lookup, NULL},
+    {TEXT_DTMF_RX, ICONS_COUNT, UI_ITEM_CUSTOM, &dtmf_rx, NULL},
     {TEXT_SHOW_RECENT_CALLERS, ICONS_COUNT, UI_ITEM_CUSTOM, &recent_callers, NULL},
     {TEXT_SHOW_DISTANCE, ICONS_COUNT, UI_ITEM_CUSTOM, &show_distance, NULL},
     {TEXT_OWN_POSITION, ICONS_COUNT, UI_ITEM_CUSTOM, &own_position, NULL},

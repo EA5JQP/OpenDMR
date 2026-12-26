@@ -488,8 +488,11 @@ As the channel's editing screen (see [3](#editing-hold-the-menu-key)); after the
   digits; a private contact's name when a contact has that number, the ID then under it), `MDC1200` under it, `EMERG`
   in the status bar for an emergency. The card stays while the carrier is heard and 5 s after (a PTT ID sent at the
   end of a transmission), and the ID goes into Last heard. It is decoded under a closed squelch as well.
-- FM, DTMF: the DTMF symbols of a transmission (an ANI, a code typed) show the same way, the symbols large (the last
+- FM, DTMF, with **Display options → DTMF receive** on (off by default): the DTMF symbols of a transmission (an ANI, a code typed) show the same way, the symbols large (the last
   20) and `DTMF` under it; when the carrier closes they go into Last heard. A new transmission starts them again.
+  While it is on, the radio's processor handles the sound of every FM channel, as on APRS channels: the noise is
+  reduced with APRS denoise on (Sound options), and eco mode doesn't rest on FM, so the battery lasts less.
+  It doesn't run during a scan.
 
 ---
 
@@ -981,7 +984,8 @@ for good).
 Brightness (day), Nite bright, Min bright (the backlight when "off"); Mode (Auto / Squelch / Manual / Buttons),
 Timeout; Auto night; LEDs; Standby LED (the green LED flashes briefly every 4 s while nothing is
 heard; off by default); Timezone (an hour a step, a quarter with SK2 held); Time shown in UTC or local time;
-Caller's place (the city and state of a DMR caller on the receive screen; the country shows unless an ID database lacks the caller); Recent callers
+Caller's place (the city and state of a DMR caller on the receive screen; the country shows unless an ID database lacks the caller); DTMF receive
+(DTMF codes received on FM shown and kept in Last heard; off by default, see [Receiving](#5-receiving)); Recent callers
 (the last two callers under the talk group line on a DMR or P25 channel, on by default); Hide freq (Off / Dual Watch / All:
 channels shown with their name and the rest of the panel, without the RX / TX frequencies, in dual watch only or on the
 channel screen too; the name takes their room; the VFO still shows its frequency); Show dist (the distance and direction
