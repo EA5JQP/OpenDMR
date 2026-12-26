@@ -370,10 +370,13 @@ played, there is no callsign filter).
 - **Transmit**: from the radio's callsign (the CPS's General settings). **D-STAR** on the CPS's General page sets the
   repeater's or hotspot's callsign and module (e.g. `VA3BPF`, `B`), MY2, YOUR (empty: CQCQCQ; `       E` is the
   gateway's echo test) and a 20-character message.
-- **Via a repeater or hotspot**: a channel marked so (the CPS's "Via repeater / hotspot", or the **RPT** row of the
-  channel details on the radio, LEFT / RIGHT) sends RPT1 = the repeater's callsign + module (`VA3BPF B`), RPT2 = its
+- **Via a repeater or hotspot**: a channel marked so (the CPS's "Via repeater / hotspot", or **RPT** on the
+  radio, below) sends RPT1 = the repeater's callsign + module (`VA3BPF B`), RPT2 = its
   callsign + G; otherwise simplex (DIRECT). Which repeater: the one of the D-STAR settings, or one of the CPS's
   **D-STAR repeaters** list chosen for the channel (several local repeaters, each its own callsign and module).
+- **RPT on the radio**: on the editing screen (hold the menu key) or in the channel details, of a channel or the VFO, the
+  knob or ◀ ▶ goes through `DIRECT`, the repeater of the D-STAR settings, then those of the **D-STAR repeaters** list.
+  For several hotspots with one callsign, put it into the list once with each module (`VA3BPF B`, `VA3BPF C`).
 - **YOUR on the radio**: # on a D-STAR channel or VFO lists `CQCQCQ`, the CPS's **D-STAR contacts** (a name and a
   YOUR, e.g. `REF001CL` to link module C of REF001), then the reflector commands **Unlink** (`       U`), **Info**
   (`       I`) and **Echo test** (`       E`). The one picked shows beside `All` and is sent from the next

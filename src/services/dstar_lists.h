@@ -41,6 +41,8 @@
 
 // A repeater: its callsign (no module) and module, as text ("VA3BPF", 'B'); false: none at that number (1 ..)
 bool dstar_repeater_get(int number, char call[9], char *module);
+// The next one the list has after number (direction 1) or before it (-1); 0: none
+int dstar_repeater_next(int number, int direction);
 
 // Contacts: how many (in a row from the first, the CPS packs them); one by index (0 ..): its name and YOUR, NUL
 // terminated, trailing spaces cut

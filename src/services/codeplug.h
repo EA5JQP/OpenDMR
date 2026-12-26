@@ -260,6 +260,11 @@ static inline void codeplug_set_dstar_via_repeater(codeplug_channel_t *channel, 
     channel->tx_colour = (uint8_t)(repeater | (on ? 1 : 0));
     channel->unused2 = CODEPLUG_DSTAR_TAG;
 }
+static inline void codeplug_set_dstar_repeater(codeplug_channel_t *channel, int repeater) // via that one
+{
+    channel->tx_colour = (uint8_t)(((repeater & 0x3F) << 1) | 1);
+    channel->unused2 = CODEPLUG_DSTAR_TAG;
+}
 
 typedef struct {
     char name[CODEPLUG_NAME_LENGTH];

@@ -51,6 +51,7 @@
 #include "settings.h"
 #include "codeplug.h"
 #include "dstar_radio.h"
+#include "dstar_lists.h"
 #include "codeplug_text.h"
 #include "vfo_screen.h"
 #include "channel_screen.h"
@@ -272,6 +273,29 @@ static void step_value(uint8_t *value, int direction, int min, int max)
     }
 }
 
+// D-STAR's RPT (#741): DIRECT (simplex), the D-STAR settings' repeater, then those of the codeplug's list; no wrap
+static void step_dstar_repeater(int direction)
+{
+    int number = codeplug_dstar_repeater(edit);
+
+    if (!codeplug_dstar_via_repeater(edit)) {
+        if (direction > 0) {
+            codeplug_set_dstar_repeater(edit, 0);
+        }
+        return;
+    }
+    if (direction > 0) {
+        number = dstar_repeater_next(number, 1);
+        if (number != 0) { // else the last one: stays
+            codeplug_set_dstar_repeater(edit, number);
+        }
+    } else if (number != 0) {
+        codeplug_set_dstar_repeater(edit, dstar_repeater_next(number, -1)); // before the first: the settings' (0)
+    } else {
+        codeplug_set_dstar_via_repeater(edit, false);
+    }
+}
+
 // The TG list, contact and APRS configuration items step through the ones in the codeplug, "none" (0) first
 
 static void step_rx_group(int direction)
@@ -360,8 +384,8 @@ static void change(int item, int direction, bool fast, uint8_t modifiers)
                 uint8_t dgid = codeplug_ysf_dgid(edit);
                 step_value(&dgid, direction * (fast ? 10 : 1), 0, CODEPLUG_YSF_DGID_MAX);
                 codeplug_set_ysf_dgid(edit, dgid);
-            } else if (is_dstar()) { // simplex, or via the D-STAR settings' repeater
-                codeplug_set_dstar_via_repeater(edit, !codeplug_dstar_via_repeater(edit));
+            } else if (is_dstar()) {
+                step_dstar_repeater(direction);
             } else if (!fm) {
                 uint8_t cc = codeplug_colour_code(edit); // from the colour code in use (the byte may hold a NAC)
                 step_value(&cc, direction, 0, COLOUR_CODE_MAX);
