@@ -1107,8 +1107,8 @@ SK1 + 3) and **APRS options**, these settings.
   without it never beacons, and a receive-only channel never beacons either. With no beacon frequency, an FM channel
   beacons on its own frequency; a DMR, P25, NXDN, AM or USB channel never beacons. PTT mode beacons only on FM
   channels. The configuration is chosen in the CPS or on the radio (Channel details, APRS), on a channel of any mode.
-  While the beacon goes out the radio tunes FM to that frequency for the frame and
-  comes back: the channel you had selected is left as it was, and a call being received holds the beacon for the next
+  While the beacon goes out the radio tunes FM to that frequency for the frame, 25 kHz wide whatever the channel's
+  bandwidth (an FM channel already on that frequency keeps its own), and comes back: the channel you had selected is left as it was, and a call being received holds the beacon for the next
   round.
 - "Transmit QSY" (in the APRS configuration, in the CPS): the beacon's comment begins with the channel's voice
   frequency, its Tx tone and offset, e.g. "146.520MHz T100 +000" (Toff: no tone; lower case on a narrow channel),
