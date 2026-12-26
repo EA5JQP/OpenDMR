@@ -72,5 +72,7 @@ void tetra_radio_set_voice(bool on);
 bool tetra_radio_voice(void);
 // The cell the receiver follows (it runs, is locked and has decoded a SYNC): its result; false: none
 bool tetra_radio_cell(tetra_result_t *out);
+// A call on that cell (or in direct mode) on the carrier received, not encrypted: heard with the voice on
+bool tetra_radio_call(void);
 
 #endif

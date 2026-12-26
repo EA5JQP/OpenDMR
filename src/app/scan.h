@@ -42,7 +42,12 @@
 
 #define SCAN_TICK_MS 10
 
-typedef enum { SCAN_ANALOG, SCAN_DMR, SCAN_P25, SCAN_NXDN, SCAN_M17, SCAN_YSF, SCAN_DSTAR } scan_kind_t;
+typedef enum { SCAN_ANALOG, SCAN_DMR, SCAN_P25, SCAN_NXDN, SCAN_M17, SCAN_YSF, SCAN_DSTAR, SCAN_TETRA } scan_kind_t;
+
+// TETRA (a base station transmits all the time: its signal tells nothing): how long to find the cell or the direct
+// mode transmission (its SYNC), then, on one found, to see a call there. Also the dual watch's dwell
+#define SCAN_TETRA_LOCK_MS 1200
+#define SCAN_TETRA_CALL_MS 600
 
 scan_kind_t scan_kind_of(int mode); // a channel's CODEPLUG_MODE_x: how the scan finds a signal there
 

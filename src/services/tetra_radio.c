@@ -274,3 +274,10 @@ bool tetra_radio_cell(tetra_result_t *out)
     tetra_radio_result(out);
     return out->locked && out->cell.sync_valid;
 }
+
+bool tetra_radio_call(void)
+{
+    tetra_result_t r;
+
+    return tetra_radio_cell(&r) && r.call.active && (r.call.carrier == TETRA_CARRIER_SAME) && !r.encrypted;
+}
