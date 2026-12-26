@@ -620,9 +620,9 @@ screen with one more path watched: the **selected path** is the home screen's ch
 - A path with a signal: framed in green, its card faintly tinted green, the other faded, its S meter's bar lit. A DMR
   call: the caller's callsign replaces the name (its ID when not known), the ID goes to the header's right and the
   path's name to its left.
-- After a call the path's card keeps it for 10 minutes: the caller and the time it ended ("BG8AM  14:32:05") in green, in
-  place of the tone or the timeslot and talk group; "Heard" when the caller is not known (an analog signal from 1 s on).
-  The PTT on that path or another channel or frequency there clears it.
+- After a call the path's card keeps it: the caller and the time it ended ("BG8AM  14:32:05"; from midnight on the date,
+  month and day: "BG8AM  12-25") in green, in place of the tone or the timeslot and talk group; "Heard" when the caller is
+  not known (an analog signal from 1 s on). The PTT on that path or another channel or frequency there clears it.
 - **Transmit**: always on the selected path (the one with the red transmit tag); a signal on the other path doesn't
   change it. To answer on the other path, select it with ▲ / ▼ first, also while it receives.
 - Bottom bar: Menu on the left; on the right where the back key goes (VFO or Channel), Close while SK2 is held.

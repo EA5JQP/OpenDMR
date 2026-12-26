@@ -239,7 +239,7 @@ static void state_dual(cli_out_t *out)
     for (int i = 0; i < 2; i++) { // the last call on the path's card (#734)
         const char *key = (i == 0) ? "dual_last1" : "dual_last2";
 
-        if (info.last_time[i] == NULL) {
+        if (!info.last_shown[i]) {
             cli_put(out, key, "none");
         } else {
             cli_put(out, key, "%s %s", info.last_time[i], info.last_who[i]);
