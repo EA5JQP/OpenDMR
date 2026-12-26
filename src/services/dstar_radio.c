@@ -43,7 +43,7 @@
  * the bit sync, the frame sync, the header (from the radio's callsign; YOUR, MY2 and the repeater or hotspot from the
  * D-STAR settings block and the channel's flag: route()), voice frames with the header resent and the settings' message
  * in their slow data, the end pattern; the bits through the P25 physical layer's transmit FIFO (4800 symbols/s,
- * only +3 and -3), the modem's 4FSK level scaled to D-STAR's +-1.2 kHz (dstar_tx_dev).
+ * only +3 and -3), the modem's 4FSK level scaled to D-STAR's deviation (dstar_tx_dev).
  *
  * The receiver's state lives in the AMBE overlay's RAM after the vocoder's (ckcpu.ld .dstar_rx, as YSF's).
  */
@@ -303,9 +303,12 @@ static void end_call(void)
 
 #define TX_LEAD_MAX 640 // bits of bit sync at most (133 ms; tx_bits_buf holds 660)
 
-// the 4FSK level (MODEM_MOD_SCALE_ONE 1024: P25's +-1.8 kHz) for D-STAR's +-1.2 kHz (GMSK, h 0.5 at 4800 bit/s): only
-// the outer symbols are sent (a 1 +3, a 0 -3); the chip shapes them with its raised cosine, not D-STAR's Gaussian
-volatile uint32_t dstar_tx_dev = 683;
+// the 4FSK level (MODEM_MOD_SCALE_ONE 1024: P25's +-1.8 kHz) for D-STAR (GMSK, h 0.5 at 4800 bit/s: +-1.2 kHz in a run
+// of the same bits, about 1.08 kHz where they alternate). Only the outer symbols are sent (a 1 +3, a 0 -3); the chip
+// shapes them with its root raised cosine, not D-STAR's Gaussian, and alternating bits go 1.4 times as far as a run:
+// 683 has the run right (1.24 kHz) but 1.72 kHz for alternating bits, and an IC-705 received none of it (#760).
+// 470: 0.85 and 1.18 kHz. The IC-705 took 300 to 525 (400 to 525 also +-900 Hz off), 560 now and then, 600 never
+volatile uint32_t dstar_tx_dev = 470;
 volatile uint32_t dstar_tx_low_power;    // not 0: 50 mW (tests with the radios side by side)
 // bits of bit sync (1010...) before the frame sync: the standard's 64 (13 ms); the hotspot (MMDVM_HS) received the
 // header with 32 to 320, 3 of 3 each. 160 cost 20 ms of voice delay for nothing (2026-12-03: 310 - 326 ms PTT to voice)
