@@ -30,17 +30,17 @@
  * OpenDMR, service: NXDN48 and NXDN96 receive from FM discriminator audio (nxdn_core.h).
  *
  * Demodulation (nxdn/README.md, the radio's FM recording at 19.2 kHz): the de-emphasis undone (x + tau dx/dt), a
- * low-pass at 0.83 x the symbol rate (NXDN48; NXDN96 the root raised cosine), the FSW (TS 1-A Table 4.4-2) searched
- * every sample (1/8 symbol NXDN48, 1/4 NXDN96) by normalised
- * correlation (where the signs of its 10 symbols at their nearest samples, the mean removed, mostly agree: the
- * correlation is most of the CPU time hunting in noise, #573), the best over a whole frame taken; once found, each frame is timed on its own FSW (searched within half
+ * receive filter (NXDN48 the standard's, rx_filter; NXDN96 the root raised cosine), the FSW (TS 1-A Table 4.4-2)
+ * searched every sample (1/8 symbol NXDN48, 1/4 NXDN96) by normalised correlation (where the signs of its 10 symbols
+ * at their nearest samples, the mean removed, mostly agree: the correlation is most of the CPU time hunting in noise,
+ * #573), the best over a whole frame taken; once found, each frame is timed on its own FSW (searched within half
  * a symbol of where it is due), scaled and offset by a fit of its 10 FSW symbols, and its 192 symbols read by cubic
  * interpolation. Frames (TS 1-A 4.4 - 4.6): the 182 symbols after the FSW descrambled (X^9 + X^4 + 1 from 0x0E4), LICH
  * (7 bits and parity), SACCH (soft Viterbi K = 5, CRC6), each half voice (2 VCH of 72 bits: AMBE+2 frames in DMR's bit
  * order) or FACCH1 (soft Viterbi, CRC12).
  *
  * All in integers (the DM-32's CPU has no FPU): samples 16 bits, times in samples Q12, symbols
- * after the level fit Q8 (+-3 -> +-768). Only the low-pass's taps are worked out in floats, once.
+ * after the level fit Q8 (+-3 -> +-768). Only the test low-pass's taps (nxdn_rx_lp_hz) are worked out in floats, once.
  */
 
 #include <math.h>
@@ -83,6 +83,15 @@ static const int8_t fsw[10] = {-3, 1, -3, 3, -3, -3, 3, 3, -1, 3}; // zero mean,
 #define FSW_NORM2 74
 
 static int16_t lp[NXDN_LP_TAPS]; // Q13
+// NXDN48's receive filter as the standard has it (TS 1-A 3.5: root raised cosine 0.2 x inverse sinc), the other half of
+// the transmitter's: the symbols without intersymbol interference. Q13, unit gain at DC
+static const int16_t rx_filter[NXDN_LP_TAPS] = {
+    57, 43, 17, -17, -53, -83, -102, -103, -85, -46, 8, 68, 126, 168, 185, 170,
+    120, 39, -63, -172, -270, -337, -356, -315, -207, -36, 186, 441, 703, 945, 1141, 1268,
+    1312, 1268, 1141, 945, 703, 441, 186, -36, -207, -315, -356, -337, -270, -172, -63, 39,
+    120, 170, 185, 168, 126, 68, 8, -46, -85, -103, -102, -83, -53, -17, 17, 43,
+    57,
+};
 static uint8_t pn[PAYLOAD]; // the scrambler's bits: 1 inverts the symbol
 static bool tables_ready;
 
@@ -93,7 +102,7 @@ static bool tables_ready;
 // all three); the input low-pass's cut-off (NXDN48)
 volatile int nxdn_rx_opt = 1;
 volatile int nxdn_rx_opt96 = 7;
-int nxdn_rx_lp_hz = 2000;
+int nxdn_rx_lp_hz = 0; // 0: rx_filter; else a low-pass (2000 before 2026-12-26)
 
 static void tables(void)
 {
@@ -103,15 +112,18 @@ static void tables(void)
     // a Hamming-windowed sinc at 2000 Hz, unit gain at DC (at 8 kHz 1440 Hz before: the symbols' intersymbol
     // interference cost more than the noise let in, 2026-11-21: -110 dBm 0.67 % -> 0.06 %, -115 dBm 0.82 % -> 0.29 %
     // with the levels from the decisions, nxdn/py/tap_ber.py)
+    if (!nxdn_rx_lp_hz) {
+        memcpy(lp, rx_filter, sizeof(lp));
+    }
     float h[NXDN_LP_TAPS], sum = 0.0f;
-    for (int i = 0; i < NXDN_LP_TAPS; i++) {
+    for (int i = 0; nxdn_rx_lp_hz && (i < NXDN_LP_TAPS); i++) {
         float t = (float)i - (NXDN_LP_TAPS - 1) / 2.0f;
         float fc = (float)nxdn_rx_lp_hz / (float)NXDN_FS;
         h[i] = (t == 0.0f) ? 2.0f * fc : sinf(2.0f * (float)M_PI * fc * t) / ((float)M_PI * t);
         h[i] *= 0.54f - 0.46f * cosf(2.0f * (float)M_PI * (float)i / (NXDN_LP_TAPS - 1));
         sum += h[i];
     }
-    for (int i = 0; i < NXDN_LP_TAPS; i++) {
+    for (int i = 0; nxdn_rx_lp_hz && (i < NXDN_LP_TAPS); i++) {
         float q = h[i] / sum * (float)(1 << LP_SHIFT);
         lp[i] = (int16_t)((q >= 0.0f) ? (q + 0.5f) : (q - 0.5f));
     }
