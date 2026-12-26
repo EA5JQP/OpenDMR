@@ -548,6 +548,7 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_KEY_MONITOR_HOLD] = "Monitor (hold)",
     [TEXT_KEY_P25_HOLD] = "P25 TG hold",
     [TEXT_P25_ID_LOOKUP] = "P25 ID lookup",
+    [TEXT_DTMF_RX] = "DTMF receive",
     [TEXT_SCAN_SCANNING] = "Scanning",
     [TEXT_SCAN_PAUSED] = "Paused",
     [TEXT_SCAN_SIGNAL] = "Signal, holding",

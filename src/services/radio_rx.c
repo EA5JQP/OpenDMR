@@ -321,8 +321,9 @@ void aprs_rx_update(void)
     // Not in a scan, but in the dual watch when it stays on the path (the 135 ms between paths too short for it)
     bool watched = !rs.is_scanning || (rs.dual_watch && rs.dual_watch_held);
     bool frames = (aprs_rx_asked || aprs_rx_channel) && !aprs_tuned_away();
-    // also for the bass and treble on any FM channel: its audio through the CPU (#580), no APRS frames looked for
-    bool want = is_fm() && !rs.is_transmitting && watched && (frames || tone_control_on()) &&
+    // also for the bass and treble (#580) or DTMF receive (#756) on any FM channel: its audio through the CPU, no APRS
+    // frames looked for
+    bool want = is_fm() && !rs.is_transmitting && watched && (frames || tone_control_on() || extra_options_dtmf_rx()) &&
                 !sstv_tx_running(); // the SSTV sender's: its overlay RAM
 
     if (rs.aprs_running && aprs_radio_denoise_changed()) { // the option, bass or treble changed: again with them

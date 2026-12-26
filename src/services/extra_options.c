@@ -140,21 +140,44 @@ void extra_options_set_sat_elevation(uint8_t degrees)
     }
 }
 
+// The two of the byte p25_hang
+#define P25_HANG_MASK 0x0F
+#define DTMF_RX_ON    0x80
+
+static void set_hang_and_dtmf(uint8_t hang, bool dtmf_rx)
+{
+    uint8_t value = (uint8_t)(hang | (dtmf_rx ? DTMF_RX_ON : 0));
+
+    if (value != block.p25_hang) {
+        block.p25_hang = value;
+        (void)flash_write(ADDRESS, (const uint8_t *)&block, sizeof(block));
+    }
+}
+
 static const uint16_t P25_HANG_MS[EXTRA_OPTIONS_P25_HANGS] = {400, 1000, 2000, 3000, 5000, 10000};
 
 uint8_t extra_options_p25_hang(void)
 {
-    uint8_t stored = block.p25_hang; // step + 1
+    uint8_t stored = block.p25_hang & P25_HANG_MASK; // step + 1
 
     return ((stored == 0) || (stored > EXTRA_OPTIONS_P25_HANGS)) ? 0 : (uint8_t)(stored - 1);
 }
 
 void extra_options_set_p25_hang(uint8_t step)
 {
-    if ((step < EXTRA_OPTIONS_P25_HANGS) && ((step + 1) != block.p25_hang)) {
-        block.p25_hang = (uint8_t)(step + 1);
-        (void)flash_write(ADDRESS, (const uint8_t *)&block, sizeof(block));
+    if (step < EXTRA_OPTIONS_P25_HANGS) {
+        set_hang_and_dtmf((uint8_t)(step + 1), extra_options_dtmf_rx());
     }
+}
+
+bool extra_options_dtmf_rx(void)
+{
+    return (block.p25_hang & ~P25_HANG_MASK) == DTMF_RX_ON;
+}
+
+void extra_options_set_dtmf_rx(bool on)
+{
+    set_hang_and_dtmf(block.p25_hang & P25_HANG_MASK, on);
 }
 
 uint32_t extra_options_p25_hang_ms(void)

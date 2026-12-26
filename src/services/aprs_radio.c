@@ -56,6 +56,7 @@
 #include "voice_play.h"
 #include "extra_options.h"
 #include "tone_control.h"
+#include "dtmf_demod.h"
 
 #define OVERLAY_BSS __attribute__((section(".aprs_bss"))) // the overlay RAM (ckcpu.ld .aprs_rx), not zeroed
 
@@ -68,6 +69,11 @@ volatile uint16_t aprs_radio_heard_len[APRS_RADIO_HEARD];
 volatile uint32_t aprs_radio_heard_n;
 
 static aprs_demod demod OVERLAY_BSS;
+static dtmf_demod_t dtmf OVERLAY_BSS;
+// The DTMF symbols found, until the radio task takes them (aprs_radio_dtmf()); when full the new ones are lost
+#define DTMF_QUEUE 8
+static volatile char dtmf_queue[DTMF_QUEUE];
+static volatile uint8_t dtmf_put, dtmf_got;
 
 #define FRAME      32 // samples a playback frame: 4 ms
 #define PCM_FRAMES 40
@@ -400,8 +406,27 @@ static void heard(void *ctx, const uint8_t *frame, int length)
     aprs_radio_heard_n++;
 }
 
+static void dtmf_found(char symbol)
+{
+    if ((uint8_t)(dtmf_put - dtmf_got) < DTMF_QUEUE) {
+        dtmf_queue[dtmf_put % DTMF_QUEUE] = symbol;
+        dtmf_put++;
+    }
+}
+
+bool aprs_radio_dtmf(char *symbol)
+{
+    if (dtmf_got == dtmf_put) {
+        return false;
+    }
+    *symbol = dtmf_queue[dtmf_got % DTMF_QUEUE];
+    dtmf_got++;
+    return true;
+}
+
 static void rx_init(void)
 {
+    dtmf_demod_init(&dtmf, dtmf_found);
     aprs_demod_init(&demod, heard, NULL);
     aprs_radio_heard_n = 0;
     play_init();
@@ -413,6 +438,9 @@ static void samples(int16_t *x, int n)
     if (decode) {
         aprs_demod_samples(&demod, x, n);
         aprs_radio_stats.crc_errors = demod.crc_errors;
+    }
+    if (extra_options_dtmf_rx()) {
+        dtmf_demod_samples(&dtmf, x, n);
     }
     sstv_rx_samples(x, n);
     if (aprs_radio_tap_arm == 1) { // armed: from these samples on
