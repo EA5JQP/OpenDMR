@@ -106,7 +106,7 @@ Also: SK2 + menu key opens the channel details directly; SK2 + a digit is a quic
 <img src="manual/en/channel-idle.png" alt="Channel screen"> <img src="manual/en/main-menu.png" alt="Main menu">
 
 - **Status bar** (top, on the theme's band): the time and unread messages (an envelope and how many) on the left;
-  the scan icon, the keypad lock, the GPS pin (when the GPS is on: dim while it searches, lit with a fix) and the
+  the scan icon, the keypad lock, the GPS pin (when the GPS is on: an outline while it searches, filled with a fix) and the
   battery with its percentage on the right (the percentage left out only when that alone makes room for a screen's own
   status, e.g. the GPS screen's "No fix"). The whole bar turns green while receiving and red while transmitting,
   nothing else moves.

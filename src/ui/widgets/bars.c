@@ -147,10 +147,13 @@ void bars_draw_status(const bars_status_t *data)
         right -= percent_width;
     }
 
-    // the GPS on: its pin, dim while it searches, lit with a fix
+    // the GPS on: its pin, an outline and dim while it searches, filled and lit with a fix (the colour alone was not
+    // seen, and on the green or red bar both are one, #762)
     if (gps_on) {
-        icons_draw(right - ICONS_WIDTH, (WIDGET_STATUS_BAR_HEIGHT - ICONS_SIZE) / 2, ICONS_LOCATION,
-                   (gps_has_fix() ? text : label));
+        bool fix = gps_has_fix();
+
+        icons_draw(right - ICONS_WIDTH, (WIDGET_STATUS_BAR_HEIGHT - ICONS_SIZE) / 2,
+                   (fix ? ICONS_APRS : ICONS_LOCATION), (fix ? text : label));
         right -= ICONS_WIDTH + 4;
     }
 
