@@ -61,6 +61,8 @@
 #define TRACK_ERR  200               // ... 0.78 where a sync is due
 #define HUNT_SIGNS 21                // of the 24 symbols' signs at least (or at most 24 - this: the data sync)
 #define MAX_SLOTS  26                // bursts without a sync: lost (a voice superframe has one every 12 slots)
+#define RELOCK_BACK (SLOT_T + SLOT_T / 8) // a new time line's first burst at most this far before the next due
+                                          // one (its samples still in the ring: 107 ms)
 #define CACH_SYMS  12
 #define BURST_SYMS 132
 #define SYNC_AT    54                // the sync's first symbol in the burst
@@ -197,9 +199,11 @@ static void hunt(dmr_demod *d)
                 }
             }
             int32_t t0 = d->cand_t - sym_t(0, SYNC_AT);
-            if (d->locked) { // a new time line: its first burst not before the next one due on the old line
+            if (d->locked) { // a new time line, from the burst this sync is in: found while the old line's last one was
+                             // looked at, it can lie over a slot back (with half a slot it was often passed by, the call
+                             // silent until the next voice SYNC, #745)
                 d->relocks++;
-                while (t0 < d->t - SLOT_T / 2) {
+                while (t0 < d->t - RELOCK_BACK) {
                     t0 += SLOT_T;
                 }
             }

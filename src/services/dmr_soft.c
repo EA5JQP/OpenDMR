@@ -40,7 +40,7 @@
  *   EMB (colour code; two bad in a row: the superframe lost) and the embedded LC's fragments: a whole LC starts the
  *   call (late entry), or brings its talker alias and GPS position. The call's voice: the 3 AMBE+2 frames of each burst
  *   through our vocoder into the playback (voice_play.c), one call played at a time.
- * - no voice for CALL_TIMEOUT: the call over.
+ * - no voice for CALL_TIMEOUT, its superframe followed or lost: the call over.
  *
  * The calls are shown as the engine's (dmr.c: the last heard list, the talker alias).
  *
@@ -93,8 +93,12 @@
 #define PCM_FRAMES    16  // 320 ms of decoded voice
 #define PLAY_START    3   // frames queued before the playback starts (they come 3 at a time every 60 ms, the
 #define PLAY_START_MS 10  // recording read every 1 ms): the first burst's frames, kept this long (the bursts' jitter)
-#define CALL_TIMEOUT  400 // ms without a voice burst on the call's timeslot: the call over
-#define LOST_TIMEOUT  150 // ... its voice superframe no longer followed (no terminator came)
+// ms without a voice burst on the call's timeslot, no terminator either: the call over. Two superframes: a simplex
+// hotspot whose network packets come late stops between two bursts and goes on with another timing; the voice is found
+// again at the next voice SYNC, up to 360 ms later. With 150 ms the call had ended by then and waited for a whole
+// embedded LC to start again: heard and shown dropping every 1 - 3 s with some callers (#745)
+#define CALL_TIMEOUT  720
+#define DATA_TIMEOUT  150 // ms without the next block of a data packet: given up
 #define TAP_SAMPLES   2048 // the last samples recorded, for tools over the cable (256 ms)
 #define BURST_LOG     32   // the last bursts, for tools over the cable
 #define A_MSE_MAX     77   // an A without its SYNC taken (the sync missed) when its symbols fit under 0.30 level^2
@@ -333,7 +337,7 @@ static void data_burst(int ts, uint8_t dt, const dmr_burst_t *b)
 {
     data_rx_t *d = &data_rx[ts];
     uint8_t info[12];
-    if (d->active && ((xTaskGetTickCount() - d->last) > pdMS_TO_TICKS(LOST_TIMEOUT))) {
+    if (d->active && ((xTaskGetTickCount() - d->last) > pdMS_TO_TICKS(DATA_TIMEOUT))) {
         d->active = false; // its blocks stopped coming
         dmr_soft_stats.data_lost++;
     }
@@ -592,8 +596,7 @@ static void poll(void)
 {
     TickType_t now = xTaskGetTickCount();
     for (int ts = 0; ts < 2; ts++) {
-        uint32_t timeout = (slots[ts].pos < 0) ? LOST_TIMEOUT : CALL_TIMEOUT;
-        if (slots[ts].active && ((now - slots[ts].last) >= pdMS_TO_TICKS(timeout))) {
+        if (slots[ts].active && ((now - slots[ts].last) >= pdMS_TO_TICKS(CALL_TIMEOUT))) {
             call_end(ts);
         }
     }
