@@ -791,6 +791,8 @@ name with the configuration's SSID, along its path, on the channel itself. Each 
 station acknowledges it; otherwise it is sent again every 30 s, 5 times at most, then **Sent** (**Not sent** when the
 channel was busy each time). A new message may be written meanwhile: the last one's resends stop. A message to this
 radio's callsign (with its SSID) goes into the inbox and is acknowledged; the other station's resends are stored once.
+Messages and acknowledgements from the Internet (ECHOMY, MPAD ...), which a gateway sends on in its own packet, are
+taken too.
 Messages to others show only in the APRS banner. | ~ { in the text go out as spaces. Bulletins (BLN) are not taken.
 
 **A new message** shows a notice with a sound: the left key reads it, the right key closes the notice. The status bar shows
