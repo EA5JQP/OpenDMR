@@ -361,8 +361,6 @@ typedef union {
 extern audio_and_hotspot_buffer_t audioAndHotspotDataBuffer;
 
 void codecInit(bool from_voice_prompts);
-void codecDecode(uint8_t *data, int blocks);
-void codecEncodeBlock(uint8_t *data);
 
 /* The hotspot (services/hotspot.c) */
 
