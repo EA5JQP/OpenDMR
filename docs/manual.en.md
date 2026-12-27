@@ -242,11 +242,13 @@ the 2nd to 4th decimals, 25 kHz the 2nd and 3rd, 6.25 kHz the 3rd to 5th, 5 and 
 
 **AM, USB and LSB are receive only** (the RF chip can only transmit FM): the bottom bar shows `Rx Only`, and the PTT
 shows "Switch to FM or DMR". AM's squelch goes by the noise, as FM's, and its gain follows the signal, so a strong
-station doesn't overdrive it; USB's and LSB's by the signal strength (0 %: always open), closing after the signal stayed
-under it for 0.5 s, so the pauses in speech don't cut the audio. In USB and LSB the step
-(Channel details, Step) has its own choices, 0.1 / 0.5 / 1 / 2.5 / 5 / 6.25 / 9 / 10 kHz, 100 Hz after the mode was switched to
-USB or LSB; tune to the suppressed carrier (e.g. 144.300 MHz), then a little either way until the voice sounds
-right. The mode is kept with the channel and the VFO; the CPS sees such a channel as analog.
+station doesn't overdrive it. AM's receive filter is the channel's bandwidth, 12.5 or 25 kHz (\* on the main screen, or
+Channel details): 12.5 kHz for most air band channels and all the 8.33 kHz ones, 25 kHz for stations that transmit some
+kHz off the channel, with nothing on the channels beside. USB's and LSB's squelch goes by the signal strength (0 %:
+always open), closing after the signal stayed under it for 0.5 s, so the pauses in speech don't cut the audio. In
+USB and LSB the step (Channel details, Step) has its own choices, 0.1 / 0.5 / 1 / 2.5 / 5 / 6.25 / 9 / 10 kHz, 100 Hz
+after the mode was switched to USB or LSB; tune to the suppressed carrier (e.g. 144.300 MHz), then a little either way
+until the voice sounds right. The mode is kept with the channel and the VFO; the CPS sees such a channel as analog.
 
 **16 – 137, 180 – 200 and 520 – 628 MHz are receive only**, in any mode; the PTT shows "OUT OF BAND". For aviation
 (108 – 137 MHz) set AM (SK1 + \*); the 8.33 kHz step (Channel details, Step) goes over the European 8.33 kHz channels

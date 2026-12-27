@@ -49,7 +49,7 @@ void trx_set_fm(uint8_t rx_volume); // the FM settings; rx_volume: the factory a
 // if "wide")
 void trx_set_dmr(bool narrow);
 // The analog demodulator (trx_set_fm() sets FM): AM, or SSB (USB and LSB alike, the tuning picks the sideband).
-// Receive only: AM and SSB use the 12.5 / 6.25 kHz filters whatever "wide" says.
+// Receive only: AM has filters of its own for 12.5 and 25 kHz, SSB the 6.25 kHz one whatever "wide" says.
 typedef enum {
     TRX_DEMOD_FM,
     TRX_DEMOD_AM,
