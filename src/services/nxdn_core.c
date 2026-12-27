@@ -37,7 +37,8 @@
  * a symbol of where it is due), scaled and offset by a fit of its 10 FSW symbols, and its 192 symbols read by cubic
  * interpolation. Frames (TS 1-A 4.4 - 4.6): the 182 symbols after the FSW descrambled (X^9 + X^4 + 1 from 0x0E4), LICH
  * (7 bits and parity), SACCH (soft Viterbi K = 5, CRC6), each half voice (2 VCH of 72 bits: AMBE+2 frames in DMR's bit
- * order) or FACCH1 (soft Viterbi, CRC12).
+ * order) or FACCH1 (soft Viterbi, CRC12). A trunked system's control channel has a CAC (soft Viterbi, CRC16) in place
+ * of the SACCH and the halves: decoded to tell the signal and its RAN (#774), its messages are not used.
  *
  * All in integers (the DM-32's CPU has no FPU): samples 16 bits, times in samples Q12, symbols
  * after the level fit Q8 (+-3 -> +-768). Only the test low-pass's taps (nxdn_rx_lp_hz) are worked out in floats, once.
@@ -236,6 +237,8 @@ static bool signs_agree(const nxdn_rx *r, int32_t t, int32_t period)
 
 /* ---- channel coding ---- */
 
+#define CODED_MAX 175 // input bits of the longest coded block (the CAC)
+
 #define G1 0x13 // 1 + D^3 + D^4, taps on (input, D, D^2, D^3, D^4) as bits 4 .. 0
 #define G2 0x1D // 1 + D + D^2 + D^4
 
@@ -251,7 +254,7 @@ static int parity5(int x)
 // soft pairs (G1, G2; +: bit 0, -: bit 1, 0: unknown; +-256) -> the n input bits; the tail brings the coder back to 0
 static void viterbi(const int16_t *soft, int n, uint8_t *bits)
 {
-    static uint8_t lost[96][16]; // the survivor's bit shifted out of the state (its previous state's bit 0)
+    static uint16_t lost[CODED_MAX]; // a bit per state: the one shifted out of its survivor's previous state (bit 0)
     int32_t metric[16], next[16];
     for (int s = 0; s < 16; s++) {
         metric[s] = (s == 0) ? 0 : 0x3FFFFFFF;
@@ -261,6 +264,7 @@ static void viterbi(const int16_t *soft, int n, uint8_t *bits)
         for (int t = 0; t < 16; t++) {
             next[t] = 0x7FFFFFFF;
         }
+        lost[i] = 0;
         for (int s = 0; s < 16; s++) {
             if (metric[s] >= 0x3FFFFFFF) {
                 continue;
@@ -271,7 +275,7 @@ static void viterbi(const int16_t *soft, int n, uint8_t *bits)
                 int t = reg >> 1;
                 if (m < next[t]) {
                     next[t] = m;
-                    lost[i][t] = (uint8_t)(s & 1);
+                    lost[i] = (uint16_t)((lost[i] & ~(1u << t)) | ((unsigned)(s & 1) << t));
                 }
             }
         }
@@ -280,7 +284,7 @@ static void viterbi(const int16_t *soft, int n, uint8_t *bits)
     int s = 0;
     for (int i = n - 1; i >= 0; i--) {
         bits[i] = (uint8_t)(s >> 3);
-        s = ((s << 1) & 0xF) | lost[i][s];
+        s = ((s << 1) & 0xF) | ((lost[i] >> s) & 1);
     }
 }
 
@@ -308,36 +312,40 @@ static int16_t clip256(int32_t v)
     return (int16_t)((v > 256) ? 256 : ((v < -256) ? -256 : v));
 }
 
-// symbols (Q8) -> deinterleaved (rows x cols, sent in columns), depunctured soft bits -> Viterbi
-static void decode(const int16_t *sym, int nsym, int rows, int cols, const uint8_t *keep, int keep_n, int ninputs,
-                   uint8_t *bits)
+// a soft bit of the symbols (Q8): the first of a symbol its sign (+: 0), the second its magnitude (outer: 1)
+static int16_t soft_bit(const int16_t *sym, int i)
 {
-    int16_t soft[2 * 72], ordered[2 * 72], full[2 * 96];
-    for (int i = 0; i < nsym; i++) { // first bit: the sign (+: 0); second: the magnitude (outer: 1)
-        int32_t v = sym[i];
-        soft[2 * i] = clip256(v / 2);
-        soft[2 * i + 1] = (int16_t)-clip256(((v < 0) ? -v : v) - 512);
-    }
-    int k = 0;
-    for (int c = 0; c < cols; c++) {
-        for (int r = 0; r < rows; r++) {
-            ordered[r * cols + c] = soft[k++];
-        }
-    }
-    int in = 0;
+    int32_t v = sym[i >> 1];
+    return (i & 1) ? (int16_t)-clip256(((v < 0) ? -v : v) - 512) : clip256(v / 2);
+}
+
+// symbols (Q8) -> deinterleaved (rows x cols, sent in columns), depunctured soft bits -> Viterbi
+static void decode(const int16_t *sym, int rows, int cols, const uint8_t *keep, int keep_n, int ninputs, uint8_t *bits)
+{
+    int16_t full[2 * CODED_MAX];
+    int row = 0, col = 0;
     for (int o = 0; o < 2 * ninputs; o++) {
-        full[o] = keep[o % keep_n] ? ordered[in++] : 0;
+        if (!keep[o % keep_n]) {
+            full[o] = 0;
+            continue;
+        }
+        full[o] = soft_bit(sym, col * rows + row);
+        if (++col == cols) {
+            col = 0;
+            row++;
+        }
     }
     viterbi(full, ninputs, bits);
 }
 
 static const uint8_t SACCH_KEEP[12] = {1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0};
 static const uint8_t FACCH1_KEEP[4] = {1, 0, 1, 1};
+static const uint8_t CAC_KEEP[14] = {1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1};
 
 static bool sacch(const int16_t *sym, uint8_t *sr, uint32_t *data)
 {
     uint8_t bits[36];
-    decode(sym, SACCH_SYMS, 5, 12, SACCH_KEEP, 12, 36, bits);
+    decode(sym, 5, 12, SACCH_KEEP, 12, 36, bits);
     uint32_t v = 0;
     for (int i = 0; i < 26; i++) {
         v = (v << 1) | bits[i];
@@ -350,12 +358,24 @@ static bool sacch(const int16_t *sym, uint8_t *sr, uint32_t *data)
 static bool facch1(const int16_t *sym, uint8_t msg[10])
 {
     uint8_t bits[96];
-    decode(sym, 72, 9, 16, FACCH1_KEEP, 4, 96, bits);
+    decode(sym, 9, 16, FACCH1_KEEP, 4, 96, bits);
     memset(msg, 0, 10);
     for (int i = 0; i < 80; i++) {
         msg[i >> 3] |= (uint8_t)(bits[i] << (7 - (i & 7)));
     }
     return crc_ok(bits, 80, 12, 0x80F);
+}
+
+// a trunked system's control channel (outbound CAC, TS 1-A 4.5.1.1): only its SR is taken
+static bool cac(const int16_t *sym, uint8_t *sr)
+{
+    uint8_t bits[CODED_MAX];
+    decode(sym, 25, 12, CAC_KEEP, 14, CODED_MAX, bits);
+    *sr = 0;
+    for (int i = 0; i < 8; i++) {
+        *sr = (uint8_t)((*sr << 1) | bits[i]);
+    }
+    return crc_ok(bits, 155, 16, 0x1021);
 }
 
 // 36 symbols -> 72 bits, 9 bytes (+3 01, +1 00, -1 10, -3 11, Table 3.3-1)
@@ -428,7 +448,7 @@ static int32_t level_error(const int32_t *z)
 #define REFINE_SPAN 2458 // the frame's timing refined within +-0.6 sample ...
 #define REFINE_STEP 410  // ... in steps of 1/10, to where its symbols are nearest the levels
 
-// The frame at t0 decoded into out; true when it looks real (LICH parity, and the SACCH's CRC on a traffic channel)
+// The frame at t0 decoded into out; true when it looks real (LICH parity, and a CRC: the SACCH's, a FACCH1's or the CAC's)
 static bool frame_decode(const nxdn_rx *r, int32_t t0, int polarity, int32_t c, nxdn_frame_t *out)
 {
     int16_t p[PAYLOAD];
@@ -480,6 +500,14 @@ static bool frame_decode(const nxdn_rx *r, int32_t t0, int polarity, int32_t c, 
                      (r->coasted < COAST_FRAMES_MAX);
     int rf = NXDN_LICH_RF(f.lich);
     bool lich_traffic = f.lich_ok && ((rf == 1) || (rf == 2));
+    if (f.lich_ok && NXDN_LICH_IS_CAC(f.lich)) {
+        uint8_t sr;
+        f.cac_ok = cac(&p[LICH_SYMS], &sr);
+        if (f.cac_ok) {
+            f.sacch_sr = sr;
+            can_coast = false;
+        }
+    }
     if (lich_traffic || can_coast) { // traffic: SACCH + two halves
         f.sacch_ok = sacch(&p[LICH_SYMS], &f.sacch_sr, &f.sacch_data);
         int option = lich_traffic ? NXDN_LICH_OPTION(f.lich) : NXDN_LICH_OPTION(r->last_lich);
@@ -505,8 +533,9 @@ static bool frame_decode(const nxdn_rx *r, int32_t t0, int polarity, int32_t c, 
         nxdn_debug_frame(p, &f);
     }
 #endif
-    // a frame: a traffic one whose SACCH or a FACCH1 CRC holds, or coasting during an active superframe call
-    return (lich_traffic && (f.sacch_ok || f.facch_ok)) || (can_coast && f.halves);
+    // a frame: a traffic one whose SACCH or a FACCH1 CRC holds, a control channel's whose CAC's does, or coasting
+    // during an active superframe call
+    return f.cac_ok || (lich_traffic && (f.sacch_ok || f.facch_ok)) || (can_coast && f.halves);
 }
 
 static void deliver(nxdn_rx *r, const nxdn_frame_t *f)
