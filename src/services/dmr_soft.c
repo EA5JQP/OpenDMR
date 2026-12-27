@@ -473,8 +473,13 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
     }
     if (DMR_SYNC_IS_DATA(b->sync)) {
         uint8_t cc, dt, lc[12];
+        bool known = dmr_slot_type(b->bits, &cc, &dt);
+        if (known && (dt == DMR_DT_IDLE) && ((s->cc < 0) || (cc == s->cc))) {
+            return; // a hotspot sends idle in a call while the next voice is late, then goes on where it was in the
+                    // superframe: with the superframe given up here, up to 300 ms of voice more were lost (#745)
+        }
         s->pos = -1;
-        if (!dmr_slot_type(b->bits, &cc, &dt) || !cc_ok(cc)) {
+        if (!known || !cc_ok(cc)) {
             return;
         }
         if ((dt == DMR_DT_CSBK) || (dt == DMR_DT_DATA_HEADER) || (dt == DMR_DT_RATE_12) || (dt == DMR_DT_RATE_34) ||
