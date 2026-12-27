@@ -379,12 +379,12 @@ void ui_set_banner_action(bool (*action)(const char *title, bool automatic))
     banner_action = action;
 }
 
-static void (*notice_actions[UI_NOTICE_MAIL + 1])(void);
-static text_id_t notice_labels[UI_NOTICE_MAIL + 1];
+static void (*notice_actions[UI_NOTICE_CALL + 1])(void);
+static text_id_t notice_labels[UI_NOTICE_CALL + 1];
 
 void ui_set_notice_action(ui_notice_kind_t kind, void (*action)(void), text_id_t label)
 {
-    if (kind <= UI_NOTICE_MAIL) {
+    if (kind <= UI_NOTICE_CALL) {
         notice_actions[kind] = action;
         notice_labels[kind] = label;
     }
@@ -470,7 +470,7 @@ static bool notice_event(const ui_event_t *ev)
         notice.showing = false;
         redraw = true;
         if ((ev->type == UI_EVENT_KEY_PRESS) && (ev->key == UI_KEY_GREEN) && !ev->modifiers &&
-            (notice.kind <= UI_NOTICE_MAIL) && notice_actions[notice.kind]) {
+            (notice.kind <= UI_NOTICE_CALL) && notice_actions[notice.kind]) {
             notice.swallowed_key = ev->key; // its release too
             notice_actions[notice.kind]();
             return true;
@@ -533,7 +533,7 @@ static void draw_screen(void)
     }
     if (notice.showing) {
         ui_notice_draw(notice.line1, notice.line2, (notice.line2 == NOTICE_TEXT) ? notice_text : NULL, notice.kind);
-        if ((notice.kind <= UI_NOTICE_MAIL) && notice_actions[notice.kind]) {
+        if ((notice.kind <= UI_NOTICE_CALL) && notice_actions[notice.kind]) {
             bars_draw_keys(text(notice_labels[notice.kind]), text(TEXT_UI_CLOSE));
         }
     }

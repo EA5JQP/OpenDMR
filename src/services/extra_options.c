@@ -124,20 +124,50 @@ void extra_options_set_qr_map(uint8_t map)
     }
 }
 
+// The two of the byte sat_elevation: degrees + 1 (0: the default) and NO_ANSWER; a value above 90 degrees under it (0xFF:
+// a block before them) is neither
+#define NO_ANSWER 0x80
+
+static uint8_t elevation_stored(void)
+{
+    uint8_t stored = block.sat_elevation & (uint8_t)~NO_ANSWER;
+
+    return (stored > EXTRA_OPTIONS_SAT_ELEVATION_MAX + 1) ? 0 : stored;
+}
+
+static void set_elevation_and_answer(uint8_t stored, bool answer)
+{
+    uint8_t value = (uint8_t)(stored | (answer ? 0 : NO_ANSWER));
+
+    if (value != block.sat_elevation) {
+        block.sat_elevation = value;
+        (void)flash_write(ADDRESS, (const uint8_t *)&block, sizeof(block));
+    }
+}
+
 uint8_t extra_options_sat_elevation(void)
 {
-    uint8_t stored = block.sat_elevation; // degrees + 1
+    uint8_t stored = elevation_stored();
 
-    return ((stored == 0) || (stored > EXTRA_OPTIONS_SAT_ELEVATION_MAX + 1)) ? SAT_ELEVATION_DEFAULT
-                                                                             : (uint8_t)(stored - 1);
+    return (stored == 0) ? SAT_ELEVATION_DEFAULT : (uint8_t)(stored - 1);
 }
 
 void extra_options_set_sat_elevation(uint8_t degrees)
 {
-    if ((degrees <= EXTRA_OPTIONS_SAT_ELEVATION_MAX) && ((degrees + 1) != block.sat_elevation)) {
-        block.sat_elevation = (uint8_t)(degrees + 1);
-        (void)flash_write(ADDRESS, (const uint8_t *)&block, sizeof(block));
+    if (degrees <= EXTRA_OPTIONS_SAT_ELEVATION_MAX) {
+        set_elevation_and_answer((uint8_t)(degrees + 1), extra_options_dmr_auto_answer());
     }
+}
+
+bool extra_options_dmr_auto_answer(void)
+{
+    return !(block.sat_elevation & NO_ANSWER) ||
+           ((block.sat_elevation & (uint8_t)~NO_ANSWER) > EXTRA_OPTIONS_SAT_ELEVATION_MAX + 1);
+}
+
+void extra_options_set_dmr_auto_answer(bool on)
+{
+    set_elevation_and_answer(elevation_stored(), on);
 }
 
 // The two of the byte p25_hang

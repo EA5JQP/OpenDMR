@@ -53,6 +53,7 @@
 #include "aprs.h"
 #include "aprs_heard.h"
 #include "sms.h"
+#include "call_alert.h"
 #include "input.h"
 
 #define INPUT_PERIOD_MS     10
@@ -291,6 +292,7 @@ static void input_task(void *arg)
             display_light_tick(INPUT_PERIOD_MS);
             aprs_tick();
             sms_tick();
+            call_alert_tick();
         }
         aprs_heard_tick();
         systime_app_passes++; // alive, for the monitor (systime.c)

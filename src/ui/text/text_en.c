@@ -625,4 +625,11 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_OWN_POSITION] = "My position",
     [TEXT_SCAN_ANALOG] = "Analog",
     [TEXT_SCAN_FOUND] = "Signals found",
+    [TEXT_CALL_ALERT] = "Call alert",
+    [TEXT_RADIO_CHECK] = "Radio check",
+    [TEXT_ANSWERED] = "Answered",
+    [TEXT_NO_ANSWER] = "No answer",
+    [TEXT_CALL_BACK] = "Call back",
+    [TEXT_DMR_AUTO_ANSWER] = "DMR auto answer",
+    [TEXT_CALLER_POSITION] = "Position",
 };

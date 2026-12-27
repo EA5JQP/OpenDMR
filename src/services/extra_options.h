@@ -109,7 +109,8 @@ typedef struct {
     uint8_t aprs_gateway[3]; // 24 bit DMR ID, big endian; 0 / 0xFFFFFF: use the default
     uint8_t sms_format;      // the DMR text messages' format (dmr_sms.h); another value (a block before it): Motorola
     uint8_t aprs_via;        // APRS_VIA_x; 0xFF (a block before it): taken once from bits 1..2 (extra_options_load())
-    uint8_t sat_elevation;   // the satellite list's filter (#438): degrees + 1; 0 / above 90 (a block before it): 20
+    uint8_t sat_elevation;   // the satellite list's filter (#438): degrees + 1; 0 / above 90 (a block before it): 20.
+                             // Bit 7 with such a value under it: DMR alerts and checks not answered (#771)
     uint8_t p25_hang;        // bits 0 - 3: P25 trunking's voice channel hang (#498), its step + 1; 0 / 0xF (a block
                              // before it): 0. Bits 4 - 7: DTMF receive (#763), 8: on, others (0, 0xF before it): off
 } extra_options_block_t;
@@ -133,6 +134,8 @@ uint32_t extra_options_aprs_dmr_gateway(void);            // 24 bit DMR ID, defa
 void extra_options_set_aprs_dmr_gateway(uint32_t id);     // saved at once
 uint8_t extra_options_sat_elevation(void);                // degrees: the satellite list's # filter, passes above it
 void extra_options_set_sat_elevation(uint8_t degrees);    // saved at once; at most EXTRA_OPTIONS_SAT_ELEVATION_MAX
+bool extra_options_dmr_auto_answer(void); // DMR call alerts and radio checks answered (call_alert.c); on by default
+void extra_options_set_dmr_auto_answer(bool on);          // saved at once
 // P25 trunk following: how long the radio stays on the voice channel after a call (a reply there followed), the
 // steps 0.4 (as before, the default), 1, 2, 3, 5, 10 s
 #define EXTRA_OPTIONS_P25_HANGS 6

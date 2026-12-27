@@ -88,6 +88,7 @@
 #include "dmr_data.h"
 #include "lrrp.h"
 #include "sms.h"
+#include "call_alert.h"
 #include "sound.h"
 
 #define PCM_FRAMES    16  // 320 ms of decoded voice
@@ -353,6 +354,7 @@ static void data_burst(int ts, uint8_t dt, const dmr_burst_t *b)
     if (dt == DMR_DT_CSBK) {
         if (dmr_crc_ccitt_check(info, DMR_MASK_CSBK)) {
             dmr_soft_stats.csbks++;
+            call_alert_received(info);
         }
         return;
     }
