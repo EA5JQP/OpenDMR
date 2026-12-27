@@ -288,6 +288,9 @@ static void on_frame(void *ctx, const nxdn_frame_t *f)
             return;
         }
     }
+    if (f->cac_ok) { // a trunked system's control channel (always on the air): nothing to hear, the scan goes on
+        return;
+    }
     heard = true;
     heard_at = xTaskGetTickCount();
     if (f->sacch_ok) {
