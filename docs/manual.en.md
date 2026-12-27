@@ -82,10 +82,12 @@ other key changes below; on a VFO it is kept. A talk group or timeslot picked be
 VFO's own contact. In other modes a bubble says "DMR, P25, NXDN only".
 
 **Identify** (VFO only; no keys by default: set them in Key settings, or use the Identify tile of the VFO's editing
-screen). Tells which digital mode is on the VFO's receive frequency: DMR, P25, NXDN48, NXDN96, C4FM (YSF), D-STAR or
-M17, and what the signal carries: DMR's colour code (and timeslot when the signal tells it: a repeater, or direct mode
-TDMA), P25's NAC, NXDN's RAN, the YSF DG-ID, the M17 CAN; "Encrypted" for a DMR or P25 signal that is. All the modes
-are looked for on the same recording, no codec is loaded, so a transmission is usually told in 0.3 - 1.5 s. Nothing
+screen). Tells which digital mode is on the VFO's receive frequency: DMR, P25, NXDN48, NXDN96, C4FM (YSF), D-STAR, M17
+or TETRA, and what the signal carries: DMR's colour code (and timeslot when the signal tells it: a repeater, or direct mode
+TDMA), P25's NAC, NXDN's RAN, the YSF DG-ID, the M17 CAN, a TETRA cell's country and network codes (direct mode:
+DMO); "Encrypted" for a DMR or P25 signal that is. All the modes
+are looked for on the same recording, no codec is loaded, so a transmission is usually told in 0.3 - 1.5 s. TETRA needs a
+receiver of its own, taken in turn every 1.5 s, so it takes a little longer. Nothing
 digital (no signal, FM, noise) shows "No digital signal" after 3 s; it keeps looking. The left key (Apply) sets the VFO
 to the mode found and its colour code / NAC / RAN / DG-ID / CAN; Back leaves the VFO as it was. The radio only
 receives while this screen is shown.
@@ -401,12 +403,21 @@ The bottom bar shows `TETRA` and `25K`; until the cell is found, "Looking for a 
 the carrier tuned takes the card's place:
 - the talker's number (ISSI) large;
 - the group's number (GSSI) or the called number in the chip;
+- the name of the contact with that number instead of it (a private contact for the talker, a group contact for the
+  group; not from the DMR ID database: TETRA numbers are no DMR IDs);
 - the call's time;
 - its timeslot (`TS 2`).
 
 A call already going is found by its speech alone. On the status bar:
 - `ENC`: the call is encrypted, or could be, and its speech is never decoded;
-- `MUTE`: the speech is not played (TETRA voice off).
+- `MUTE`: the speech is not played (TETRA voice off, or the group left out by **DMR filt**).
+
+**Group filter**: the editing screen's **DMR filt** works on TETRA too: None every call, TG the channel's group only, TGL
+the groups of the channel's TG list. A call left out is shown but not played, and neither the scan nor the dual watch
+stays for it. With a filter set, a call found by its speech alone, its group not known yet, is not played either.
+
+**Last heard** lists the talkers of the calls that are not encrypted, with `TETRA` (`TETRA DMO` in direct mode) and the
+group; the channel screen's recent callers show them too.
 
 While a call that is not encrypted is on the carrier tuned, the status bar is green, the S meter lit and the green LED
 on, with TETRA voice on or off.
@@ -549,10 +560,11 @@ While transmitting:
   always stops on a signal (**Stop on signal** stays On; the CTCSS or DCS tone or the caller is shown there), and
   **▲** / **▼** pause it and go on.
 - **Identify** (the first row of the scan's settings): the signals the VFO scan identifies, a checkbox each: DMR, P25,
-  NXDN, C4FM, D-STAR, M17, Analog; the menu key on a row checks it or not. None checked is "Off": the scan as before.
+  NXDN, C4FM, D-STAR, M17, TETRA, Analog; the menu key on a row checks it or not. None checked is "Off": the scan as before.
   With some checked the scan stands at a signal it finds and looks what it is ("Identifying..." in the title, mostly
   1 - 3 s), and "Recent signals" shows it: `438.50000  DMR CC1 TS2  -82`, `439.12500  P25 293  -95`,
-  `433.46000  Analog 88.5Hz  -71` (the CTCSS or DCS tone, when it has one). A kind that
+  `433.46000  Analog 88.5Hz  -71` (the CTCSS or DCS tone, when it has one), `TETRA 302-1` (country and network code;
+  `TETRA DMO` in direct mode). With TETRA checked a signal that is not TETRA takes 1.3 s more. A kind that
   isn't checked is not listed and doesn't stop the scan.
   - Stop on signal off: noted, and the scan goes on. On: it stops at the signals checked and plays them in the mode
     found; the VFO's own mode is back when the scan goes on, and ending the scan there leaves the VFO on that frequency

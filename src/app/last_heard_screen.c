@@ -150,7 +150,8 @@ static void enter(void *arg)
 
 static void select_for_tx(int32_t selected, bool private_call)
 {
-    if (!row_get(selected, &entry) || last_heard_is_callsign(&entry)) {
+    if (!row_get(selected, &entry) || last_heard_is_callsign(&entry) ||
+        (last_heard_mode(&entry) == CODEPLUG_MODE_TETRA)) { // its groups are no talk groups, and nothing is sent there
         return;
     }
 
@@ -300,6 +301,12 @@ static void draw_row(int row, const last_heard_entry_t *e, bool selected, uint32
             length = snprintf(sub, sizeof(sub), "%s %s", text(TEXT_PRIVATE_CALL), text(TEXT_UI_ME));
         } else {
             length = snprintf(sub, sizeof(sub), "%s %lu", text(TEXT_PRIVATE_CALL), (unsigned long)called);
+        }
+    } else if (last_heard_mode(e) == CODEPLUG_MODE_TETRA) {
+        length = snprintf(sub, sizeof(sub), "TETRA%s", (e->timeslot == LAST_HEARD_TS_TETRA_DM) ? " DMO" : "");
+        if (called != 0) {
+            length += snprintf(&sub[length], sizeof(sub) - (size_t)length, "  %s %lu", text(TEXT_TG),
+                               (unsigned long)called);
         }
     } else {
         length = snprintf(sub, sizeof(sub), "%s %lu", text(TEXT_TG), (unsigned long)called);
