@@ -42,6 +42,7 @@
 #include "aprs.h"
 #include "aprs_dmr.h"
 #include "sms.h"
+#include "call_alert.h"
 #include "dmr.h"
 #include "ysf_radio.h"
 #include "systime.h"
@@ -139,10 +140,13 @@ static void state_sstv(cli_out_t *out)
     }
 }
 
+static void state_call(cli_out_t *out);
+
 const cli_state_t cli_radio_states[] = {
     {"radio", state_radio},
     {"aprs", state_aprs},
     {"sms", state_sms},
+    {"call", state_call},
     {"ysf", state_ysf},
     {"sstv", state_sstv},
     {NULL, NULL},
@@ -351,6 +355,58 @@ static void run_sms_call(cli_args_t *args, cli_out_t *out)
         }
     }
     reply_accepted(out, sms_send(0, false, strcmp(args->word[0], "-") ? args->word[0] : "", text));
+}
+
+/* ---- The DMR call alert and radio check (#771) ---- */
+
+// "call": the last one asked (call_alert.h CALL_ALERT_x, the radio, the tries), those received and answered, the last
+// alert's caller, the option
+static void state_call(cli_out_t *out)
+{
+    call_alert_status_t s;
+
+    call_alert_status(&s);
+    cli_put(out, "call_state", "%d", (int)s.state);
+    cli_put(out, "call_asked", "%lu %lu", (unsigned long)s.id, (unsigned long)s.tries);
+    cli_put(out, "call_received", "%lu %lu", (unsigned long)s.alerts, (unsigned long)s.checks);
+    cli_put(out, "call_answers", "%lu", (unsigned long)s.answers);
+    cli_put(out, "call_caller", "%lu", (unsigned long)s.caller);
+    cli_put(out, "call_auto_answer", "%d", extra_options_dmr_auto_answer() ? 1 : 0);
+}
+
+static void ask(cli_args_t *args, cli_out_t *out, dmr_csbk_kind_t kind)
+{
+    int32_t id;
+
+    if (args->count != 1) {
+        cli_error(out, "args");
+    } else if (cli_number(out, args->word[0], 1, 0xFFFFFF, &id)) {
+        reply_accepted(out, call_alert_ask(kind, (uint32_t)id));
+    }
+}
+
+// call alert ID, call check ID: on the DMR channel now; how it went: state call
+static void run_call_alert(cli_args_t *args, cli_out_t *out)
+{
+    ask(args, out, DMR_CSBK_ALERT);
+}
+
+static void run_call_check(cli_args_t *args, cli_out_t *out)
+{
+    ask(args, out, DMR_CSBK_CHECK);
+}
+
+// call answer on|off: the option DMR auto answer
+static void run_call_answer(cli_args_t *args, cli_out_t *out)
+{
+    bool on = (args->count == 1) && (strcmp(args->word[0], "on") == 0);
+
+    if ((args->count != 1) || (!on && (strcmp(args->word[0], "off") != 0))) {
+        cli_error(out, "args");
+        return;
+    }
+    extra_options_set_dmr_auto_answer(on);
+    cli_ok(out);
 }
 
 /* ---- SSB (test) ---- */
@@ -573,6 +629,9 @@ const cli_command_t cli_radio_commands[] = {
     {"sms format", "", run_sms_format},
     {"sms send", "", run_sms_send},
     {"sms call", "", run_sms_call},
+    {"call alert", "", run_call_alert},
+    {"call check", "", run_call_check},
+    {"call answer", "", run_call_answer},
     {"data", "", run_data},
     {"ssb tone", "", run_ssb_tone},
     {"ssb env", "", run_ssb_env},

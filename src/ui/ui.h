@@ -174,6 +174,7 @@ typedef enum {
     UI_NOTICE_OK,    // a tick: done
     UI_NOTICE_ERROR, // a cross: did not happen
     UI_NOTICE_MAIL,  // an envelope: a message came
+    UI_NOTICE_CALL,  // the antenna, blue: a radio asks for a call
     UI_NOTICE_LOCK,  // an i in a ring, as UI_NOTICE_INFO: the keypad locked (lock_screen.c)
     UI_NOTICE_UNLOCK, // a tick: unlocked
 } ui_notice_kind_t;

@@ -56,7 +56,7 @@ r.mode('vfo')                         # the home screen in VFO mode ('channel'),
 |---|---|---|
 | `version` | `proto=` `git=` `build=` | The protocol and the firmware build |
 | `help [GROUP]` | names | The command names (no usage text in the firmware: this page is the usage) |
-| `state [GROUP]` | key=value | All groups, or one: `ui`, `channel`, `dual`, `radio`, `aprs`, `sms`, `ysf`, `sstv`, `reset`, `counters` |
+| `state [GROUP]` | key=value | All groups, or one: `ui`, `channel`, `dual`, `radio`, `aprs`, `sms`, `call`, `ysf`, `sstv`, `reset`, `counters` |
 | `set [vfo=A\|B] KEY=VALUE ...` | ok | The VFO or channel shown, or (`vfo=`) that VFO whatever is shown; see below |
 | `dual on\|off` | ok | The dual watch on or off, as the editing screen's Dual watch tile does it (on: shown over the home screen) |
 | `key NAME[+NAME] [press\|release\|long]` | ok | A key. NAME: `green red up down left right star hash 0`-`9 sk1 sk2 ptt`; `sk1+star` is star with SK1 held; no kind: pressed and released |
@@ -75,6 +75,8 @@ r.mode('vfo')                         # the home screen in VFO mode ('channel'),
 | `sms format N` | ok | The DMR text messages' format, `dmr_sms.h` (**written to flash**) |
 | `sms send ID group\|private TEXT...` | ok / `refused` | A text message on the channel now |
 | `sms call CALL TEXT...` | ok / `refused` | A text message to a callsign: M17 (`-` for all), APRS on an FM channel with APRS |
+| `call alert ID`, `call check ID` | ok / `refused` | A DMR call alert or radio check to a radio, on the DMR channel now; how it went: `state call` |
+| `call answer on\|off` | ok | DMR call alerts and radio checks answered (**written to flash**) |
 | `data MS [fail]` | ok / `refused` | A test data burst through the radio task (no DMR engine, no RF): "sent" for MS, or failing |
 | `sstv rx on\|off` | ok | The SSTV receiver on any FM channel (the APRS receiver's recording), each image into the flash as a new one (the oldest replaced when the area is full); in RAM |
 | `sstv send rx\|tx` | ok / `refused` | The image received last or the one to send, sent on the FM channel now (keys up, plain FM with the channel's CTCSS / DCS); `refused`: sending already; error `no image`: none received. How it went: `state sstv` |

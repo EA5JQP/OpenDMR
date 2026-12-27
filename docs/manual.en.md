@@ -673,6 +673,7 @@ SK2 + # on a main screen: choose one and press the menu key, it becomes the tran
 - **DMR contacts**: one call type at a time, **#** changes it (group / private / all call). The menu key opens the
   actions: Select TX, Edit Contact, Delete Contact (deleting asks first; a talk group used by an RX group list can't
   be deleted).
+  A private call contact also has **Call alert** and **Radio check**, see [Last heard](#last-heard).
 - **FM DTMF contacts**: DTMF numbers for FM.
 - **New contact**: name (letters on the digit keys), number, type, timeslot; the menu key saves it.
 - **TG lists**: the RX group lists of the codeplug. The menu key opens one: **Add contact** first (a group call
@@ -709,9 +710,23 @@ receive filters take. A report only updates the position of a station already in
 stay); a station not there yet is added. Receive only: location requests are not answered.
 ▲ ▼ move (SK2 + ▲ ▼: first / last); menu key: transmit to that talk group from now on (SK2 + menu key: a private
 call to the caller); **#** held clears the list.
-**Menu key held**: the page of a caller whose position is known, of any mode: the distance and direction from you, when
-it was heard, its coordinates, locator, and its talker alias if it sent one; ▲ ▼ the other callers with a position, the
-menu key (**QR**) shows the position as a QR code.
+**Menu key held** on a DMR caller: **Call alert**, **Radio check** and, when its position is known, **Position** (the
+page described below).
+
+- **Call alert**: the other radio rings and shows who is looking for its user, asking for a call back. **Radio check**:
+  only finds out whether the other radio is on and in range; nothing shows on its screen.
+- Both are sent on the DMR channel in use, three times at most; the result is "Answered" or "No answer" (after about 10
+  seconds). To a private ID only, never to a talk group.
+- A call alert received rings, shows the caller and puts them on top of Last heard; the menu key (**Call back**) then
+  sets a private call to them, ready for the PTT.
+- Options → Radio options → **DMR auto answer** off: neither request is answered any more (an alert still rings). On by
+  default.
+- The format is the one of Motorola's and most other radios. Commands such as remote monitor or radio disable are
+  neither sent nor obeyed.
+
+**Menu key held** on another mode's caller whose position is known (on a DMR caller: **Position**) opens its page: the
+distance and direction from you, when it was heard, its coordinates, locator, and its talker alias if it sent one; ▲ ▼
+the other callers with a position, the menu key (**QR**) shows the position as a QR code.
 APRS stations heard (the packets of an APRS channel) are in the list too; Main menu → APRS → **Stations heard**
 shows them alone (there **#** held clears nothing). On one, the menu key opens its page: the
 distance and direction from you, when it was heard, its position, locator and comment; ▲ ▼ the other stations. There
@@ -981,6 +996,7 @@ then 2: the 12th row), slower the digit is a number of its own; else ▲ ▼.
 | User Power | PA drive of the "user" power level (+W-), 0 - 4100 (steps of 10 with SK2 held) |
 | DMR crc | Off: DMR data CRC errors are ignored |
 | DMR SMS format | The format DMR messages are sent in, see [Messages](#messages) |
+| DMR auto answer | On (default): call alerts and radio checks for this radio are answered; Off: not, see [Last heard](#last-heard) |
 | P25 VC hang | P25 trunk following: how long the radio stays on the voice channel after a call, a reply there played (0.4 s, the default: back to the control channel at once; 1, 2, 3, 5, 10 s) |
 | SSB TX | On: USB / LSB channels transmit (a test: the other sideband is not suppressed far enough yet). Off again at every power on |
 
