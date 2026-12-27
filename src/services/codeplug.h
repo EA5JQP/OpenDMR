@@ -127,7 +127,7 @@ typedef struct {
     uint16_t vfo_offset_freq;
     uint8_t vfo_flag5;
     uint8_t sql;
-    uint8_t not_in_codeplug_flag; // 0x01: a VFO; CODEPLUG_IDENTIFY, CODEPLUG_SILENT
+    uint8_t not_in_codeplug_flag; // 0x01: a VFO; CODEPLUG_IDENTIFY, CODEPLUG_SILENT, CODEPLUG_ACARS
     int not_in_codeplug_distance_x10;
 } codeplug_channel_t;
 
@@ -135,6 +135,8 @@ typedef struct {
 #define CODEPLUG_IDENTIFY 0x80
 // ... the speaker closed on it, whatever is received (FM: the VFO scan looking what a signal is, scan_ident.c)
 #define CODEPLUG_SILENT   0x40
+// ... an AM channel with the ACARS receiver on it (acars_screen.c; CODEPLUG_SILENT with it)
+#define CODEPLUG_ACARS    0x20
 
 // P25 channels (and VFOs): the NAC, 12 bits, in the bytes DMR's colour code and the unused one hold (P25 has no colour
 // code): low 8 bits in tx_colour, high 4 in unused2 with 0xA0 over them (0x00 / 0xFF from the CPS: not set, 293)

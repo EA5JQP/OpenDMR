@@ -58,6 +58,7 @@
 #include "sms.h"
 #include "dmr_sms.h"
 #include "text_entry.h"
+#include "text_wrap.h"
 #include "message_box.h"
 #include "tx_target.h"
 #include "lock_screen.h"
@@ -68,7 +69,6 @@
 #define READ_TEXT_Y (BODY_TOP + WIDGET_CHIP_HEIGHT + 9) // reading: the text under the chips and their separator
 #define TEXT_W      (FB_WIDTH - (2 * WIDGET_SAFE))      // writing: the text plain between the safe margins
 #define UNDERLINE_H 2                                   // writing: the accent line under the text while it has focus
-#define LINES_MAX   48          // wrapped lines of a message kept
 #define ENTRY_MAX   255         // octets typed (text_entry.c)
 
 static sms_t msg; // the message shown (512 octets: not on the UI task's stack)
@@ -109,26 +109,6 @@ static void peer_of(int box, const sms_t *m, char *out, int size)
     }
 }
 
-// how long ago: "now", "5m", "3h", "2d" (no clock: "")
-static void ago(uint32_t when, char *out, int size)
-{
-    uint32_t now = datetime_now();
-    out[0] = 0;
-    if ((when == 0) || (now < when) || !datetime_is_valid()) {
-        return;
-    }
-    uint32_t s = now - when;
-    if (s < 60) {
-        snprintf(out, (size_t)size, "<1m");
-    } else if (s < 3600) {
-        snprintf(out, (size_t)size, "%lum", (unsigned long)(s / 60));
-    } else if (s < 86400) {
-        snprintf(out, (size_t)size, "%luh", (unsigned long)(s / 3600));
-    } else {
-        snprintf(out, (size_t)size, "%lud", (unsigned long)(s / 86400));
-    }
-}
-
 // The mode's name as the chips and the rows show it
 static const char *mode_name(uint8_t mode)
 {
@@ -136,44 +116,6 @@ static const char *mode_name(uint8_t mode)
 }
 
 static const text_id_t status_text[] = {TEXT_SMS_SENDING, TEXT_SMS_SENT, TEXT_SMS_DELIVERED, TEXT_SMS_FAILED};
-
-// Word wrap: the starts and lengths (octets) of the lines of t within width; their count
-static int wrap(const char *t, const font_t *font, int32_t width, uint16_t *start, uint16_t *len, int max)
-{
-    int n = 0;
-    const char *line = t;
-    while (*line && (n < max)) {
-        const char *p = line, *space = NULL, *end = line;
-        char buf[SMS_TEXT_MAX + 1];
-        for (;;) {
-            const char *q = p;
-            uint32_t c = font_utf8_next(&q);
-            if ((c == 0) || (c == '\n')) {
-                end = p;
-                break;
-            }
-            size_t k = (size_t)(q - line);
-            memcpy(buf, line, k);
-            buf[k] = 0;
-            if ((font_text_width(font, buf) > width) && (p > line)) {
-                end = (space && (space > line)) ? space : p; // at the last space, else before this character
-                break;
-            }
-            if (c == ' ') {
-                space = p;
-            }
-            p = q;
-        }
-        start[n] = (uint16_t)(line - t);
-        len[n] = (uint16_t)(end - line);
-        n++;
-        line = end;
-        if ((*line == '\n') || (*line == ' ')) {
-            line++;
-        }
-    }
-    return n;
-}
 
 // Deleting: SK2 + the left key, in a box (the selected message) or reading one, asked first. While SK2 is held the left
 // soft key says "Delete".
@@ -310,7 +252,7 @@ static void box_draw(void)
         if (box == SMS_OUTBOX) {
             snprintf(when, sizeof(when), "%s", text(status_text[msg.status & 3]));
         } else {
-            ago(msg.time, when, sizeof(when));
+            text_ago(msg.time, when, sizeof(when));
         }
         // the text's start, one line; the mode before it (M17, APRS)
         snprintf(sub, sizeof(sub), "%s%s%.56s", (msg.mode != SMS_MODE_DMR) ? mode_name(msg.mode) : "",
@@ -339,7 +281,6 @@ static const ui_screen_t box_screen = {
 
 /* ---- reading ---- */
 
-static uint16_t line_start[LINES_MAX], line_len[LINES_MAX];
 static int lines, read_first, read_box, read_index;
 static const ui_screen_t compose_screen;
 
@@ -378,7 +319,7 @@ static void read_enter(void *arg)
     if (read_box == SMS_INBOX) {
         sms_mark_read(read_index);
     }
-    lines = wrap(msg.text, body_font(), FB_WIDTH - (2 * WIDGET_SAFE), line_start, line_len, LINES_MAX);
+    lines = text_wrap(msg.text, body_font(), FB_WIDTH - (2 * WIDGET_SAFE));
 }
 
 static bool read_handle(const ui_event_t *ev)
@@ -456,7 +397,7 @@ static void read_draw(void)
     int32_t limit = FB_WIDTH - WIDGET_SAFE;
     int32_t x = WIDGET_SAFE;
 
-    ago(msg.time, when, sizeof(when));
+    text_ago(msg.time, when, sizeof(when));
     if (when[0]) {
         draw_text(limit, BODY_TOP + ((WIDGET_CHIP_HEIGHT - font_roboto17.line_height) / 2), when, &font_roboto17,
                   FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_LABEL);
@@ -478,8 +419,8 @@ static void read_draw(void)
     int32_t y = READ_TEXT_Y;
     for (int i = read_first; (i < lines) && (i < (read_first + read_rows())); i++) {
         char line[SMS_TEXT_MAX + 1];
-        memcpy(line, &msg.text[line_start[i]], line_len[i]);
-        line[line_len[i]] = 0;
+        memcpy(line, &msg.text[text_wrap_start[i]], text_wrap_length[i]);
+        line[text_wrap_length[i]] = 0;
         draw_text(WIDGET_SAFE, y, line, body_font(), FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
         y += body_font()->line_height;
     }
@@ -671,12 +612,12 @@ static void compose_draw(void)
     static char shown[ENTRY_MAX + 2];
     size_t pos = focus ? entry_text.pos : strlen(compose.text);
     snprintf(shown, sizeof(shown), "%.*s%s%s", (int)pos, compose.text, focus ? "|" : "", &compose.text[pos]);
-    int n = wrap(shown, body_font(), TEXT_W, line_start, line_len, LINES_MAX);
+    int n = text_wrap(shown, body_font(), TEXT_W);
     int32_t top = LIST_VIEW_TOP + LIST_VIEW_ROW_HEIGHT + 6, bottom = BODY_BOTTOM - 22;
     int rows = (bottom - top - 8) / body_font()->line_height;
     int cursor_line = 0;
     for (int i = 0; i < n; i++) {
-        if ((line_start[i] <= pos) && (pos <= (size_t)(line_start[i] + line_len[i]))) {
+        if ((text_wrap_start[i] <= pos) && (pos <= (size_t)(text_wrap_start[i] + text_wrap_length[i]))) {
             cursor_line = i;
         }
     }
@@ -691,8 +632,8 @@ static void compose_draw(void)
     int32_t y = top + 4;
     for (int i = first; (i < n) && (i < (first + rows)); i++) {
         char line[ENTRY_MAX + 2];
-        memcpy(line, &shown[line_start[i]], line_len[i]);
-        line[line_len[i]] = 0;
+        memcpy(line, &shown[text_wrap_start[i]], text_wrap_length[i]);
+        line[text_wrap_length[i]] = 0;
         draw_text(WIDGET_SAFE, y, line, body_font(), FONT_ALIGN_LEFT, THEME_COLOUR_TEXT);
         y += body_font()->line_height;
     }

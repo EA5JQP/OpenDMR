@@ -57,6 +57,7 @@ typedef enum {
 } trx_demod_t;
 void trx_set_demod(trx_demod_t demod);
 void trx_am_gain_reset(void);   // AM: the gain from the top again (a retune)
+void trx_am_wide(void);         // AM of data (ACARS): the tones to 2400 Hz let through, until another demodulator
 uint8_t trx_am_gain_step(void); // AM, every 25 ms: the gain set from the RSSI; the dB taken off (0 outside AM)
 
 

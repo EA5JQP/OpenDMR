@@ -15,7 +15,7 @@ permission (see "Licences").
 Features: DMR / FM / **P25** (Phase 1 simplex group calls) / **NXDN** (NXDN48 simplex group and individual calls) / **M17** / **YSF** (System Fusion DN simplex) / **D-STAR**
 receive and transmit, channels and VFO, scan, dual watch, contacts, last heard, FM broadcast
 radio, GPS, APRS beacons, amateur satellite passes, SSTV pictures
-(receive and send, 14 modes, also from a satellite pass), DMR hotspot (MMDVM), VOX, user-defined keys, ... See the
+(receive and send, 14 modes, also from a satellite pass), ACARS receive (the aircraft's text messages), DMR hotspot (MMDVM), VOX, user-defined keys, ... See the
 [user manual](docs/manual.en.md).
 
 <p align="center">
