@@ -69,7 +69,7 @@
 volatile ident_radio_stats_t ident_radio_stats;
 volatile uint32_t ident_all_at_once;
 
-static const p25_demod_sync YSF_DEMOD_SYNC = {YSF_SYNC, YSF_SYNC_DIBITS, 17, 259}; // as ysf_radio.c
+static const p25_demod_sync YSF_DEMOD_SYNC = {YSF_SYNC, YSF_SYNC_DIBITS, 17, 259, 13}; // as ysf_radio.c
 
 static struct {
     int16_t rrc_hist[2 * FSK4_RRC_TAPS];
