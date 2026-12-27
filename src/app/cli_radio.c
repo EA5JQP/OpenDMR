@@ -114,8 +114,8 @@ static void state_ysf(cli_out_t *out)
 }
 
 // "sstv": the receiver (wanted, its state, the image's mode, frames decoded / stored of all, sync %, offset Hz, images
-// begun, frames dropped), the sender (its state, the last result, frames sent / late), the slots (valid, mode,
-// frames written, end mark)
+// begun, frames dropped), the sender (its state, the last result, frames sent / late), the images received that the
+// flash holds, the newest of them and the one to send (valid, mode, frames written, end mark)
 static void state_sstv(cli_out_t *out)
 {
     sstv_rx_status_t rx;
@@ -129,9 +129,11 @@ static void state_sstv(cli_out_t *out)
             (unsigned long)rx.images, (unsigned long)rx.dropped);
     cli_put(out, "sstv_tx", "%d %d %d %u/%u %lu %lu", (int)tx.state, (int)tx.result, (int)tx.mode, (unsigned)tx.sent,
             (unsigned)tx.frames, (unsigned long)tx.late, (unsigned long)tx.sendings);
-    for (int i = 0; i < SSTV_SLOTS; i++) {
-        bool ok = sstv_store_info(i, &slot) && slot.valid;
-        cli_put(out, (i == SSTV_SLOT_RX) ? "sstv_slot_rx" : "sstv_slot_tx", "%d %d %u/%u %u", ok ? 1 : 0,
+    uint32_t base[2] = {0, SSTV_STORE_TX};
+    cli_put(out, "sstv_images", "%d", sstv_store_newest(&base[0]));
+    for (int i = 0; i < 2; i++) {
+        bool ok = (base[i] != 0) && sstv_store_info(base[i], &slot);
+        cli_put(out, (i == 0) ? "sstv_slot_rx" : "sstv_slot_tx", "%d %d %u/%u %u", ok ? 1 : 0,
                 ok ? (int)slot.mode : -1, ok ? (unsigned)slot.written : 0u, ok ? (unsigned)slot.frames : 0u,
                 ok ? (unsigned)slot.end : 0xFFu);
     }
@@ -518,7 +520,8 @@ static void run_sstv_rx(cli_args_t *args, cli_out_t *out)
     cli_ok(out);
 }
 
-// sstv send rx|tx: the image of that slot sent on the FM channel now (keys up); sstv stop: the sending ended
+// sstv send rx|tx: the image received last or the one to send, sent on the FM channel now (keys up); sstv stop: the
+// sending ended
 static void run_sstv_send(cli_args_t *args, cli_out_t *out)
 {
     bool rx = (args->count == 1) && (strcmp(args->word[0], "rx") == 0);
@@ -527,7 +530,12 @@ static void run_sstv_send(cli_args_t *args, cli_out_t *out)
         cli_error(out, "args");
         return;
     }
-    reply_accepted(out, sstv_tx_send(rx ? SSTV_SLOT_RX : SSTV_SLOT_TX));
+    uint32_t base = SSTV_STORE_TX;
+    if (rx && (sstv_store_newest(&base) == 0)) {
+        cli_error(out, "no image");
+        return;
+    }
+    reply_accepted(out, sstv_tx_send(base));
 }
 
 static void run_sstv_stop(cli_args_t *args, cli_out_t *out)

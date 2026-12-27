@@ -873,24 +873,29 @@ with CPS".
 <img src="manual/en/sstv-menu.png" alt="SSTV menu"> <img src="manual/en/sstv-send.png" alt="SSTV send">
 
 Main menu → **SSTV** (after Satellite): slow-scan TV pictures, received and sent on the channel or VFO of the main
-screen, which must be **FM** (else: "Needs an FM channel"). The radio keeps **one received picture** and **one
-picture to send** (written by the OpenDMR CPS's SSTV page, see [13](#13-cps-hotspot-firmware-update)), both at full
-size, kept when the radio is off.
+screen, which must be **FM** (else: "Needs an FM channel"). The radio keeps **the received pictures** and **one
+picture to send** (written by the OpenDMR CPS's SSTV page, see [13](#13-cps-hotspot-firmware-update)), all at full
+size, kept when the radio is off. There is room for about 17 pictures in Robot 36, 12 in PD50 or 3 in PD120 (fewer
+with a picture to send, which takes its part of the same room). When it is full, a new picture replaces the oldest.
 
 **Receiving.** The receiver runs only while this page is open. 14 modes are found by their header (VIS code), with no
 setting: Robot 36 and 72; PD 50, 90, 120, 160, 180, 240 and 290; Martin 1 and 2; Scottie 1, 2 and DX. The picture is
 drawn row by row as it comes in; under it are the mode, the rows, **Sync** (how well the line pulses are found),
 **Offset** (how far the tones are off, in Hz: small offsets are followed by themselves) and the signal in dBm. A
-finished picture replaces the last one and gives a short beep. Waiting, the page shows the last picture dimmed, with
-its time and mode ("Last 12:11 PD120").
+finished picture gives a short beep and is kept with the others; a false start of a few rows is not. Waiting, the page
+shows the last picture dimmed, with its time and mode ("Last 12:11 PD120").
+
+**The pictures before it.** While no picture is coming in, **▶** or **▼** shows the next older one, **◀** or **▲** the
+next newer one; under it are its place, date, time and mode ("2/7 12-26 12:11 PD120", 1 is the newest). The knob, the
+PTT and the menu work on the picture shown. A new picture brings the page back to the newest.
 
 **Looking at it.** The pictures are bigger than the screen (PD120 is 640 × 496). The **knob** opens the zoom view
 (clockwise at **1:1**, anticlockwise with the whole picture fitted); there the knob goes between the whole picture,
 **1:1** and **2:1**, **▲ ▼ ◀ ▶** move it, and a small map in the corner shows where you are. The zoom shows in the status
 bar when there is room; the back key returns to the receive view.
 
-**Sending.** **PTT** on the page opens the send view: the picture (the CPS's one, or else the received one), its mode,
-how long it takes on the air and the channel. **PTT again sends it.** The send view shows a red line moving down the
+**Sending.** **PTT** on the page opens the send view: the picture (the CPS's one, or else the received one
+shown), its mode, how long it takes on the air and the channel. **PTT again sends it.** The send view shows a red line moving down the
 picture, the rows, the time left and the power. **Back** or **PTT** stops it. At the end a bubble says "Image sent"
 or "Not sent". The picture goes out in the mode it was written or received in: Robot 36 takes 36 s, PD120 about
 2 minutes, PD290 almost 5 minutes; keep the transmit timeout longer than that.
@@ -899,12 +904,12 @@ or "Not sent". The picture goes out in the mode it was written or received in: R
 
 | Item | |
 |---|---|
-| View image | The zoom view of the received picture |
-| Send received image | The send view with the received picture |
+| View image | The zoom view of the received picture shown |
+| Send received image | The send view with the received picture shown |
 | Send CPS image | The send view with the CPS's picture ("No image" when none was written) |
 | Receive | The receiver on / off while the page is open (off: the page only shows the pictures) |
 | Beep when received | The beep at the end of a picture |
-| Delete image | Deletes the received picture, a whole or a partial one (not while one is coming in or being sent) |
+| Delete image | Deletes the received picture shown, a whole or a partial one (not while one is coming in or being sent) |
 
 **From a satellite.** On the pass screen of an FM satellite (the voice frequencies), **▲** opens this page on the
 satellite's downlink. The receive frequency keeps following the Doppler (in 500 Hz steps), and while sending the
@@ -1232,15 +1237,16 @@ While it is there it is used instead of the CPS's database; RadioID's list has n
 
 ### SSTV pictures (OpenDMR CPS)
 
-The OpenDMR CPS's **SSTV** page writes the picture to send and reads the two pictures the radio keeps:
+The OpenDMR CPS's **SSTV** page writes the picture to send and reads the pictures the radio keeps:
 
 - **Image to send**: **Open picture**, choose the **Mode** (the size and the time on the air are shown) and how the
   picture is fitted to the mode's shape: **Fill (edges cut)** or **Whole (black bars)**. **Write to radio** replaces
   the radio's picture to send (Robot 36 takes a few seconds, PD290 about a minute). It is written on its own, not with
-  the codeplug.
-- **On the radio**: **Read received image** / **Read image to send** show the picture with its mode, time, frequency,
-  tone offset and how many lines came in (complete, ended early or not complete); **Save PNG** saves it at its proper
-  shape.
+  the codeplug. Received pictures in its place are lost: the page asks first.
+- **On the radio**: **Read received images** lists the received pictures, the newest first, each read with its own
+  **Read** or all with **Read all**; **Read image to send** reads the other one. Each picture is shown with its
+  mode, time, frequency, tone offset and how many lines came in (complete, ended early or not complete); **Save PNG**
+  saves it at its proper shape.
 
 The pictures are kept in the flash after the CPS's DMR ID database, which the OpenDMR CPS keeps below them.
 
@@ -1282,6 +1288,6 @@ firmware: see the README.
 - M17: simplex voice and text messages only (no other packet data, no encryption), always to ALL; the voice is duller than DMR / NXDN (Codec 2 3200).
 - YSF: DN / VW simplex voice only, always to ALL; no Wires-X, pictures or other data. GPS rides in DN / V-D1 calls only (VW has none); the transmit side has not been tested with a Yaesu radio.
 - D-STAR: voice and the message (no GPS / D-PRS, fast data); tone frames are not played.
-- SSTV: one received picture and one to send are kept; no text or callsign is added to a picture; the receiver
-  runs only on its page; FM only. Sending from a satellite has not been tried on the air.
+- SSTV: one picture to send is kept, and as many received ones as fit (about 17 in Robot 36, 3 in PD120); no
+  text or callsign is added to a picture; the receiver runs only on its page; FM only. Sending from a satellite has not been tried on the air.
 - Not fully tested on the air yet: the hotspot's CW ID, satellite passes, talkaround, distance sort.
