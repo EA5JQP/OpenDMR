@@ -78,6 +78,7 @@ bool fd68xx_synthesizer_locked(void);
 void fd68xx_set_volume(uint8_t rx_volume); // the receive level as the stock firmware (0x300f148: 0x31E0 | level)
 void fd68xx_set_bandwidth(trx_bandwidth_t bandwidth);
 void fd68xx_am_gain_reset(void);   // AM: the gain from the top again (a new frequency)
+void fd68xx_am_wide(void);         // AM: the filters for ACARS's tones, until the next fd68xx_set_demod()
 uint8_t fd68xx_am_gain_step(void); // AM, every 25 ms: the gain from the RSSI; the dB taken off (0 outside AM)
 void fd68xx_idle(void);
 void fd68xx_set_frequency(uint32_t frequency); // the frequency words 0x38 / 0x39 (10 Hz units)

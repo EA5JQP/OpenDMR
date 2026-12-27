@@ -943,6 +943,33 @@ satellite's downlink. The receive frequency keeps following the Doppler (in 500 
 uplink is moved in steps too, without ending the transmission. Back returns to the pass. The ISS sends SSTV (PD120,
 145.800 MHz) on some event days: open its pass and wait on this page.
 
+### ACARS
+
+<img src="manual/en/acars.png" alt="ACARS"> <img src="manual/en/acars-message.png" alt="ACARS message">
+
+Main menu → **ACARS** (after SSTV): the text messages between aircraft and the ground on VHF ACARS (air band, AM,
+2400 bit/s), receive only. The receiver runs only while this page is open; the channel of the main screen is left as
+it is, and the speaker stays silent.
+
+**The frequency.** At the top are the frequency, where it is used and the signal. **◀ ▶** or the **knob** go through the
+usual ones: 131.550 worldwide; 131.725, 131.525, 131.825, 131.850, 136.900, 136.925 and 136.750 in Europe; 130.025,
+129.125, 130.425, 130.450, 131.125, 131.475, 136.700, 136.750, 136.800 and 136.850 in North America; 131.450 in Asia and
+the Pacific. The **digits** type any other one. Which are in use depends on where you are: try 131.550 first.
+
+**The list.** The newest message is at the top, two lines each: the aircraft's registration, the flight and how long ago;
+the label (the kind of message) and the text's start, or what the label means when there is no text. Under the list is
+how many messages were received and how many damaged since this frequency was tuned (one with a wrong check sum is not shown;
+a wrong bit or two are corrected with it). **▲ ▼** select, the **menu key** opens a message, **SK2 held + the menu key**
+deletes them all (asked first).
+
+**A message.** The flight and the message's number; the label, what it means, and whether it came from the aircraft or
+from the ground; the block, the mode and the block it acknowledges (ACK); the frequency, the signal, the date and time;
+then the text. **▲ ▼** scroll, **◀ ▶** or the knob go to the newer or older message. A message from the ground does not
+say the flight.
+
+The last 250 or so messages are kept when the radio is off. The text is in each airline's own format, often
+abbreviations and numbers. Follow your country's rules on receiving aeronautical communications.
+
 ### Radio info
 
 <img src="manual/en/radio-info.png" alt="Radio info">
@@ -1318,4 +1345,6 @@ firmware: see the README.
 - D-STAR: voice and the message (no GPS / D-PRS, fast data); tone frames are not played.
 - SSTV: one picture to send is kept, and as many received ones as fit (about 17 in Robot 36, 3 in PD120); no
   text or callsign is added to a picture; the receiver runs only on its page; FM only. Sending from a satellite has not been tried on the air.
+- ACARS: received on its page only, one frequency at a time; the classic VHF ACARS (AM), not VDL Mode 2; in AM the dBm
+  shown are higher than the real ones.
 - Not fully tested on the air yet: the hotspot's CW ID, satellite passes, talkaround, distance sort.

@@ -90,6 +90,7 @@ static const struct {
 #define AM_GAINS ((int)(sizeof(am_gains) / sizeof(am_gains[0])))
 
 static bool am_on;
+static uint16_t am_bandwidth = BANDWIDTH_AM; // fd68xx_am_wide()
 static uint16_t bandwidth_set = BANDWIDTH_12; // the channel's, back when AM ends
 static uint16_t am_4a_before;
 static struct {
@@ -247,6 +248,7 @@ void fd68xx_set_demod(trx_demod_t new_demod)
     if (am && !am_on) {
         am_4a_before = trx_spi_read(REG_AM_4A);
         trx_spi_write(REG_AM_4A, AM_4A);
+        am_bandwidth = BANDWIDTH_AM;
         trx_spi_write(REG_BANDWIDTH, BANDWIDTH_AM);
     } else if (!am && am_on) { // the AGC's gains (REG_AGC_3) from the FM / DMR table
         trx_spi_write(REG_AM_4A, am_4a_before);
@@ -254,6 +256,17 @@ void fd68xx_set_demod(trx_demod_t new_demod)
     }
     am_on = am;
     fd68xx_am_gain_reset();
+}
+
+// ACARS (#759): 1200 and 2400 Hz tones, which AM's narrowest filter bends: a bit's level depended on the bits beside it
+// by +-10 %, with this one by 2 % (measured 2026-12-26: 16.9 and 26 dB of a strong signal's bits over their spread, 11
+// and 12.4 dB of a weak one's)
+void fd68xx_am_wide(void)
+{
+    if (am_on) {
+        am_bandwidth = BANDWIDTH_SSB;
+        trx_spi_write(REG_BANDWIDTH, am_bandwidth);
+    }
 }
 
 // After fd68xx_set_demod(AM), the BK4829's AM (trx_fd6818b.c): the AM demodulator on (0x31 bit 0), the audio out FM's
@@ -323,7 +336,7 @@ void fd68xx_set_bandwidth(trx_bandwidth_t bandwidth)
     };
 
     bandwidth_set = values[bandwidth];
-    trx_spi_write(REG_BANDWIDTH, am_on ? BANDWIDTH_AM : bandwidth_set);
+    trx_spi_write(REG_BANDWIDTH, am_on ? am_bandwidth : bandwidth_set);
 }
 
 void fd68xx_idle(void)

@@ -30,6 +30,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "acars_radio.h"
+#include "acars_store.h"
 #include "sstv_rx.h"
 #include "sstv_store.h"
 #include "sstv_tx.h"
@@ -114,6 +116,27 @@ static void state_ysf(cli_out_t *out)
     cli_put(out, "ysf_lon", "%ld", (long)call.longitude_e5);
 }
 
+// "acars": the receiver (running, its messages begun, good, of them corrected, damaged, lost before they were stored; the
+// CPU: halves of 6.67 ms, their microseconds, the longest), the messages kept, the newest one
+static void state_acars(cli_out_t *out)
+{
+    acars_radio_stats_t s;
+    acars_record_t r;
+
+    memcpy(&s, (const void *)&acars_radio_stats, sizeof(s));
+    cli_put(out, "acars_rx", "%d %lu %lu %lu %lu %lu", acars_radio_running() ? 1 : 0, (unsigned long)s.frames.syncs,
+            (unsigned long)s.frames.good, (unsigned long)s.frames.corrected, (unsigned long)s.frames.bad,
+            (unsigned long)s.dropped);
+    cli_put(out, "acars_cpu", "%lu %lu %lu %lu", (unsigned long)s.halves, (unsigned long)s.busy_us_sum,
+            (unsigned long)s.busy_us_max, (unsigned long)s.missed);
+    acars_store_open();
+    cli_put(out, "acars_kept", "%d", acars_store_count());
+    if (acars_store_get(0, &r)) {
+        cli_put(out, "acars_last", "%lu %lu %d %s %s %s %u", (unsigned long)r.seq, (unsigned long)r.frequency, (int)r.dbm,
+                r.message.reg, r.message.flight[0] ? r.message.flight : "-", r.message.label, (unsigned)r.message.length);
+    }
+}
+
 // "sstv": the receiver (wanted, its state, the image's mode, frames decoded / stored of all, sync %, offset Hz, images
 // begun, frames dropped), the sender (its state, the last result, frames sent / late), the images received that the
 // flash holds, the newest of them and the one to send (valid, mode, frames written, end mark)
@@ -149,6 +172,7 @@ const cli_state_t cli_radio_states[] = {
     {"call", state_call},
     {"ysf", state_ysf},
     {"sstv", state_sstv},
+    {"acars", state_acars},
     {NULL, NULL},
 };
 

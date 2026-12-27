@@ -65,6 +65,7 @@
 #include "ssb_radio.h"
 #include "ident_radio.h"
 #include "tetra_radio.h"
+#include "acars_radio.h"
 #include "mdc_rx.h"
 #include "heard_tone.h"
 #include "radio_internal.h"
@@ -212,7 +213,7 @@ void lna(bool on, uint32_t frequency)
 // digital channel the switch is high for it (radio_broadcast_amp())
 static volatile bool beep_path = false; // the audio switch to the baseband for a beep
 static volatile bool audio_sw_fm = false;
-static volatile bool aprs_low = false; // the APRS receiver has the switch low (aprs_gate())
+static volatile bool aprs_low = false; // the APRS (or ACARS) receiver has the switch low (aprs_path())
 static volatile bool audio_sw_broadcast = false;
 
 static void audio_switch(void)
@@ -271,7 +272,7 @@ static bool aprs_rx_rule(const codeplug_channel_t *c)
 // under a strong packet; the speaker stays quiet, its amplifier off until the squelch opens
 static bool af_out_closed(void)
 {
-    return aprs_low && is_fm() && !audio_sw_broadcast;
+    return aprs_low && (is_fm() || rs.acars_running) && !audio_sw_broadcast;
 }
 
 #define APRS_AMP_STOP_MS    20 // the amplifier off: silent after this (BROADCAST_AMP_STOP_MS)
@@ -616,6 +617,11 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
         tetra_radio_stop();
         rs.tetra_running = false;
     }
+    if (rs.acars_running) {
+        acars_radio_stop();
+        rs.acars_running = false;
+        aprs_path(false);
+    }
 
     if (valid) {
         if (!rs.has_channel || (next->rx_freq != rs.channel.rx_freq) || (next->mode != rs.channel.mode)) {
@@ -668,10 +674,20 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
         if (!is_fm()) {
             trx_set_demod(demod_of(rs.channel.mode));
         }
+        if ((rs.channel.not_in_codeplug_flag & CODEPLUG_ACARS) != 0) {
+            trx_am_wide();
+        }
         modem_set_frequency_calibration(cal->valid, cal->osc_tune, cal->rx_adjust, factory_cal_mod_bias(rs.channel.tx_freq));
         receive_on();
         aprs_rx_channel = aprs_rx_rule(&rs.channel);
         aprs_rx_update();
+        // ACARS: the AM audio into the recording the way the APRS receiver has FM's, the speaker's amplifier off
+        if ((rs.channel.not_in_codeplug_flag & CODEPLUG_ACARS) != 0) {
+            rs.acars_running = acars_radio_start();
+            if (rs.acars_running) {
+                aprs_path(true);
+            }
+        }
     } else {
         // DMR (trxSetModeAndBandwidth(), trxSetFrequency()): the engine stopped while the frequency changes, the
         // FD6818 DMR table each time (as FM's above: not what the mode before left in it), then the engine started on
