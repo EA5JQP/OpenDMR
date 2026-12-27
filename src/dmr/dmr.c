@@ -206,11 +206,10 @@ void dmr_modem_calibration(void)
     HRC7000SetDMRModemCalibration();
 }
 
-/* Transmitting (uiTxScreen.c): the engine transmits while trxTransmissionEnabled, from its timeslot interrupts. With
-   the software receiver running (dmr_soft.c) the PTT goes to it: it stops the recording, then has the engine transmit
-   (dmr_engine_transmit()) */
+/* Transmitting (uiTxScreen.c): the PTT goes to the software receiver (dmr_soft.c), which sends the voice. The engine
+   sends the hotspot's calls, while trxTransmissionEnabled, from its timeslot interrupts */
 
-void dmr_engine_transmit(bool on)
+static void dmr_engine_transmit(bool on)
 {
     HRC7000ClearIsWakingState();
     if (on && (settings.location_lat != SETTINGS_UNITIALISED_LOCATION_LAT)) {
@@ -219,17 +218,7 @@ void dmr_engine_transmit(bool on)
     trxTransmissionEnabled = on;
 }
 
-// the engine's receive state from scratch (it stood aside while the software receiver recorded)
-void dmr_engine_resume(void)
-{
-    CPU_SR_ALLOC();
-
-    CPU_CRITICAL_ENTER();
-    HRC7000InitDigital();
-    CPU_CRITICAL_EXIT();
-}
-
-bool dmr_engine_transmitting(void)
+static bool dmr_engine_transmitting(void)
 {
     return trxTransmissionEnabled || trxIsTransmitting;
 }
@@ -238,7 +227,7 @@ void dmr_transmit(bool on)
 {
     if (dmr_soft_running()) {
         dmr_soft_ptt(on);
-    } else {
+    } else if (!on || (settingsUsbMode == USB_MODE_HOTSPOT)) { // the engine has no voice of its own to send
         dmr_engine_transmit(on);
     }
 }
@@ -322,7 +311,7 @@ bool dmr_repeater_mode(void)
     return currentRadioDevice->trxDMRModeTx == DMR_MODE_RMO;
 }
 
-// In software only (dmr_soft.c): the engine's transmission (dmr_soft_tx 0) has no beep
+// In software only (dmr_soft.c)
 void dmr_repeater_answer_beep(bool on)
 {
     dmr_soft_answer_beep = on;
