@@ -456,10 +456,10 @@ void rx_settle(uint32_t ms)
 }
 
 // Receive on the channel: radioSetRx(), radioSetFrequency(), radioSetIF(). NXDN96 through the 25 kHz IF bandwidth
-// (trx.c bandwidth(); it never transmits)
+// (trx.c bandwidth(); it never transmits). AM's bandwidth is the FD6818's only (the baseband's changes FM's level)
 void receive_on(void)
 {
-    bool wide = is_wide() || codeplug_channel_nxdn96(&rs.channel);
+    bool wide = codeplug_channel_wide(&rs.channel) || codeplug_channel_nxdn96(&rs.channel);
 
     modem_pa_drive(0);
     gpio_output(PIN_PA_VHF, false);
@@ -467,7 +467,7 @@ void receive_on(void)
     lna(true, rs.channel.rx_freq);
     trx_receive(wide);
     if (is_analog()) {
-        modem_fm_receive(wide, factory_cal_rx_dac_gain());
+        modem_fm_receive(is_wide(), factory_cal_rx_dac_gain());
     }
     trx_set_frequency(rs.channel.rx_freq, wide);
     trx_receive(wide);
