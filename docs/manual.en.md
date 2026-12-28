@@ -1145,8 +1145,8 @@ to the channel's location, set in the CPS, on the channel screen, e.g. `12.3km N
 radio's own GPS position in degrees, minutes and seconds, e.g. `34°36'13"S 58°22'54"W`, on the channel and VFO
 screens and while transmitting, in every mode; `GPS --` without a fix, `GPS Off` with the GPS off); Style (Colour, or Classic: the
 controls as up to 0.11; today the S meter: one bar from green to yellow, or segments in green; red over S9 in both);
-Font size (Normal, or Large: the menu lists draw fewer, taller rows in a bigger font, for reading them from farther
-away; the information pages keep their size); Theme (the whole look, colours and bands):
+Font size (Normal, or Large: the rows of the menus, lists and information pages in a bigger font, for reading them from
+farther away; the graphic pages, a tile's editing page and an APRS station's page keep their size); Theme (the whole look, colours and bands):
 
 | Theme | |
 |---|---|

@@ -637,7 +637,7 @@ static void draw_list(void)
         data.name = satellite_name(e->sat);
         data.value = value;
         data.sub = sub;
-        list_view_draw_row2(LIST_VIEW_TOP + (row * LIST_VIEW_ROW2_HEIGHT), &data);
+        list_view_draw_row2(LIST_VIEW_TOP + (row * list_view_row2_height_shown()), &data);
     }
     bars_draw_keys((entry_count > 0) ? text(TEXT_UI_SELECT) : NULL, text(TEXT_UI_BACK));
 }

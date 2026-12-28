@@ -755,13 +755,13 @@ static void pick_draw(void)
             .checked = p->checked && p->checked(index),
         };
 
-        list_view_draw_row_shown(row, &data);
+        list_view_draw_row(row, &data);
     }
 
     if (count == 0) { // a dimmed "List empty" row, nothing to pick
         list_view_row_t empty = {.icon = ICONS_COUNT, .name = text(TEXT_LIST_EMPTY), .dimmed = true};
 
-        list_view_draw_row_shown(0, &empty);
+        list_view_draw_row(0, &empty);
     }
     bars_hint_t arrows = {BARS_KEY_ARROWS, (count > 0) ? text(TEXT_UI_MOVE) : NULL};
     bars_hint_t pick = {BARS_KEY_MENU, (count > 0) ? text(p->action ? p->action : TEXT_UI_SELECT) : NULL};
