@@ -57,6 +57,7 @@ typedef struct {
     const ui_screen_t *screen;
     void *arg;     // given to ui_push(), kept for the level
     int32_t state; // the screen's own value for this level (e.g. the selected row of a list)
+    int32_t first; // a list's first item shown + 1 (ui_first()); 0: not drawn yet
     uint8_t icon;  // of the menu item that opened it, on its title (ui_push_titled()); UI_NO_ICON: none
 } level_t;
 
@@ -197,6 +198,7 @@ void ui_push_titled(const ui_screen_t *screen, void *arg, uint8_t icon)
     stack[depth].screen = screen;
     stack[depth].arg = arg;
     stack[depth].state = 0;
+    stack[depth].first = 0;
     stack[depth].icon = icon;
     depth++;
     enter_top(arg);
@@ -221,6 +223,7 @@ void ui_replace(const ui_screen_t *screen, void *arg)
     stack[depth - 1].screen = screen; // the level's icon kept: the same item's screens one after the other
     stack[depth - 1].arg = arg;
     stack[depth - 1].state = 0;
+    stack[depth - 1].first = 0;
     enter_top(arg);
 }
 
@@ -290,6 +293,13 @@ int32_t *ui_state(void)
     static int32_t none;
 
     return (depth > 0) ? &stack[depth - 1].state : &none;
+}
+
+int32_t *ui_first(void)
+{
+    static int32_t none;
+
+    return (depth > 0) ? &stack[depth - 1].first : &none;
 }
 
 void ui_key_beep(const int16_t *melody)

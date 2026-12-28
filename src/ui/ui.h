@@ -161,6 +161,7 @@ const ui_screen_t *ui_top_screen(void); // the screen on top
 void *ui_arg(void);      // the arg the screen on top was pushed with
 uint8_t ui_title_icon(void); // the icon the screen on top was pushed with (ui_push_titled()); UI_NO_ICON: none
 int32_t *ui_state(void); // a value kept for the screen on top, 0 when pushed (e.g. its selected row)
+int32_t *ui_first(void); // the same for a list's place on the page: its first item shown + 1, 0 when pushed (ui/list.c)
 
 void ui_timer_start(uint32_t ms); // one UI_EVENT_TIMER for the screen on top, after ms
 
