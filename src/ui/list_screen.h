@@ -95,6 +95,7 @@ typedef struct {
     ui_item_type_t type;
     const void *target;
     void *arg;
+    text_id_t section; // the heading of the group that begins with this item; 0 (the language name, never one): none
 } ui_item_t;
 
 typedef struct {
@@ -103,6 +104,9 @@ typedef struct {
     uint8_t count;
     bool (*keys)(const ui_event_t *ev); // more keys of this list, before the list's own; true: taken; may be NULL
     void (*leave)(void);                // when the list is left, after the settings are saved; may be NULL
+    // Shown as large icons (icons_large_id_t, one an item) instead of rows: up to ICON_GRID_CELLS items that open
+    // something. The four arrows move, the digits 1 - 9 open; NULL: rows
+    const uint8_t *large_icons;
 } ui_list_t;
 
 // A list of names from the data (zones, contacts ...), pushed with ui_push(&pick_list_screen, (void *)&a_pick_list):

@@ -207,7 +207,8 @@ typedef enum {
     BARS_KEY_MENU,       // the menu key (left)
     BARS_KEY_BACK,       // the back key (right)
     BARS_KEY_ARROWS_KNOB, // the arrows' mark and the knob's: the arrows lit and the knob do the same thing
-    BARS_KEY_PTT          // the PTT, by name (the SSTV page: it sends the image)
+    BARS_KEY_PTT,         // the PTT, by name (the SSTV page: it sends the image)
+    BARS_KEY_DIGITS       // the digits 1 to 9 (the icon menus)
 } bars_key_t;
 // The arrows lit in the arrows' mark (bars_hint_t.arrows): the others dim; none given: all lit
 #define BARS_ARROW_UP    0x01
@@ -391,6 +392,45 @@ void grid_view_draw_cell(int32_t x, int32_t y, int32_t w, const grid_view_cell_t
 void grid_view_draw_box(int32_t x, int32_t y, int32_t w, int32_t h, bool selected);
 // Under the tiles: up and down marks, lit when there are rows that way (none when all the rows are shown)
 void grid_view_draw_scroll(int32_t top, int first_row, int rows);
+
+// ---- Settings (settings_view.c): the rows of a page of settings, of different heights, the selected one opened ----
+#define SETTINGS_VIEW_TOP    (LIST_VIEW_TOP + 1)
+#define SETTINGS_VIEW_HEIGHT (WIDGET_HINT_BAR_TOP - 1 - SETTINGS_VIEW_TOP)
+
+typedef struct {
+    const char *heading; // of the group that begins with this row; NULL: none
+    const char *name;
+    const char *value; // NULL or "": none
+    bool selected;
+    bool is_bool;    // a switch while the value is On or Off
+    bool adjustable; // the knob and LEFT / RIGHT change it
+    bool opens;      // the menu key does something
+    bool has_range;  // number, min and max: a slider
+    int16_t number;
+    int16_t min;
+    int16_t max;
+    const text_id_t *options; // a choice: all of them, option the one chosen; NULL: not one
+    uint8_t options_count;
+    uint8_t option;
+} settings_view_row_t;
+
+int32_t settings_view_height(const settings_view_row_t *row); // with its heading
+void settings_view_draw(int32_t y, const settings_view_row_t *row);
+
+// ---- Icon grid (icon_grid.c): a menu as large icons, their names under them, all on one page ----
+#define ICON_GRID_COLUMNS 3
+#define ICON_GRID_CELLS   9
+
+typedef struct {
+    uint8_t icon; // icons_large_id_t
+    const char *name;
+    const char *value; // a short one beside the icon; NULL: none
+    bool selected;
+} icon_grid_cell_t;
+
+void icon_grid_draw_cell(int index, const icon_grid_cell_t *cell);
+// The place after a step: dx along the reading order, dy in the column, both going round
+int icon_grid_move(int index, int count, int dx, int dy);
 
 // ---- Digit entry: a number typed on the keypad, large (docs/manual number-entry.png) ----
 #define DIGIT_ENTRY_MAX 8
