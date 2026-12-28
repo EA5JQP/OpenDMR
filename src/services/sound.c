@@ -71,8 +71,6 @@ const int16_t SOUND_CALL_ALERT[] = {1568, 80, 1175, 80, 1568, 80, 1175, 80, 1568
 const int16_t SOUND_NACK[] = {494, 120, 466, 120, -1, -1};
 const int16_t SOUND_ERROR[] = {440, 30, 0, 30, 440, 30, 0, 30, 440, 30, -1, -1};
 const int16_t SOUND_TX_TIMEOUT[] = {440, 60, 494, 60, 440, 60, 494, 60, 440, 60, 494, 60, 440, 60, 494, 60, -1, -1};
-// the time-out timer warning: a short, bright beep once a second in the last seconds of a transmission
-const int16_t SOUND_TOT_WARN[] = {1000, 90, -1, -1};
 const int16_t SOUND_LOW_BATTERY[] = {440, 200, 415, 200, 392, 200, -1, -1};
 const int16_t SOUND_RX_BEGIN[] = {1397, 60, -1, -1};
 const int16_t SOUND_RX_END[] = {698, 60, -1, -1};
