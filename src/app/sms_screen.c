@@ -766,12 +766,12 @@ static void entry_format(char *buffer, size_t size)
     }
 }
 
-static void entry_open(void)
+void sms_screen_open(void)
 {
     ui_push(&list_screen, (void *)&sms_menu);
 }
 
-const ui_custom_t sms_menu_entry = {.format = entry_format, .select = entry_open};
+const ui_custom_t sms_menu_entry = {.format = entry_format, .select = sms_screen_open};
 
 // The new message's notice: its left key reads it (the newest of the inbox); not while the keypad is locked
 static void notice_read(void)

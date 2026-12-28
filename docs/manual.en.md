@@ -912,6 +912,11 @@ with CPS".
   simplex settings and no CTCSS: DMR colour code 1, TS1, TG 99, direct mode (the satellite repeats FM: no DMR repeater
   to wait for); P25 NAC 293 to TG 1; C4FM DN, DG-ID 0; D-STAR to CQCQCQ, no repeater. Whether a satellite's
   transponder passes a digital signal is up to the satellite: follow its operators' schedule.
+- **APRS messages**: when the satellite has an APRS configuration of its name, **▲** on its **APRS** frequencies opens
+  the text messages, sent and received through the satellite. They use the satellite's APRS configuration (its path and
+  SSID; a frequency set there is not used), the Doppler correction goes on, and messages to you are acknowledged. Without
+  an acknowledgement a message is sent again every 30 seconds, 5 times in all; that ends with the pass or when you leave
+  the satellite screen. SSTV is then opened from the voice frequencies. Not tried through a real satellite yet.
 - **SSTV**: on the voice frequencies of an FM satellite, **▲** opens the SSTV page over the pass (below). It keeps
   the Doppler correction while it receives, and while it sends.
 

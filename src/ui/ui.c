@@ -43,7 +43,7 @@
 #include "ui.h"
 #include "widgets.h"
 
-#define STACK_DEPTH      8
+#define STACK_DEPTH      10 // the deepest: home, menu, tools, satellite, messages, a box, reading, writing, quick texts
 #define QUEUE_LENGTH     16
 #define UI_TASK_PRIORITY 2
 
@@ -409,6 +409,31 @@ static TickType_t wait_until(TickType_t wait, uint32_t due_ms, uint32_t now)
     return (until < wait) ? until : wait;
 }
 
+// The screens under others that go on there (ui_screen_t.covered): each done when due; the wait until the next
+static TickType_t covered_run(TickType_t wait, uint32_t now)
+{
+    static uint32_t due_ms;
+    bool any = false;
+    bool due = ((int32_t)(due_ms - now) <= 0);
+
+    for (int i = 0; i < (depth - 1); i++) {
+        if (stack[i].screen->covered) {
+            any = true;
+            if (due) {
+                stack[i].screen->covered();
+            }
+        }
+    }
+    if (!any) {
+        return wait;
+    }
+    if (due) {
+        due_ms = now + UI_COVERED_MS;
+        ui_tune();
+    }
+    return wait_until(wait, due_ms, now);
+}
+
 // The notice and the banner closed when their time is up (true: one was)
 static bool overlays_expire(uint32_t now)
 {
@@ -631,6 +656,7 @@ static void ui_task(void *arg)
         if (banner.showing) {
             wait = wait_until(wait, banner.due_ms, now);
         }
+        wait = covered_run(wait, now);
 
         // the notice's time up, the screen's timer when it is due: looked at before the queue, not only when it times
         // out (see below)

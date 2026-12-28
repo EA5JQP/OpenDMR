@@ -44,7 +44,9 @@
  * radio's name and the configuration's SSID, with an id ("{12"): sent again every APRS_RETRY_MS until the addressee
  * acknowledges it ("ack12": SMS_DELIVERED; "rej12": SMS_FAILED), APRS_TRIES times at most (then SMS_SENT, or
  * SMS_FAILED when none went out: the channel busy each time). A new message ends the retries of the last one. A
- * message to us with an id is acknowledged, its resends too (only stored once: REPEAT_MS).
+ * message to us with an id is acknowledged, its resends too (only stored once: REPEAT_MS). Through a satellite (#761:
+ * aprs_message_satellite()) the same; the retries end with the pass (sms_end_retries()), and a message or an
+ * acknowledgement never goes on elsewhere than where it was asked (another satellite, the channel).
  */
 
 #include <stdio.h>
@@ -378,6 +380,7 @@ static struct {
     int tries;               // tries done (sent or not)
     bool aired;              // one of them went out
     TickType_t due;          // the next try
+    int satellite;           // aprs_message_satellite_now() when it was sent
 } out;
 static uint8_t aprs_id_next; // 1 .. 99, 0: not started yet
 static uint32_t hash(const char *s);
@@ -395,7 +398,9 @@ static struct {
     char call[APRS_CALL_MAX];  // APRS: to whom, the id acknowledged
     char id[APRS_MESSAGE_ID_MAX];
     TickType_t since;
+    int satellite; // APRS: as out.satellite
 } ack;
+static volatile bool end_asked; // sms_end_retries()
 
 uint8_t sms_dmr_format(void)
 {
@@ -509,6 +514,8 @@ bool sms_send(uint32_t dst, bool group, const char *call, const char *text)
         snprintf(out.text, sizeof(out.text), "%s", text);
         out.tries = 0;
         out.aired = false;
+        out.satellite = aprs_message_satellite_now();
+        end_asked = false;
         // with the radio task now, or a beacon is: tried again (sms_tick())
         if (!aprs_try() && !aprs_is_sending()) {
             return false;
@@ -589,6 +596,10 @@ static void aprs_tick_out(TickType_t now)
         out.due = now + pdMS_TO_TICKS(APRS_RETRY_MS);
         return;
     }
+    if (end_asked || (out.satellite != aprs_message_satellite_now())) { // the pass over, or its screen left
+        finish(out.aired ? SMS_SENT : SMS_FAILED);
+        return;
+    }
     if ((int32_t)(now - out.due) < 0) {
         return;
     }
@@ -631,6 +642,7 @@ static void received(rx_t *q)
         snprintf(ack.call, sizeof(ack.call), "%s", q->peer);
         snprintf(ack.id, sizeof(ack.id), "%s", q->aprs_id);
         ack.since = now;
+        ack.satellite = aprs_message_satellite_now();
     }
     // M17, APRS have no ID (src 0): the callsign's hash in its place, so another station's same text is not a repeat
     uint32_t who = (q->mode != SMS_MODE_DMR) ? hash(q->peer) : q->src;
@@ -673,6 +685,11 @@ static void received(rx_t *q)
     }
 }
 
+void sms_end_retries(void)
+{
+    end_asked = true;
+}
+
 void sms_tick(void)
 {
     while (rx_out != rx_in) {
@@ -680,6 +697,9 @@ void sms_tick(void)
         rx_out++;
     }
     TickType_t now = xTaskGetTickCount();
+    if (ack.pending && (ack.mode == SMS_MODE_APRS) && (ack.satellite != aprs_message_satellite_now())) {
+        ack.pending = false;
+    }
     if (ack.pending && (ack.mode == SMS_MODE_APRS)) {
         if ((now - ack.since) >= pdMS_TO_TICKS(ACK_DELAY_MS)) {
             char t[3 + APRS_MESSAGE_ID_MAX];

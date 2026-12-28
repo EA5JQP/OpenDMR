@@ -113,6 +113,8 @@ typedef struct {
 #define UI_CHANNEL_UNDER ((const codeplug_channel_t *)1) // the one of the screen under it
 #define UI_CHANNEL_KEPT  ((const codeplug_channel_t *)2) // a service tunes the radio itself (the hotspot): left alone
 
+#define UI_COVERED_MS 1000
+
 typedef struct {
     void (*enter)(void *arg);             // pushed (arg), or back on top (arg NULL); may be NULL
     void (*leave)(void);                  // popped or covered; covered, then again by ui_home(); may be NULL
@@ -121,6 +123,7 @@ typedef struct {
     // The channel the radio is on, made from the screen's data as they are now; NULL (most screens): the one of the
     // screen under it. Screens don't tune the radio: the UI task asks after each event, as it draws (ui_tune()).
     const codeplug_channel_t *(*channel)(void);
+    void (*covered)(void); // each UI_COVERED_MS while under other screens (a satellite's Doppler goes on); may be NULL
 } ui_screen_t;
 
 // Starts the UI task with the home screen (channel or VFO) at the bottom, and on_top (NULL: none) over it, entered
