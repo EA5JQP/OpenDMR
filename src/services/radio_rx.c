@@ -43,6 +43,7 @@
 #include "task.h"
 #include "hw.h"
 #include "hal.h"
+#include "util.h"
 #include "leds.h"
 #include "extra_options.h"
 #include "trx.h"
@@ -1052,7 +1053,7 @@ void squelch_check(void)
     bool fm = is_fm();
     // AM by the noise as FM: its gain follows the signal (trx_am_gain_step()), the RSSI stays near one reading
     bool by_noise = fm || (rs.channel.mode == CODEPLUG_MODE_AM);
-    uint8_t am_cut = trx_am_gain_step(); // dB the AM gain took off (0 outside AM)
+    int am_cut = trx_am_gain_step(); // dB the AM gain is under FM's (0 outside AM)
     bool monitor = monitored(); // held open: FM / AM over any noise reading, SSB from 0
     int level = monitor ? (by_noise ? SQUELCH_OPEN : 0) : (by_noise ? squelch_level() : rssi_squelch_level());
     // the receive tone of the channel, unless the analog filter of the quick menu is "none" (trxAnalogFilterLevel)
@@ -1064,7 +1065,7 @@ void squelch_check(void)
         mdc_rx_pass(rs.has_carrier); // under the squelch as well: a weak caller's ID
     }
     trx_read_signal(&signal, &noise);
-    signal = (uint8_t)(((signal + am_cut) > 255) ? 255 : (signal + am_cut)); // the S meter: the AM gain added back
+    signal = (uint8_t)CLAMP(signal + am_cut, 0, 255); // the S meter: as with FM's gain
     signal_raw = signal;
     noise_raw = noise;
     add_sample(signal);

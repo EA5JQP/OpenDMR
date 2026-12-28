@@ -73,7 +73,7 @@ typedef struct {
     void (*set_demod)(trx_demod_t demod);
     void (*set_bandwidth)(trx_bandwidth_t bandwidth);
     void (*am_gain_reset)(void);
-    uint8_t (*am_gain_step)(void);
+    int8_t (*am_gain_step)(void);
     void (*am_wide)(void);
 
     /* Frequency, receive, transmit */

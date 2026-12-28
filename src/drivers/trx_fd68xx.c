@@ -77,6 +77,8 @@
 // had (0x2B without the 300 Hz / 3 kHz filters and DC cancellation, 0x2F, 0x31, the AGC table and thresholds) are not
 // written: with them a strong FM broadcast station was heard on air band channels (#371), not with the radio's firmware
 #define REG_AGC_3     0x13
+#define REG_AGC       0x7E
+#define AGC_FIXED_3(agc) ((uint16_t)(((agc) & 0x0FFFu) | 0xB000u)) // bit 15 fixed, 14:12 the index: 3
 #define REG_AM_4A     0x4A
 #define AM_4A         0x5450
 // The RSSI register (0x67, 0.5 dB a count) the gain holds a signal at, up to 6 dB under it. The AM audio clips from
@@ -101,6 +103,7 @@ static bool am_on;
 static bool am_data; // fd68xx_am_wide()
 static trx_bandwidth_t bandwidth_set = TRX_BANDWIDTH_12_5; // the channel's
 static uint16_t am_4a_before;
+static uint16_t am_agc_before;
 static struct {
     int8_t at;        // am_gains[at] in index 3
     uint16_t before;  // the last RSSI reading (0: none since the tune)
@@ -273,8 +276,13 @@ void fd68xx_set_demod(trx_demod_t new_demod)
     if (am && !am_on) {
         am_4a_before = trx_spi_read(REG_AM_4A);
         trx_spi_write(REG_AM_4A, AM_4A);
+        // The AGC held at index 3: tuned to a strong carrier already there, it stayed at another index, where the gain
+        // of 3 does nothing: the audio clipped, the S meter read +10 to +50 dBm (#795, HackRF 2026-12-27)
+        am_agc_before = trx_spi_read(REG_AGC);
+        trx_spi_write(REG_AGC, AGC_FIXED_3(am_agc_before));
     } else if (!am && am_on) { // the AGC's gains (REG_AGC_3) from the FM / DMR table
         trx_spi_write(REG_AM_4A, am_4a_before);
+        trx_spi_write(REG_AGC, am_agc_before);
     }
     if (am || am_on) {
         am_on = am;
@@ -316,9 +324,9 @@ void fd68xx_am_gain_reset(void)
 
 // AM, a tick (25 ms): the RSSI reading averaged with the one before; 10 dB or more over the target, down at once to
 // about 8 dB over; 1 - 9 dB over, a step down; a cut, or a reading near the target, holds the gain AM_HOLD_TICKS;
-// more than 6 dB under it once the hold is over, a step up (the radio's own firmware's loop). Returns the dB taken off
-// (the S meter adds them back); 0 outside AM
-uint8_t fd68xx_am_gain_step(void)
+// more than 6 dB under it once the hold is over, a step up (the radio's own firmware's loop). Returns the dB under
+// FM's gain, itself fm_db under the highest (the S meter adds them back; negative: over it); 0 outside AM
+int8_t fd68xx_am_gain_step(int fm_db)
 {
     if (!am_on) {
         return 0;
@@ -348,7 +356,7 @@ uint8_t fd68xx_am_gain_step(void)
         am_gain.at = (int8_t)at;
         trx_spi_write(REG_AGC_3, am_gains[at].word);
     }
-    return am_gains[am_gain.at].db;
+    return (int8_t)(am_gains[am_gain.at].db - fm_db);
 }
 
 void fd68xx_set_bandwidth(trx_bandwidth_t bandwidth)
@@ -496,16 +504,11 @@ void fd68xx_wide_baseband(bool on, uint16_t af_wide)
 // The RF gain set by the caller: the AGC fixed at index 3 (0x7E bit 15 fixed, 14:12 the index) and that index's
 // gains (0x13: bits 9:8 LNA short, 7:5 LNA, 4:3 mixer, 2:0 PGA, as the BK4819's 0x10 .. 0x14). The FM / DMR tables
 // write 0x7E and 0x13 back
-#define REG_AGC       0x7E
-#define REG_AGC_3     0x13
-#define AGC_FIX       0x8000
-#define AGC_FIX_INDEX 0x7000
-
 void fd68xx_rf_gain(uint16_t gains)
 {
     trx_spi_write(REG_AGC_3, gains);
     uint16_t agc = trx_spi_read(REG_AGC);
-    uint16_t fixed = (uint16_t)((agc & (uint16_t)~AGC_FIX_INDEX) | AGC_FIX | (3u << 12));
+    uint16_t fixed = AGC_FIXED_3(agc);
     if (fixed != agc) {
         trx_spi_write(REG_AGC, fixed);
     }
