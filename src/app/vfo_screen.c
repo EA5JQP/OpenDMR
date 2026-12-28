@@ -346,6 +346,9 @@ static bool tone_in_type(uint16_t tone, int type) // type: 0 all, 1 CTCSS, 2 DCS
     bool dcs = (tone & TONES_DCS) != 0;
     bool inverted = (tone & TONES_DCS_INVERTED) != 0;
 
+    if (tones_is_alarm(tone)) {
+        return false;
+    }
     return (type == 0) || ((type == 1) && !dcs) || ((type == 2) && dcs && !inverted) || ((type == 3) && inverted);
 }
 
@@ -374,6 +377,9 @@ void vfo_screen_tone_scan(int type)
     }
     // from the tone after the current one when it is of the type, else from the first
     tone_scan.position = ((current >= tone_scan.first) && (current < tone_scan.last)) ? (current + 1) : tone_scan.first;
+    while (tones_is_alarm(tones_at(tone_scan.position))) { // between the CTCSS tones and the DCS codes
+        tone_scan.position++;
+    }
     tone_scan.active = true;
     settings.analog_filter_level = 1; // trxSetAnalogFilterLevel(ANALOG_FILTER_CSS): the tone opens the squelch
     tone_scan_set();
@@ -389,7 +395,9 @@ static bool tone_scan_step(void)
         sound_play(SOUND_ACK);
         return true;
     }
-    tone_scan.position = (tone_scan.position >= tone_scan.last) ? tone_scan.first : (tone_scan.position + 1);
+    do {
+        tone_scan.position = (tone_scan.position >= tone_scan.last) ? tone_scan.first : (tone_scan.position + 1);
+    } while (tones_is_alarm(tones_at(tone_scan.position)));
     tone_scan_set();
     return true;
 }

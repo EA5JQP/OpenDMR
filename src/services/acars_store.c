@@ -28,119 +28,49 @@
 
 /*
  * OpenDMR, service: the ACARS messages kept (acars_store.h, #759). Written by the input task only (acars_store_tick();
- * an erase takes tens of ms), or cleared by the UI task; which pages hold a message is a map in RAM.
+ * an erase takes tens of ms), or cleared by the UI task.
  */
 
 #include <string.h>
 
-#include "FreeRTOS.h"
-#include "task.h"
-#include "flash.h"
 #include "datetime.h"
+#include "flash_ring.h"
 #include "radio.h"
 #include "codeplug.h"
 #include "acars_radio.h"
 #include "acars_store.h"
 
-#define PAGE         FLASH_PAGE_SIZE
-#define SECTOR_PAGES (FLASH_SECTOR_SIZE / FLASH_PAGE_SIZE)
-#define AT_CRC       30
-#define AT_TEXT      32
-#define FROM_AIR     1
-#define MORE         2
-#define CORRECTED    4
+#define PAGE      FLASH_RING_PAGE
+#define AT_TEXT   32
+#define FROM_AIR  1
+#define MORE      2
+#define CORRECTED 4
 
 _Static_assert((AT_TEXT + ACARS_TEXT_MAX) <= PAGE, "a message fits in a page");
 
-static uint32_t held[ACARS_STORE_MAX / 32]; // the pages with a message
-static uint32_t next_seq = 1;
-static uint32_t changes;
-static uint16_t next;  // the page written next
-static uint16_t count;
-static bool opened;
-
-static uint32_t address(int page)
-{
-    return ACARS_STORE_BASE + ((uint32_t)page * PAGE);
-}
-
-static bool is_held(int page)
-{
-    return ((held[page / 32] >> (page % 32)) & 1) != 0;
-}
-
-static void hold(int page, bool on)
-{
-    taskENTER_CRITICAL();
-    if (is_held(page) != on) {
-        held[page / 32] ^= 1u << (page % 32);
-        count = (uint16_t)(on ? (count + 1) : (count - 1));
-    }
-    taskEXIT_CRITICAL();
-}
-
-static uint16_t check_of(const uint8_t *p)
-{
-    return (uint16_t)(acars_crc(p, AT_CRC) ^ acars_crc(&p[AT_TEXT], PAGE - AT_TEXT));
-}
-
-static bool page_ok(const uint8_t *p)
-{
-    return (p[0] == 'A') && (p[1] == 'C') && (p[28] <= ACARS_TEXT_MAX) &&
-           ((p[AT_CRC] | (p[AT_CRC + 1] << 8)) == check_of(p));
-}
+static uint32_t held[ACARS_STORE_MAX / 32];
+static flash_ring_t ring = {.base = ACARS_STORE_BASE, .pages = ACARS_STORE_MAX, .mark = {'A', 'C'}, .held = held};
 
 void acars_store_open(void)
 {
-    uint8_t head[PAGE];
-    uint32_t newest = 0;
-
-    if (opened) {
-        return;
-    }
-    for (int page = 0; page < ACARS_STORE_MAX; page++) {
-        uint32_t seq;
-
-        if (!flash_read_raw(address(page), head, 2) || (head[0] != 'A') || (head[1] != 'C') ||
-            !flash_read_raw(address(page), head, PAGE) || !page_ok(head)) {
-            continue;
-        }
-        memcpy(&seq, &head[4], 4);
-        hold(page, true);
-        if (seq >= newest) {
-            newest = seq;
-            next = (uint16_t)((page + 1) % ACARS_STORE_MAX);
-        }
-    }
-    next_seq = newest + 1;
-    opened = true;
+    flash_ring_open(&ring);
 }
 
 int acars_store_count(void)
 {
-    return count;
+    return ring.count;
 }
 
 uint32_t acars_store_changes(void)
 {
-    return changes;
+    return ring.changes;
 }
 
 bool acars_store_get(int index, acars_record_t *out)
 {
     uint8_t p[PAGE];
-    int page = -1;
 
-    taskENTER_CRITICAL();
-    for (int i = 0, at = next; i < ACARS_STORE_MAX; i++) {
-        at = (at + ACARS_STORE_MAX - 1) % ACARS_STORE_MAX;
-        if (is_held(at) && (index-- == 0)) {
-            page = at;
-            break;
-        }
-    }
-    taskEXIT_CRITICAL();
-    if ((page < 0) || !flash_read_raw(address(page), p, PAGE) || !page_ok(p)) {
+    if (!flash_ring_get(&ring, index, p) || (p[28] > ACARS_TEXT_MAX)) {
         return false;
     }
 
@@ -149,7 +79,7 @@ bool acars_store_get(int index, acars_record_t *out)
 
     memset(out, 0, sizeof(*out));
     out->dbm = (int8_t)p[3];
-    memcpy(&out->seq, &p[4], 4);
+    out->seq = flash_ring_seq(p);
     memcpy(&out->time, &p[8], 4);
     memcpy(&out->frequency, &p[12], 4);
     m->downlink = (p[2] & FROM_AIR) != 0;
@@ -171,44 +101,14 @@ bool acars_store_get(int index, acars_record_t *out)
     return true;
 }
 
-// The page for the next message: its sector erased when it begins one, or when the page isn't blank (stock data, a
-// write cut by a power off)
-static bool make_room(void)
-{
-    uint8_t p[PAGE];
-    bool blank = flash_read_raw(address(next), p, PAGE);
-
-    for (int i = 0; blank && (i < PAGE); i++) {
-        blank = p[i] == 0xFF;
-    }
-    if (blank && ((next % SECTOR_PAGES) != 0)) {
-        return true;
-    }
-    if (!blank) {
-        next = (uint16_t)(((next + SECTOR_PAGES - 1) / SECTOR_PAGES * SECTOR_PAGES) % ACARS_STORE_MAX);
-    }
-    for (int i = 0; i < SECTOR_PAGES; i++) {
-        hold(next + i, false);
-    }
-    return flash_erase_sector_raw(address(next));
-}
-
 bool acars_store_put(acars_record_t *r)
 {
     const acars_message_t *m = &r->message;
     uint8_t p[PAGE];
     uint8_t *t = &p[AT_TEXT];
 
-    acars_store_open();
-    if (!make_room()) {
-        return false;
-    }
-    r->seq = next_seq++;
     memset(p, 0, sizeof(p));
-    p[0] = 'A';
-    p[1] = 'C';
     p[3] = (uint8_t)r->dbm;
-    memcpy(&p[4], &r->seq, 4);
     memcpy(&p[8], &r->time, 4);
     memcpy(&p[12], &r->frequency, 4);
     p[16] = m->mode;
@@ -226,37 +126,15 @@ bool acars_store_put(acars_record_t *r)
     }
     memcpy(t, m->text, m->length);
 
-    uint16_t check = check_of(p);
-    p[AT_CRC] = (uint8_t)check;
-    p[AT_CRC + 1] = (uint8_t)(check >> 8);
+    bool ok = flash_ring_put(&ring, p);
 
-    int page = next;
-    next = (uint16_t)((next + 1) % ACARS_STORE_MAX);
-    if (!flash_program_raw(address(page), p, PAGE)) {
-        return false;
-    }
-    hold(page, true);
-    changes++;
-    return true;
+    r->seq = flash_ring_seq(p);
+    return ok;
 }
 
 bool acars_store_clear(void)
 {
-    bool ok = true;
-
-    for (int s = 0; s < ACARS_STORE_MAX; s += SECTOR_PAGES) {
-        bool any = false;
-
-        for (int i = 0; i < SECTOR_PAGES; i++) {
-            any = any || is_held(s + i);
-            hold(s + i, false);
-        }
-        if (any && !flash_erase_sector_raw(address(s))) {
-            ok = false;
-        }
-    }
-    changes++;
-    return ok;
+    return flash_ring_clear(&ring);
 }
 
 void acars_store_tick(void)

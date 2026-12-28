@@ -49,6 +49,7 @@
 #include "satellite_screen.h"
 #include "sstv_screen.h"
 #include "acars_screen.h"
+#include "weather_screen.h"
 #include "calibration.h"
 #include "freq_cal_screen.h"
 #include "lock_screen.h"
@@ -498,7 +499,6 @@ static const ui_item_t options_items[] = {
     {TEXT_SOUND_OPTIONS, ICONS_SOUND, UI_ITEM_LIST, &sound_options, NULL},
     {TEXT_KEY_SETTINGS, ICONS_KEYPAD, UI_ITEM_SCREEN, &key_settings_screen, (void *)1},
     {TEXT_LANGUAGE_MENU, ICONS_LANGUAGE, UI_ITEM_SCREEN, &pick_list_screen, (void *)&languages}, // in English always
-    {TEXT_CALIBRATION, ICONS_WRENCH, UI_ITEM_SCREEN, &calibration_screen, NULL},
     {TEXT_FREQ_CAL, ICONS_WRENCH, UI_ITEM_SCREEN, &freq_cal_screen, (void *)1},
 };
 
@@ -509,7 +509,6 @@ static const uint8_t options_icons[] = {
     ICONS_LARGE_SOUND,
     ICONS_LARGE_KEYS,
     ICONS_LARGE_LANGUAGE,
-    ICONS_LARGE_CALIBRATION,
     ICONS_LARGE_FREQ_CAL,
 };
 _Static_assert(sizeof(options_icons) == (sizeof(options_items) / sizeof(options_items[0])), "an icon each");
@@ -549,6 +548,7 @@ enum {
     TOOLS_SATELLITE,
     TOOLS_SSTV,
     TOOLS_ACARS,
+    TOOLS_WEATHER,
     TOOLS_ITEMS
 };
 
@@ -560,6 +560,7 @@ static const ui_item_t tools_items[TOOLS_ITEMS] = {
     [TOOLS_SATELLITE] = {TEXT_SATELLITE, ICONS_SATELLITE, UI_ITEM_SCREEN, &satellite_screen, NULL},
     [TOOLS_SSTV] = {TEXT_SSTV, ICONS_IMAGE, UI_ITEM_SCREEN, &sstv_screen, NULL},
     [TOOLS_ACARS] = {TEXT_ACARS, ICONS_TX, UI_ITEM_SCREEN, &acars_screen, NULL},
+    [TOOLS_WEATHER] = {TEXT_WEATHER, ICONS_FM_RADIO, UI_ITEM_SCREEN, &weather_screen, NULL},
 };
 
 static const uint8_t tools_icons[TOOLS_ITEMS] = {
@@ -570,6 +571,7 @@ static const uint8_t tools_icons[TOOLS_ITEMS] = {
     [TOOLS_SATELLITE] = ICONS_LARGE_SATELLITE,
     [TOOLS_SSTV] = ICONS_LARGE_SSTV,
     [TOOLS_ACARS] = ICONS_LARGE_ACARS,
+    [TOOLS_WEATHER] = ICONS_LARGE_WEATHER,
 };
 
 static const ui_list_t tools_menu = {
@@ -579,16 +581,18 @@ static const ui_list_t tools_menu = {
     .large_icons = tools_icons,
 };
 
-enum { ABOUT_RADIO_INFO, ABOUT_FIRMWARE_INFO, ABOUT_ITEMS };
+enum { ABOUT_RADIO_INFO, ABOUT_FIRMWARE_INFO, ABOUT_CALIBRATION, ABOUT_ITEMS };
 
 static const ui_item_t about_items[ABOUT_ITEMS] = {
     [ABOUT_RADIO_INFO] = {TEXT_RADIO_INFO, ICONS_RADIO_INFO, UI_ITEM_SCREEN, &radio_info_screen, NULL},
     [ABOUT_FIRMWARE_INFO] = {TEXT_FIRMWARE_INFO, ICONS_INFO, UI_ITEM_SCREEN, &firmware_info_screen, NULL},
+    [ABOUT_CALIBRATION] = {TEXT_CALIBRATION, ICONS_WRENCH, UI_ITEM_SCREEN, &calibration_screen, NULL}, // to look at only
 };
 
 static const uint8_t about_icons[ABOUT_ITEMS] = {
     [ABOUT_RADIO_INFO] = ICONS_LARGE_HANDSET,
     [ABOUT_FIRMWARE_INFO] = ICONS_LARGE_CHIP,
+    [ABOUT_CALIBRATION] = ICONS_LARGE_CALIBRATION,
 };
 
 static const ui_list_t about_menu = {
@@ -665,7 +669,7 @@ static const struct {
     {10, &options_items[3]},
     {11, &tools_items[TOOLS_SATELLITE]},
     {12, &tools_items[TOOLS_GPS]},
-    {19, &options_items[6]},
+    {19, &about_items[ABOUT_CALIBRATION]},
     {23, &channel_details_item},
     {24, &about_items[ABOUT_FIRMWARE_INFO]},
     {25, &aprs_menu_items[APRS_MENU_OPTIONS]}, // "APRS options", in the APRS menu since #684

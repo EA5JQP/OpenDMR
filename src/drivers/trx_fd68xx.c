@@ -740,7 +740,7 @@ void fd68xx_set_rx_tone(uint16_t tone)
 
 void fd68xx_set_tx_tone(uint16_t tone)
 {
-    if (tone == CODEPLUG_CSS_NONE) { // as the stock firmware (0x300E0D6)
+    if ((tone == CODEPLUG_CSS_NONE) || tones_is_alarm(tone)) { // as the stock firmware (0x300E0D6)
         trx_spi_write(REG_CSS_MODE, 0x0000);
         trx_spi_write(REG_TONE, 0x0470);
         trx_spi_write(REG_TONE, 0x21CE);

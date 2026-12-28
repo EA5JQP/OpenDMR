@@ -713,9 +713,9 @@ by its place (1 top left, 9 bottom right). The back key goes back.
 | 4 | **Messages** | [Messages](#messages), the number of unread ones beside the icon |
 | 5 | **APRS** | Stations heard, Send beacon now, [APRS options](#aprs-options) |
 | 6 | **FM radio** | [FM radio](#fm-radio-sk1) |
-| 7 | **Tools** | 1 RSSI, 2 Freq detect, 3 [Scan lockouts](#7-scanning), 4 GPS, 5 Satellite, 6 SSTV, 7 ACARS |
+| 7 | **Tools** | 1 RSSI, 2 Freq detect, 3 [Scan lockouts](#7-scanning), 4 GPS, 5 Satellite, 6 SSTV, 7 ACARS, 8 [Weather Radio](#weather-radio) |
 | 8 | **Options** | [Options](#11-options) |
-| 9 | **About** | Radio info, Firmware info |
+| 9 | **About** | Radio info, Firmware info, [Calibration data](#calibration-data) |
 
 ### Zone
 
@@ -991,6 +991,37 @@ say the flight.
 The last 250 or so messages are kept when the radio is off. The text is in each airline's own format, often
 abbreviations and numbers. Follow your country's rules on receiving aeronautical communications.
 
+### Weather Radio
+
+<img src="manual/en/weather.png" alt="Weather Radio"> <img src="manual/en/weather-alert.png" alt="A weather alert">
+
+Main menu → Tools → **Weather Radio**: the seven channels of NOAA Weather Radio in the USA (162.400 – 162.550 MHz; the
+Mexican earthquake alerts, SASMEX, use the same ones). They take no channel or zone places. Receive only, and only
+while this page is open.
+
+**▲ ▼** move, **◀ ▶** or the **knob** change the value:
+
+- **Channel**: WX1 162.550, WX2 162.400, WX3 162.475, WX4 162.425, WX5 162.450, WX6 162.500, WX7 162.525 (the digits
+  1 – 7 too).
+- **Sound**: **Alerts only** keeps the speaker silent until an alert comes; **Always** plays the broadcast. Both are
+  remembered.
+
+An alert opens the speaker with its data header (SAME) or its 1050 Hz tone, and it closes again when the end of the
+message is received, after 5 minutes at the latest. The weekly and monthly tests open it as well.
+
+Under **Alerts received** are the alerts whose header was decoded, the newest first; the last 16 or more are kept when
+the radio is off. The **menu key** opens one: what it is, who sent it, when it was issued, until when it is valid, the
+station and the areas. **◀ ▶** go to the newer or older one. **SK2 held + the menu key** deletes them all (asked first).
+An area is the state and the county's number (FIPS code), `OH 173`; `OH 069 NW` is a part of that county.
+
+**In the dual watch or on any channel.** An FM channel or VFO with the **Tone** `1050Hz` (after 254.1Hz) stays silent
+until an alert, and its alerts are listed on this page too. With `1750Hz` the squelch opens on a 1750 Hz call tone and
+closes when the signal ends. In the dual watch the short header is easily missed; the 1050 Hz tone lasts 8 – 10 s and
+is found. The scans skip these tones.
+
+**Don't rely on it for your safety**: a weak signal, another page open or a transmission can make it miss an alert. The
+header has no check sum: when the signal is poor, what is shown can be wrong.
+
 ### Radio info
 
 <img src="manual/en/radio-info.png" alt="Radio info">
@@ -1004,6 +1035,21 @@ opens its page to type it with the digits (the menu key sets it; on the location
 <img src="manual/en/firmware-info.png" alt="Firmware info">
 
 Version (git commit), build time, chip, model, credits.
+
+### Calibration data
+
+<img src="manual/en/calibration.png" alt="Calibration">
+
+To look at only (to correct the frequency: [Freq calibration](#freq-calibration)): the factory calibration table (oscillator tune, receive level, power values at each frequency).
+**This firmware never changes the factory calibration.**
+
+The first row says where the calibration comes from:
+- An address (e.g. 0x0C0000): the stock calibration sector. The firmware also keeps a copy of it in its own area.
+- **Copy**: the stock sector is gone (another firmware or tool wrote over it); the copy kept earlier is used.
+- **Default**: neither the stock sector nor a copy exists; a generic default table is used (two radios averaged, the
+  lower power of the two). Digital modes transmit and receive, but frequency and power are not this radio's own.
+
+Once the stock sector is back (a backup written back, for example), it is used again from the next start.
 
 ## 11. Options
 
@@ -1161,21 +1207,6 @@ Options → Language lists the languages, the menu key takes the one selected: E
 the radio with the OpenDMR CPS's Languages page (from [opendmr-languages](https://github.com/va3bpf/opendmr-languages), see section 5 of the installation guide). The icon is called Language in every language, so it can be found from one you cannot read. When a
 language's font is not in the radio, its text shows as "??" and the menu gives its English name.
 
-### Calibration
-
-<img src="manual/en/calibration.png" alt="Calibration">
-
-Read only: the factory calibration table (oscillator tune, receive level, power values at each frequency).
-**This firmware never changes the factory calibration.**
-
-The first row says where the calibration comes from:
-- An address (e.g. 0x0C0000): the stock calibration sector. The firmware also keeps a copy of it in its own area.
-- **Copy**: the stock sector is gone (another firmware or tool wrote over it); the copy kept earlier is used.
-- **Default**: neither the stock sector nor a copy exists; a generic default table is used (two radios averaged, the
-  lower power of the two). Digital modes transmit and receive, but frequency and power are not this radio's own.
-
-Once the stock sector is back (a backup written back, for example), it is used again from the next start.
-
 ### Freq calibration
 
 Corrects this radio's frequency to another station that you take as right (a radio with a GPS-locked or recently
@@ -1283,7 +1314,7 @@ new PIN, 4 - 6 digits, twice), **Change PIN** sets another one (for both).
 
 - On a menu's icon or row, or on a contact or zone in their lists, **SK2 + a digit** stores it on that digit (a confirmation
   beep). The menu rows that can be stored: Zone, Contacts, RSSI, FM radio, Firmware info, Options, Last heard,
-  Radio info, Satellite, GPS, General / Radio / Display / Sound options, Calibration, APRS options, Channel details;
+  Radio info, Satellite, GPS, General / Radio / Display / Sound options, Calibration data, APRS options, Channel details;
   on another row it beeps an error.
 - On a main screen **SK2 + the digit** opens that menu / goes to that zone / uses that contact.
 

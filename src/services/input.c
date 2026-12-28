@@ -55,6 +55,7 @@
 #include "sms.h"
 #include "call_alert.h"
 #include "acars_store.h"
+#include "weather_store.h"
 #include "input.h"
 
 #define INPUT_PERIOD_MS     10
@@ -295,6 +296,7 @@ static void input_task(void *arg)
             sms_tick();
             call_alert_tick();
             acars_store_tick();
+            weather_store_tick();
         }
         aprs_heard_tick();
         systime_app_passes++; // alive, for the monitor (systime.c)

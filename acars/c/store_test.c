@@ -54,10 +54,9 @@ bool acars_radio_get(acars_message_t *m, int *dbm) { (void)m; (void)dbm; return 
 static void restart(void)
 {
     memset(held, 0, sizeof(held));
-    next_seq = 1;
-    next = 0;
-    count = 0;
-    opened = false;
+    ring.next = 0;
+    ring.count = 0;
+    ring.opened = false;
     acars_store_open();
 }
 
@@ -138,7 +137,7 @@ int main(void)
     check(300);
 
     // a page cut by a power off: that message lost, the others and the next ones there
-    flashsim_memory[ACARS_STORE_BASE + ((uint32_t)next * 256u)] = 'A';
+    flashsim_memory[ACARS_STORE_BASE + ((uint32_t)ring.next * 256u)] = 'A';
     restart();
     int before = acars_store_count();
     put(301);

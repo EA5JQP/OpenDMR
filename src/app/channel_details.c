@@ -403,7 +403,7 @@ static void change(int item, int direction, bool fast, uint8_t modifiers)
                 {
                     uint16_t *tone = ((item == ITEM_RX_CSS) ? &edit->rx_tone : &edit->tx_tone);
 
-                    *tone = tones_step(*tone, direction * (fast ? CSS_FAST_STEP : 1));
+                    *tone = tones_step(*tone, direction * (fast ? CSS_FAST_STEP : 1), item == ITEM_TX_CSS);
                 }
             }
             break;

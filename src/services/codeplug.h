@@ -127,7 +127,7 @@ typedef struct {
     uint16_t vfo_offset_freq;
     uint8_t vfo_flag5;
     uint8_t sql;
-    uint8_t not_in_codeplug_flag; // 0x01: a VFO; CODEPLUG_IDENTIFY, CODEPLUG_SILENT, CODEPLUG_ACARS
+    uint8_t not_in_codeplug_flag; // 0x01: a VFO; CODEPLUG_IDENTIFY, _SILENT, _ACARS, _WEATHER
     int not_in_codeplug_distance_x10;
 } codeplug_channel_t;
 
@@ -137,6 +137,8 @@ typedef struct {
 #define CODEPLUG_SILENT   0x40
 // ... an AM channel with the ACARS receiver on it (acars_screen.c; CODEPLUG_SILENT with it)
 #define CODEPLUG_ACARS    0x20
+// ... the weather radio page's (weather_screen.c): the alerts looked for whatever its receive tone
+#define CODEPLUG_WEATHER  0x10
 
 // flag4 0x02 on a mode with the choice (FM, AM): 25 kHz
 static inline bool codeplug_channel_wide(const codeplug_channel_t *c)
