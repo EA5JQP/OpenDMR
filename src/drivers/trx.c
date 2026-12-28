@@ -169,7 +169,7 @@ void trx_am_wide(void)
     drv->am_wide();
 }
 
-uint8_t trx_am_gain_step(void)
+int8_t trx_am_gain_step(void)
 {
     return drv->am_gain_step();
 }
