@@ -1271,8 +1271,8 @@ The groups: Beacon, SmartBeaconing and Other (Station popup, QR map).
 - Station popup: how an APRS station heard is shown. Banner (default): a banner at the bottom for 10 s, any key closes it, **the menu key opens the station's page** (compass with distance and bearing, position, locator, comment). Full page: the station's page opens at once over the home screens and dual watch and closes after 10 s; a key pressed meanwhile keeps it open (dual watch stands still while the page is open; in a menu or while transmitting it is still the banner; an open station page shows the new station).
 - Repeat beacons: After 10 min (default): a station heard again within 10 minutes is only updated in Last heard; Every one: each beacon is shown (e.g. to follow someone's position in a search).
 - Station popup and Repeat beacons are kept in the radio, not in the CPS's settings.
-- Send via, the gateway and the QR map are kept in the radio, not in the CPS's settings. Sending over DMR is still experimental: a
-  gateway decoding the report hasn't been confirmed yet.
+- Send via, the gateway and the QR map are kept in the radio, not in the CPS's settings. Sent over DMR, BrandMeister
+  passes on the position, speed and height, but shows the course as 0 (the report has it; the reason isn't known).
 
 ---
 

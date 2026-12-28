@@ -317,6 +317,8 @@ void dmr_repeater_answer_beep(bool on)
     dmr_soft_answer_beep = on;
 }
 
+static volatile bool data_by_engine; // the last data burst's way: whose failure counts (a cancel sets the engine's flag)
+
 // A data transmission (dmr_data.h): in software (dmr_soft.c) while the software receiver runs, else by the engine
 // (12 bursts at most)
 bool dmr_data_send(const dmr_data_tx_t *tx)
@@ -326,6 +328,7 @@ bool dmr_data_send(const dmr_data_tx_t *tx)
     uint8_t payloads[DMR_DATA_BURSTS_MAX][12];
 
     if (dmr_soft_send_data(tx)) {
+        data_by_engine = false;
         return true;
     }
     if (dmr_soft_running() || (tx->count > DMR_DATA_BURSTS_MAX)) {
@@ -336,7 +339,8 @@ bool dmr_data_send(const dmr_data_tx_t *tx)
         lengths[i] = tx->burst[i].length;
         memcpy(payloads[i], tx->burst[i].payload, tx->burst[i].length);
     }
-    return HRC7000SendDataBursts(types, lengths, payloads, tx->count);
+    data_by_engine = HRC7000SendDataBursts(types, lengths, payloads, tx->count);
+    return data_by_engine;
 }
 
 bool dmr_data_busy(void)
@@ -346,7 +350,7 @@ bool dmr_data_busy(void)
 
 bool dmr_data_failed(void)
 {
-    return dmr_soft_data_failed() || HRC7000DataBurstsFailed();
+    return data_by_engine ? HRC7000DataBurstsFailed() : dmr_soft_data_failed();
 }
 
 void dmr_data_cancel(void)
@@ -356,14 +360,14 @@ void dmr_data_cancel(void)
 }
 
 bool dmr_aprs_send_position(int32_t latitude_e7, int32_t longitude_e7, uint16_t speed_knots, uint16_t course,
-                            uint32_t destination, uint32_t source)
+                            int16_t height_m, uint32_t destination, uint32_t source)
 {
     // Off the stack: 34 bursts (477 B) overflowed the radio task's 1 KB when the APRS beacon sent one, its handle
     // below the stack overwritten, the next wake of the task a misaligned access: the radio restarted, sent the auto
     // beacon again at once, and so on. Only the radio task (and the test link) build positions.
     static aprs_dmr_tx_t tx;
 
-    return aprs_dmr_build_position(latitude_e7, longitude_e7, speed_knots, course, destination, source, &tx) &&
+    return aprs_dmr_build_position(latitude_e7, longitude_e7, speed_knots, course, height_m, destination, source, &tx) &&
            dmr_data_send(&tx);
 }
 

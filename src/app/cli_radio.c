@@ -293,6 +293,7 @@ static void run_aprs_position(cli_args_t *args, cli_out_t *out)
     (void)args;
     aprs_debug_status(&flags, &lat, &lon);
     reply_accepted(out, dmr_aprs_send_position(lat, lon, APRS_DMR_SPEED_UNKNOWN, APRS_DMR_COURSE_UNKNOWN,
+                                               APRS_DMR_HEIGHT_UNKNOWN,
                                                extra_options_aprs_dmr_gateway(), codeplug_get_dmr_id()));
 }
 
