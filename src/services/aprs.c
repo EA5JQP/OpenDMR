@@ -324,21 +324,30 @@ static bool qsy_text(char *out, size_t size)
     return true;
 }
 
-// The GPS's height as APRS 1.0.1 puts it into the comment ("/A=001234", feet), with the position from the GPS and sent
-// whole (#761); else empty. After the QSY text, which must be first
-static void altitude_text(char *out, size_t size)
+// The GPS's height in metres, with the position from the GPS and sent whole (#761); false: none to send
+static bool beacon_height(int16_t *height_m)
 {
     const codeplug_aprs_config_t *c = &aprs.config;
     gps_data_t g;
 
-    out[0] = 0;
     if (!(aprs.s.state & STATE_LOCATION_FROM_GPS) || (c->flags & 0x02) || (((c->flags >> 4) & 0x07) != 0) ||
         !gps_has_fix()) {
-        return;
+        return false;
     }
     gps_read(&g);
-    if (g.has_height) {
-        snprintf(out, size, "/A=%06ld", lround(g.height_m / 0.3048));
+    *height_m = g.height_m;
+    return g.has_height;
+}
+
+// The height as APRS 1.0.1 puts it into the comment ("/A=001234", always feet); empty: none. After the QSY text, which
+// must be first
+static void altitude_text(char *out, size_t size)
+{
+    int16_t height_m;
+
+    out[0] = 0;
+    if (beacon_height(&height_m)) {
+        snprintf(out, size, "/A=%06ld", lround(height_m / 0.3048));
     }
 }
 
@@ -805,6 +814,7 @@ static struct {
     int32_t longitude_e7;
     uint16_t speed_knots;
     uint16_t course;
+    int16_t height_m;
     uint32_t gateway;
     uint32_t own_id;
 } dmr_report; // in use until its result isn't RADIO_PENDING
@@ -816,7 +826,7 @@ static bool dmr_report_start(void)
         dmr_aprs_cancel();
     }
     return dmr_aprs_send_position(dmr_report.latitude_e7, dmr_report.longitude_e7, dmr_report.speed_knots,
-                                  dmr_report.course, dmr_report.gateway, dmr_report.own_id);
+                                  dmr_report.course, dmr_report.height_m, dmr_report.gateway, dmr_report.own_id);
 }
 
 static bool dmr_report_failed(void)
@@ -914,6 +924,9 @@ static bool send_beacon(bool forced)
                                                                           : APRS_DMR_SPEED_UNKNOWN;
             dmr_report.course = (aprs.current.bearing != BEARING_INVALID) ? (uint16_t)(aprs.current.bearing / 100u)
                                                                            : APRS_DMR_COURSE_UNKNOWN;
+            if (!beacon_height(&dmr_report.height_m)) {
+                dmr_report.height_m = APRS_DMR_HEIGHT_UNKNOWN;
+            }
             dmr_report.gateway = gateway;
             dmr_report.own_id = own_id;
             aprs.dmr_request = radio_data_send(&DMR_REPORT);

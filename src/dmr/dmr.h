@@ -67,7 +67,7 @@ bool dmr_data_busy(void);
 bool dmr_data_failed(void);
 void dmr_data_cancel(void);
 bool dmr_aprs_send_position(int32_t latitude_e7, int32_t longitude_e7, uint16_t speed_knots, uint16_t course,
-                            uint32_t destination, uint32_t source);
+                            int16_t height_m, uint32_t destination, uint32_t source);
 bool dmr_aprs_busy(void);   // a queued report is still being transmitted
 bool dmr_aprs_failed(void); // it ended without transmitting (wake failure, engine reset, radio task abort)
 void dmr_aprs_cancel(void); // drop it and leave the engine in receive
