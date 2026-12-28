@@ -534,8 +534,8 @@ While transmitting:
 - **PTT latch** (Radio options): the transmission goes on after the PTT is released; another press of the PTT (or
   RED) ends it. Only on a channel with a TX timeout (TOT), so it never transmits without end, and the timeout ends it;
   not for VOX.
-- With a transmit timeout (TOT), the last 5 seconds beep once a second (Sound options → Timeout beep; not muted by
-  No Keys).
+- With a transmit timeout (TOT), the time left is shown in the warning colour in the last 10 seconds. The radio does not
+  beep while it transmits: the beep would go on the air. Your own 1750 Hz and DTMF tones on FM are still heard.
 
 ---
 
@@ -1177,7 +1177,6 @@ each in the source (`src/graphics/themes/`).
 | Beep vol | Volume of the key beeps and other beeps |
 | DMR beep | DMR transmit start / stop beeps (a talk permit tone set in the CPS replaces the start beep) |
 | RX beep | Beeps on receive: None / Carrier (when it ends) / Talker (when a DMR talker ends) / Talker+start (when it starts too) / Both (carrier and talker) / All |
-| Timeout beep | On: the last 5 seconds of a transmit timeout (TOT) beep once a second, not muted by No Keys |
 | Prompt | Silent (no key beeps, no prompt beeps) / Beep / No Keys (key beeps off, prompts still beep); no voice prompts yet |
 | **Transmit** | |
 | FM Tx tones | FM transmit tones (below) |
@@ -1194,8 +1193,8 @@ before the radio transmits) and a **low battery tone**, as Hz/ms notes; empty: t
 
 <img src="manual/en/fm-tx-tones.png" alt="FM Tx tones">
 
-**FM Tx tones**: Air start / Air end (sent on the air, the other station hears them), Air level; Local start / Local
-end (only on your speaker), Local vol; MDC1200 PTT ID (start / end / both); Tail elim (Off / Phase 240° / 55Hz).
+**FM Tx tones**: Air start / Air end (sent on the air, the other station hears them), Air level; Local start (before the
+radio transmits, so it starts that much later) / Local end, both only on your speaker, Local vol; MDC1200 PTT ID (start / end / both); Tail elim (Off / Phase 240° / 55Hz).
 
 ### Key settings
 
