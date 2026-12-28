@@ -234,7 +234,7 @@
     "TEXT_APRS_REPEATS_10_MIN": "After 10 min",
     "TEXT_APRS_REPEATS_ALL": "Every one",
     "TEXT_COURSE": "Crs",
-    "TEXT_CALIBRATION": "Calibration",
+    "TEXT_CALIBRATION": "Calibration data",
     "TEXT_FREQ_SET_UHF": "Freq UHF",
     "TEXT_CAL_FREQUENCY": "Freq",
     "TEXT_CAL_PWR": "Power level",

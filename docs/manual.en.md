@@ -715,7 +715,7 @@ by its place (1 top left, 9 bottom right). The back key goes back.
 | 6 | **FM radio** | [FM radio](#fm-radio-sk1) |
 | 7 | **Tools** | 1 RSSI, 2 Freq detect, 3 [Scan lockouts](#7-scanning), 4 GPS, 5 Satellite, 6 SSTV, 7 ACARS |
 | 8 | **Options** | [Options](#11-options) |
-| 9 | **About** | Radio info, Firmware info |
+| 9 | **About** | Radio info, Firmware info, [Calibration data](#calibration-data) |
 
 ### Zone
 
@@ -1005,6 +1005,21 @@ opens its page to type it with the digits (the menu key sets it; on the location
 
 Version (git commit), build time, chip, model, credits.
 
+### Calibration data
+
+<img src="manual/en/calibration.png" alt="Calibration">
+
+To look at only (to correct the frequency: [Freq calibration](#freq-calibration)): the factory calibration table (oscillator tune, receive level, power values at each frequency).
+**This firmware never changes the factory calibration.**
+
+The first row says where the calibration comes from:
+- An address (e.g. 0x0C0000): the stock calibration sector. The firmware also keeps a copy of it in its own area.
+- **Copy**: the stock sector is gone (another firmware or tool wrote over it); the copy kept earlier is used.
+- **Default**: neither the stock sector nor a copy exists; a generic default table is used (two radios averaged, the
+  lower power of the two). Digital modes transmit and receive, but frequency and power are not this radio's own.
+
+Once the stock sector is back (a backup written back, for example), it is used again from the next start.
+
 ## 11. Options
 
 Main menu → Options, icons as the main menu. On every page of settings: ▲ ▼ choose, **◀ ▶ (or the knob) change the
@@ -1161,21 +1176,6 @@ Options → Language lists the languages, the menu key takes the one selected: E
 the radio with the OpenDMR CPS's Languages page (from [opendmr-languages](https://github.com/va3bpf/opendmr-languages), see section 5 of the installation guide). The icon is called Language in every language, so it can be found from one you cannot read. When a
 language's font is not in the radio, its text shows as "??" and the menu gives its English name.
 
-### Calibration
-
-<img src="manual/en/calibration.png" alt="Calibration">
-
-Read only: the factory calibration table (oscillator tune, receive level, power values at each frequency).
-**This firmware never changes the factory calibration.**
-
-The first row says where the calibration comes from:
-- An address (e.g. 0x0C0000): the stock calibration sector. The firmware also keeps a copy of it in its own area.
-- **Copy**: the stock sector is gone (another firmware or tool wrote over it); the copy kept earlier is used.
-- **Default**: neither the stock sector nor a copy exists; a generic default table is used (two radios averaged, the
-  lower power of the two). Digital modes transmit and receive, but frequency and power are not this radio's own.
-
-Once the stock sector is back (a backup written back, for example), it is used again from the next start.
-
 ### Freq calibration
 
 Corrects this radio's frequency to another station that you take as right (a radio with a GPS-locked or recently
@@ -1283,7 +1283,7 @@ new PIN, 4 - 6 digits, twice), **Change PIN** sets another one (for both).
 
 - On a menu's icon or row, or on a contact or zone in their lists, **SK2 + a digit** stores it on that digit (a confirmation
   beep). The menu rows that can be stored: Zone, Contacts, RSSI, FM radio, Firmware info, Options, Last heard,
-  Radio info, Satellite, GPS, General / Radio / Display / Sound options, Calibration, APRS options, Channel details;
+  Radio info, Satellite, GPS, General / Radio / Display / Sound options, Calibration data, APRS options, Channel details;
   on another row it beeps an error.
 - On a main screen **SK2 + the digit** opens that menu / goes to that zone / uses that contact.
 
