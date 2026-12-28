@@ -42,6 +42,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "widgets.h"
+#include "icons_large.h"
 #include "codeplug_text.h"
 #include "settings.h"
 #include "codeplug.h"
@@ -645,8 +646,16 @@ static const ui_item_t contacts_items[] = {
     {TEXT_TG_LISTS, ICONS_TALKGROUP, UI_ITEM_SCREEN, &pick_list_screen, (void *)&group_lists},
 };
 
+static const uint8_t contacts_menu_icons[] = {
+    ICONS_LARGE_CONTACT,
+    ICONS_LARGE_KEYS,
+    ICONS_LARGE_CONTACT_ADD,
+    ICONS_LARGE_CONTACTS,
+};
+
 const ui_list_t contacts_menu = {
     .title = TEXT_CONTACTS,
     .items = contacts_items,
     .count = sizeof(contacts_items) / sizeof(contacts_items[0]),
+    .large_icons = contacts_menu_icons,
 };

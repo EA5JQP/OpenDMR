@@ -48,6 +48,7 @@
 #include <string.h>
 
 #include "widgets.h"
+#include "icons_large.h"
 #include "fonts.h"
 #include "draw.h"
 #include "codeplug.h"
@@ -741,10 +742,18 @@ static const ui_item_t sms_menu_items[] = {
     {TEXT_SMS_PRESETS, ICONS_CHANNEL, UI_ITEM_CUSTOM, &presets_item, NULL},
 };
 
+static const uint8_t sms_menu_icons[] = {
+    ICONS_LARGE_INBOX,
+    ICONS_LARGE_OUTBOX,
+    ICONS_LARGE_WRITE,
+    ICONS_LARGE_PRESETS,
+};
+
 static const ui_list_t sms_menu = {
     .title = TEXT_SMS,
     .items = sms_menu_items,
     .count = sizeof(sms_menu_items) / sizeof(sms_menu_items[0]),
+    .large_icons = sms_menu_icons,
 };
 
 static void entry_format(char *buffer, size_t size)
