@@ -58,9 +58,8 @@
 #define POLL_MS   200
 #define HEAD_Y    LIST_VIEW_TOP
 #define SET_Y     (HEAD_Y + 46) // the two settings
-#define LABEL_Y   (SET_Y + (2 * LIST_VIEW_ROW_HEIGHT))
+#define LABEL_Y   (SET_Y + (2 * list_view_row_height_shown()))
 #define ROWS_Y    (LABEL_Y + 20)
-#define ROWS      3 // alerts shown
 #define WIDE      0x02 // codeplug_channel_t flag4
 #define RX_ONLY   0x04
 #define NO_ECO    0x20 // libre_dmr_flag1
@@ -122,15 +121,21 @@ static bool poll(int *added)
     return changed;
 }
 
+// The alerts shown, down to the hint bar
+static int rows_shown(void)
+{
+    return (WIDGET_HINT_BAR_TOP - ROWS_Y) / list_view_row2_height_shown();
+}
+
 static void clamp(int32_t *selected)
 {
     int count = weather_store_count();
 
     *selected = CLAMP(*selected, 0, ROW_ALERTS + count - 1);
     if (*selected >= ROW_ALERTS) {
-        first = CLAMP(first, (int)*selected - ROW_ALERTS - (ROWS - 1), (int)*selected - ROW_ALERTS);
+        first = CLAMP(first, (int)*selected - ROW_ALERTS - (rows_shown() - 1), (int)*selected - ROW_ALERTS);
     }
-    first = CLAMP(first, 0, MAX(count - ROWS, 0));
+    first = CLAMP(first, 0, MAX(count - rows_shown(), 0));
 }
 
 static void change(int row, int step)
@@ -303,18 +308,18 @@ static void draw(void)
         .icon = ICONS_COUNT, .name = text(TEXT_WX_CHANNEL), .value = line, .selected = (selected == ROW_CHANNEL),
         .adjustable = true,
     };
-    list_view_draw_row_at(SET_Y, &row, false);
+    list_view_draw_row_at(SET_Y, list_view_row_height_shown(), &row, false);
     row.name = text(TEXT_WX_SOUND);
     row.value = text((set.always != 0) ? TEXT_WX_ALWAYS : TEXT_WX_ALERTS_ONLY);
     row.selected = (selected == ROW_SOUND);
-    list_view_draw_row_at(SET_Y + LIST_VIEW_ROW_HEIGHT, &row, false);
+    list_view_draw_row_at(SET_Y + list_view_row_height_shown(), list_view_row_height_shown(), &row, false);
     separator_draw(0, LABEL_Y, FB_WIDTH);
     draw_text(WIDGET_SAFE, LABEL_Y + 3, text(TEXT_WX_RECEIVED), &font_roboto14, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
 
     if (count == 0) {
         draw_text(WIDGET_SAFE, ROWS_Y + 8, text(TEXT_WX_NONE), &font_roboto17, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_DIM);
     }
-    for (int r = 0; (r < ROWS) && ((first + r) < count); r++) {
+    for (int r = 0; (r < rows_shown()) && ((first + r) < count); r++) {
         if (!weather_store_get(first + r, &alert)) {
             continue;
         }
@@ -324,7 +329,7 @@ static void draw(void)
             .icon = ICONS_COUNT, .name = weather_event_name(&alert, own), .value = when, .sub = sub,
             .selected = (ROW_ALERTS + first + r) == selected,
         };
-        list_view_draw_row2(ROWS_Y + (r * LIST_VIEW_ROW2_HEIGHT), &two);
+        list_view_draw_row2(ROWS_Y + (r * list_view_row2_height_shown()), &two);
     }
 
     bool on_alert = selected >= ROW_ALERTS;

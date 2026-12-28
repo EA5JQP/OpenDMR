@@ -220,7 +220,7 @@ static void draw(void)
             }
             data.dimmed = (keymap_binding(action).key >= UI_KEY_COUNT);
         }
-        list_view_draw_row_shown(row, &data);
+        list_view_draw_row(row, &data);
     }
 
     if (state.lost != KEYMAP_NONE) {

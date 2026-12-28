@@ -58,11 +58,10 @@
 #include "acars_screen.h"
 
 #define POLL_MS    200
-#define ROWS       4 // two-line rows under the frequency
 #define HEAD_Y     LIST_VIEW_TOP
 #define HEAD_H     46
 #define ROWS_Y     (HEAD_Y + HEAD_H)
-#define COUNT_Y    (ROWS_Y + (ROWS * LIST_VIEW_ROW2_HEIGHT) + 8)
+#define COUNT_Y    (ROWS_Y + (4 * 44) + 8) // the counts, over the hint bar
 #define READ_PITCH 21
 #define RX_ONLY    0x04 // codeplug_channel_t flag4
 #define NO_ECO     0x20 // libre_dmr_flag1
@@ -182,12 +181,18 @@ static bool poll(int *added)
     return changed;
 }
 
+// The two-line rows between the frequency and the counts
+static int rows_shown(void)
+{
+    return (COUNT_Y - ROWS_Y) / list_view_row2_height_shown();
+}
+
 static void clamp(int32_t *selected)
 {
     int count = acars_store_count();
 
     *selected = CLAMP(*selected, 0, MAX(count - 1, 0));
-    first = CLAMP(first, (int)*selected - (ROWS - 1), (int)*selected);
+    first = CLAMP(first, (int)*selected - (rows_shown() - 1), (int)*selected);
     first = MAX(first, 0);
 }
 
@@ -337,7 +342,7 @@ static void draw(void)
         draw_text(WIDGET_SAFE, ROWS_Y + 12, text(TEXT_ACARS_WAITING), &font_roboto17, FONT_ALIGN_LEFT,
                   THEME_COLOUR_TEXT_DIM);
     }
-    for (int r = 0; (r < ROWS) && ((first + r) < count); r++) {
+    for (int r = 0; (r < rows_shown()) && ((first + r) < count); r++) {
         const acars_message_t *m = &record.message;
 
         if (!acars_store_get(first + r, &record)) {
@@ -354,7 +359,7 @@ static void draw(void)
         list_view_row_t row = {
             .icon = ICONS_COUNT, .name = name, .value = when, .sub = sub, .selected = (first + r) == selected,
         };
-        list_view_draw_row2(ROWS_Y + (r * LIST_VIEW_ROW2_HEIGHT), &row);
+        list_view_draw_row2(ROWS_Y + (r * list_view_row2_height_shown()), &row);
     }
     snprintf(line, sizeof(line), "%s %lu   %s %lu", text(TEXT_ACARS_RECEIVED), (unsigned long)acars_radio_stats.frames.good,
              text(TEXT_ACARS_DAMAGED), (unsigned long)acars_radio_stats.frames.bad);
