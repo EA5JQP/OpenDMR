@@ -5,7 +5,7 @@ from testlib.cc import CProgram
 DEMOD = CProgram('acars', sources=('acars/c/acars_test.c', 'src/services/acars_demod.c'), includes=('src/services',))
 STORE = CProgram('acars_store',
                  sources=('acars/c/store_test.c', 'tools/custom_data/flashsim.c', 'src/drivers/flash.c',
-                          'src/services/acars_demod.c'),
+                          'src/services/acars_demod.c', 'src/services/flash_ring.c'),
                  includes=('tools/custom_data', 'src/config', 'src/hal', 'src/drivers', 'src/services',
                            'src/freertos/include', 'src/freertos/portable/CK803'),
                  # clang on arm64: the CPU's register asm in src/hal/hal.h and portmacro.h, never called on the PC

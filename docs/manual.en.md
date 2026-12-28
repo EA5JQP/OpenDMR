@@ -713,7 +713,7 @@ by its place (1 top left, 9 bottom right). The back key goes back.
 | 4 | **Messages** | [Messages](#messages), the number of unread ones beside the icon |
 | 5 | **APRS** | Stations heard, Send beacon now, [APRS options](#aprs-options) |
 | 6 | **FM radio** | [FM radio](#fm-radio-sk1) |
-| 7 | **Tools** | 1 RSSI, 2 Freq detect, 3 [Scan lockouts](#7-scanning), 4 GPS, 5 Satellite, 6 SSTV, 7 ACARS |
+| 7 | **Tools** | 1 RSSI, 2 Freq detect, 3 [Scan lockouts](#7-scanning), 4 GPS, 5 Satellite, 6 SSTV, 7 ACARS, 8 [Weather Radio](#weather-radio) |
 | 8 | **Options** | [Options](#11-options) |
 | 9 | **About** | Radio info, Firmware info, [Calibration data](#calibration-data) |
 
@@ -990,6 +990,37 @@ say the flight.
 
 The last 250 or so messages are kept when the radio is off. The text is in each airline's own format, often
 abbreviations and numbers. Follow your country's rules on receiving aeronautical communications.
+
+### Weather Radio
+
+<img src="manual/en/weather.png" alt="Weather Radio"> <img src="manual/en/weather-alert.png" alt="A weather alert">
+
+Main menu → Tools → **Weather Radio**: the seven channels of NOAA Weather Radio in the USA (162.400 – 162.550 MHz; the
+Mexican earthquake alerts, SASMEX, use the same ones). They take no channel or zone places. Receive only, and only
+while this page is open.
+
+**▲ ▼** move, **◀ ▶** or the **knob** change the value:
+
+- **Channel**: WX1 162.550, WX2 162.400, WX3 162.475, WX4 162.425, WX5 162.450, WX6 162.500, WX7 162.525 (the digits
+  1 – 7 too).
+- **Sound**: **Alerts only** keeps the speaker silent until an alert comes; **Always** plays the broadcast. Both are
+  remembered.
+
+An alert opens the speaker with its data header (SAME) or its 1050 Hz tone, and it closes again when the end of the
+message is received, after 5 minutes at the latest. The weekly and monthly tests open it as well.
+
+Under **Alerts received** are the alerts whose header was decoded, the newest first; the last 16 or more are kept when
+the radio is off. The **menu key** opens one: what it is, who sent it, when it was issued, until when it is valid, the
+station and the areas. **◀ ▶** go to the newer or older one. **SK2 held + the menu key** deletes them all (asked first).
+An area is the state and the county's number (FIPS code), `OH 173`; `OH 069 NW` is a part of that county.
+
+**In the dual watch or on any channel.** An FM channel or VFO with the **Tone** `1050Hz` (after 254.1Hz) stays silent
+until an alert, and its alerts are listed on this page too. With `1750Hz` the squelch opens on a 1750 Hz call tone and
+closes when the signal ends. In the dual watch the short header is easily missed; the 1050 Hz tone lasts 8 – 10 s and
+is found. The scans skip these tones.
+
+**Don't rely on it for your safety**: a weak signal, another page open or a transmission can make it miss an alert. The
+header has no check sum: when the signal is poor, what is shown can be wrong.
 
 ### Radio info
 

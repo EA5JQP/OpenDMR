@@ -148,6 +148,15 @@ def acars(p):
             17.5, 31, 17.5, 23.5, 3, 27.5, 3, 24, 17.5, 16, 17.5, 8)
 
 
+def weather(p):
+    p.arc(13, 19, 7.5, 90, 270)
+    p.arc(20.5, 14, 9, 195, 345)
+    p.arc(28, 19.5, 7, -90, 90)
+    p.line(13, 26.5, 15, 26.5)
+    p.line(26, 26.5, 28, 26.5)
+    p.shape(22, 19, 14, 29, 19, 29, 17, 38, 26, 26.5, 20.5, 26.5)
+
+
 def general(p):
     for y, knob in ((10, 26), (20, 13), (30, 22)):
         p.line(5, y, 35, y)
@@ -265,7 +274,7 @@ def chip(p):
 
 
 ICONS = (zone, contacts, last_heard, messages, aprs, fm_radio, tools, options, about, rssi, freq_detect, lockouts, gps,
-         satellite, sstv, acars, general, radio, display, sound, keys, language, calibration, freq_cal, contact,
+         satellite, sstv, acars, weather, general, radio, display, sound, keys, language, calibration, freq_cal, contact,
          contact_add, inbox, outbox, write, presets, beacon, handset, chip)
 
 
