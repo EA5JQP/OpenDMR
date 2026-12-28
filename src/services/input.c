@@ -74,8 +74,9 @@ volatile uint32_t input_cable_keys;
 // The auto sleep: asleep, any key or the knob wakes the radio; that key's events (and the knob's steps) are not posted,
 // nor any key's until all are up. The UI task told by UI_DATA_SLEEP, again until a post goes through
 static volatile bool asleep;
-static bool waking;     // keys still down from the one that woke it
-static bool sleep_told; // the UI task told of the last change
+static bool waking;       // keys still down from the one that woke it
+static bool sleep_told;   // the UI task told of the last change
+static bool sk1_combined; // another key went down while SK1 was held
 
 bool input_asleep(void)
 {
@@ -185,7 +186,22 @@ static void scan(uint32_t *last, uint32_t now)
         idle_activity();
         radio_eco_activity();
         radio_vox_key((keys & (1UL << UI_KEY_PTT)) != 0);
-        display_light_key((changed & keys) == (1UL << UI_KEY_SK1) && (keys == (1UL << UI_KEY_SK1)));
+        display_light_key(false);
+    }
+
+    const uint32_t sk1 = 1UL << UI_KEY_SK1;
+    bool sk1_held = (keys & sk1) != 0;
+    bool sk1_was_held = (*last & sk1) != 0;
+    // SK1 held alone: a long press toggles the light in Manual; short presses and combinations keep their keys
+    bool sk1_long_alone = !sk1_held && sk1_was_held && long_sent[UI_KEY_SK1] && !sk1_combined;
+
+    if (sk1_held && !sk1_was_held) {
+        sk1_combined = (keys != sk1);
+    } else if (sk1_held && (keys != sk1)) {
+        sk1_combined = true;
+    }
+    if (!sk1_held) {
+        sk1_combined = false;
     }
 
     for (int key = 0; key < UI_KEY_COUNT; key++) {
@@ -212,6 +228,9 @@ static void scan(uint32_t *last, uint32_t now)
                 post_key(UI_EVENT_KEY_REPEAT, key, modifiers);
             }
         }
+    }
+    if (sk1_long_alone) {
+        display_light_key(true);
     }
     *last = keys;
 }

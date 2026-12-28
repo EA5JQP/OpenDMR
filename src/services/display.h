@@ -37,8 +37,8 @@
 // dims it to the "off" brightness.
 void display_apply_brightness(void); // the brightness or the mode changed (the menu): lit, the timeout from now
 void display_light_start(void);      // at power on, after the settings
-// A key change or the knob (input task); sk1_alone: SK1 just pressed with no other key (manual mode toggles)
-void display_light_key(bool sk1_alone);
+// A key change or the knob (input task); sk1_toggle: SK1 held alone (long press): manual mode toggles
+void display_light_key(bool sk1_toggle);
 void display_light_tick(uint32_t elapsed_ms); // input task, each pass (not while asleep)
 void display_light_sleep(bool on);            // the auto sleep: dark; awake: lit as after a key
 
