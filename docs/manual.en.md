@@ -418,10 +418,10 @@ A call already going is found by its speech alone. On the status bar:
 - `ENC`: the call is encrypted, or could be, and its speech is never decoded;
 - `MUTE`: the speech is not played (TETRA voice off, or the group left out by **DMR filt**).
 
-**Group filter**: the editing screen's **DMR filt** works on TETRA too: None every call, TG the channel's group only, TGL
-the groups of the channel's TG list. A private call belongs to no group: it is played with None only. A call left out is
-shown but not played, and neither the scan nor the dual watch stays for it. With a filter set, a call found by its
-speech alone, its group not known yet, is not played either.
+**Group filter**: the editing screen's **DMR filt** works on TETRA too: None every call, TG the group
+selected only, TGL that group and those of the channel's TG list (no group selected: every call). A private call belongs
+to no group: it is played with None only. A call left out is shown but not played, and neither the scan nor the dual
+watch stays for it. With a filter set, a call found by its speech alone, its group not known yet, is not played either.
 
 **Last heard** lists the talkers of the calls that are not encrypted, with `TETRA` (`TETRA DMO` in direct mode) and the
 group; the channel screen's recent callers show them too.
