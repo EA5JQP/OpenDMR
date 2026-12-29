@@ -64,6 +64,7 @@ All of these can be changed in Options → Key settings (see [12](#12-lock-quick
 | SK2 alone | Call back the talk group just heard | — |
 | SK1 alone | FM broadcast radio | Same |
 | SK1 + # | Lock the keypad; again while locked: unlock | Same |
+| SK1 + ▶ | Backlight on / off (Manual mode) | Same |
 | SK2 + back key | Dual watch on; again: off (see [8](#8-dual-watch)) | Same |
 | SK1 + ▲ / ▼ | Scan up / down | Same |
 | SK1 + 1 | APRS on / off | Same |
@@ -1146,7 +1147,8 @@ for good).
 The groups: Brightness, LEDs, Look (Theme, Style, Font size), Main screen, Calls and Time.
 
 Brightness (day), Nite bright, Min bright (the backlight when "off"); Mode (Auto / Squelch / Manual / Buttons),
-Timeout; Auto night; LEDs; Standby LED (the green LED flashes briefly every 4 s while nothing is
+Timeout; in Manual mode **SK1 + ▶** (Backlight on / off in Key settings) toggles the light from any screen, also while
+the keypad is locked; in the other modes any key lights it; Auto night; LEDs; Standby LED (the green LED flashes briefly every 4 s while nothing is
 heard; off by default); Timezone (an hour a step, a quarter with SK2 held); Time shown in UTC or local time;
 Caller's place (the city and state of a DMR caller on the receive screen; the country shows unless an ID database lacks the caller); DTMF receive
 (DTMF codes received on FM shown and kept in Last heard; off by default, see [Receiving](#5-receiving)); Recent callers
@@ -1339,7 +1341,8 @@ One row an action with its keys (the defaults: [1](#shortcuts-on-the-main-screen
 - The menu key on a row, then the new keys: SK1 / SK2 held with another key, a short or a long press, or SK1 or SK2
   alone (short only: held long alone it beeps an error and keeps the old keys). A long press acts at the Key long
   time, still held. The back key keeps the old keys.
-- The menu key, the back key and the PTT can't be used; ▲ ▼ and the digits only with a side key.
+- The menu key, the back key and the PTT can't be used; ▲ ▼ and the digits only with a side key; for Backlight on / off,
+  which works on every screen, any key but SK1 or SK2 only with a side key.
 - Keys that belonged to another action are taken from it (shown).
 - The last row puts the defaults back. Saved when the screen is left.
 
