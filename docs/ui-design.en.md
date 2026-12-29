@@ -200,7 +200,8 @@ segments.
   without: elapsed time) → 8 segment mic level;
 - Bottom bar: mode, power, colour code (DMR) or bandwidth (FM);
 - Repeater: "Waking repeater" while waking it, "No repeater" when it doesn't answer; out of band, Rx only,
-  timeout and no repeater stay on the screen until the PTT is released.
+  timeout and no repeater stay on the screen until the PTT is released; while waking the repeater the timer and
+  timeout do not count (they start once the repeater answers and the voice is on the air).
 
 ### 5.5 Dual watch
 

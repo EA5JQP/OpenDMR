@@ -52,6 +52,8 @@ void dmr_soft_data_cancel(void);
 bool dmr_soft_running(void);
 void dmr_soft_ptt(bool on);       // the PTT: the recording off, the transmission (dmr.c)
 bool dmr_soft_transmitting(void); // the PTT held, or the transmission still ending
+bool dmr_soft_voice_on_air(void); // the voice is on the air (not just waking the repeater), the PTT held
+bool dmr_soft_waking(void);       // repeater mode: a wake-up sent, the repeater not answering yet
 bool dmr_soft_has_sync(void);     // a DMR signal's time line followed (scan)
 bool dmr_soft_busy(void);         // a call on the channel now
 // repeater mode: the repeater didn't answer the wake-ups (the PTT pressed again clears it)
