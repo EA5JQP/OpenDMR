@@ -301,9 +301,33 @@ bool dmr_tg_filter(uint32_t tg_or_pc, uint32_t source)
     return true;
 }
 
+static bool engine_voice_on_air(void)
+{
+    return (slotState >= DMR_STATE_TX_START_1) && (slotState <= DMR_STATE_TX_END_3_DMO);
+}
+
 bool dmr_repeater_failed(void)
 {
     return (HRC7000GetIsWakingState() == WAKING_MODE_FAILED) || dmr_soft_wake_failed;
+}
+
+// The voice is on the air: DMR direct mode from the PTT, repeater mode once the repeater answered and the
+// transmitter keyed (not while the wake-up frames are sent)
+bool dmr_voice_on_air(void)
+{
+    if (dmr_soft_running()) {
+        return dmr_soft_voice_on_air();
+    }
+    return engine_voice_on_air();
+}
+
+// A wake-up sent, no answer yet (a repeater already on the air needs none)
+bool dmr_repeater_waking(void)
+{
+    if (dmr_soft_running()) {
+        return dmr_soft_waking();
+    }
+    return HRC7000GetIsWakingState() == WAKING_MODE_WAITING;
 }
 
 bool dmr_repeater_mode(void)

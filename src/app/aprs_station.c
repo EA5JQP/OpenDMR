@@ -283,22 +283,22 @@ static void draw(void)
     last_heard_format_elapsed(&entry, ui_frame_ms(), value, sizeof(value));
     row.name = text(TEXT_APRS_HEARD);
     row.value = value;
-    list_view_draw_row_at(y, &row, true);
+    list_view_draw_row_at(y, LIST_VIEW_ROW_HEIGHT, &row, true);
     y += LIST_VIEW_ROW_HEIGHT;
     if (entry.has_location) {
         position_format_coordinates(value, sizeof(value), entry.latitude_e5, entry.longitude_e5, true);
         row.name = text(TEXT_LOCATION);
-        list_view_draw_row_at(y, &row, true);
+        list_view_draw_row_at(y, LIST_VIEW_ROW_HEIGHT, &row, true);
         y += LIST_VIEW_ROW_HEIGHT;
         position_locator(value, entry.latitude_e5, entry.longitude_e5);
         row.name = text(TEXT_UI_GRID);
-        list_view_draw_row_at(y, &row, true);
+        list_view_draw_row_at(y, LIST_VIEW_ROW_HEIGHT, &row, true);
         y += LIST_VIEW_ROW_HEIGHT;
     }
     if (has_afrs) { // "439.440 T107.2 -5M" (#453)
         afrs_format(&afrs, text(TEXT_AFRS_NO_OFFSET), value, sizeof(value));
         row.name = text(TEXT_CAL_FREQUENCY);
-        list_view_draw_row_at(y, &row, true);
+        list_view_draw_row_at(y, LIST_VIEW_ROW_HEIGHT, &row, true);
         y += LIST_VIEW_ROW_HEIGHT;
     }
     if (entry.talker_alias[0]) { // its comment or status

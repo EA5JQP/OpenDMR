@@ -42,7 +42,6 @@
 #include "extra_options.h"
 #include "tone_control.h"
 
-#define TIMEOUT_BEEP_ON 2 // the value kept for on (settings.c default)
 #define BEEP_VOLUME_ZERO     2 // divider: (2 - divider) x 3 dB, from +6 dB (0) to -24 dB (10)
 #define BEEP_VOLUME_MAX      10
 #define BEEP_VOLUME_DB_STEP  3
@@ -83,32 +82,6 @@ static void format_text(text_id_t id, char *buffer, size_t size)
 {
     snprintf(buffer, size, "%s", text(id));
 }
-
-/* Timeout beep: on / off (the last seconds of the transmit timeout beep); the byte is kept, 0: off */
-
-static void timeout_beep_format(char *buffer, size_t size)
-{
-    if (silent()) {
-        format_text(TEXT_N_A, buffer, size);
-    } else {
-        format_text((settings.tx_timeout_beep_x5_secs != 0) ? TEXT_ON : TEXT_OFF, buffer, size);
-    }
-}
-
-static void timeout_beep_change(int direction, uint8_t modifiers)
-{
-    (void)direction;
-    (void)modifiers;
-    if (!silent()) {
-        settings.tx_timeout_beep_x5_secs = (settings.tx_timeout_beep_x5_secs != 0) ? 0 : TIMEOUT_BEEP_ON;
-    }
-}
-
-static const ui_custom_t timeout_beep = {
-    .format = timeout_beep_format,
-    .change = timeout_beep_change,
-    .is_bool = true,
-};
 
 /* Beep volume: a divider, so up is a smaller one */
 
@@ -581,7 +554,6 @@ static const ui_item_t sound_options_items[] = {
     {TEXT_BEEP_VOLUME, ICONS_COUNT, UI_ITEM_CUSTOM, &beep_volume, NULL, TEXT_GROUP_BEEPS},
     {TEXT_DMR_BEEP, ICONS_COUNT, UI_ITEM_CUSTOM, &dmr_beep, NULL},
     {TEXT_RX_BEEP, ICONS_COUNT, UI_ITEM_CUSTOM, &rx_beep_item, NULL},
-    {TEXT_TIMEOUT_BEEP, ICONS_COUNT, UI_ITEM_CUSTOM, &timeout_beep, NULL},
     {TEXT_AUDIO_PROMPT, ICONS_COUNT, UI_ITEM_CUSTOM, &prompt, NULL},
     {TEXT_FM_TX_TONES, ICONS_COUNT, UI_ITEM_LIST, &tx_tones, NULL, TEXT_GROUP_TRANSMIT},
     {TEXT_DMR_MIC_GAIN, ICONS_COUNT, UI_ITEM_NUMBER, &mic_gain_dmr, NULL},

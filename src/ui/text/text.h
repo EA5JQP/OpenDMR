@@ -77,7 +77,6 @@ typedef enum {
     TEXT_NO,
     TEXT_TG_LIST,
     TEXT_ON,
-    TEXT_TIMEOUT_BEEP,
     TEXT_LIST_FULL,
     TEXT_DMR_CC_SCAN,
     TEXT_BAND_LIMITS,

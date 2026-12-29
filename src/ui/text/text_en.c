@@ -73,7 +73,6 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_NO] = "No",
     [TEXT_TG_LIST] = "TG Lst",
     [TEXT_ON] = "On",
-    [TEXT_TIMEOUT_BEEP] = "Timeout beep",
     [TEXT_LIST_FULL] = "List full",
     [TEXT_DMR_CC_SCAN] = "CC Scan",
     [TEXT_BAND_LIMITS] = "Band Limits",

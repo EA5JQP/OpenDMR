@@ -43,7 +43,7 @@
 #include "ui.h"
 #include "widgets.h"
 
-#define STACK_DEPTH      8
+#define STACK_DEPTH      10 // the deepest: home, menu, tools, satellite, messages, a box, reading, writing, quick texts
 #define QUEUE_LENGTH     16
 #define UI_TASK_PRIORITY 2
 
@@ -57,6 +57,7 @@ typedef struct {
     const ui_screen_t *screen;
     void *arg;     // given to ui_push(), kept for the level
     int32_t state; // the screen's own value for this level (e.g. the selected row of a list)
+    int32_t first; // a list's first item shown + 1 (ui_first()); 0: not drawn yet
     uint8_t icon;  // of the menu item that opened it, on its title (ui_push_titled()); UI_NO_ICON: none
 } level_t;
 
@@ -197,6 +198,7 @@ void ui_push_titled(const ui_screen_t *screen, void *arg, uint8_t icon)
     stack[depth].screen = screen;
     stack[depth].arg = arg;
     stack[depth].state = 0;
+    stack[depth].first = 0;
     stack[depth].icon = icon;
     depth++;
     enter_top(arg);
@@ -221,6 +223,7 @@ void ui_replace(const ui_screen_t *screen, void *arg)
     stack[depth - 1].screen = screen; // the level's icon kept: the same item's screens one after the other
     stack[depth - 1].arg = arg;
     stack[depth - 1].state = 0;
+    stack[depth - 1].first = 0;
     enter_top(arg);
 }
 
@@ -290,6 +293,13 @@ int32_t *ui_state(void)
     static int32_t none;
 
     return (depth > 0) ? &stack[depth - 1].state : &none;
+}
+
+int32_t *ui_first(void)
+{
+    static int32_t none;
+
+    return (depth > 0) ? &stack[depth - 1].first : &none;
 }
 
 void ui_key_beep(const int16_t *melody)
@@ -397,6 +407,31 @@ static TickType_t wait_until(TickType_t wait, uint32_t due_ms, uint32_t now)
     TickType_t until = (left > 0) ? pdMS_TO_TICKS(left) : 0;
 
     return (until < wait) ? until : wait;
+}
+
+// The screens under others that go on there (ui_screen_t.covered): each done when due; the wait until the next
+static TickType_t covered_run(TickType_t wait, uint32_t now)
+{
+    static uint32_t due_ms;
+    bool any = false;
+    bool due = ((int32_t)(due_ms - now) <= 0);
+
+    for (int i = 0; i < (depth - 1); i++) {
+        if (stack[i].screen->covered) {
+            any = true;
+            if (due) {
+                stack[i].screen->covered();
+            }
+        }
+    }
+    if (!any) {
+        return wait;
+    }
+    if (due) {
+        due_ms = now + UI_COVERED_MS;
+        ui_tune();
+    }
+    return wait_until(wait, due_ms, now);
 }
 
 // The notice and the banner closed when their time is up (true: one was)
@@ -621,6 +656,7 @@ static void ui_task(void *arg)
         if (banner.showing) {
             wait = wait_until(wait, banner.due_ms, now);
         }
+        wait = covered_run(wait, now);
 
         // the notice's time up, the screen's timer when it is due: looked at before the queue, not only when it times
         // out (see below)

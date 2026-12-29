@@ -43,7 +43,6 @@ extern const int16_t SOUND_CALL_ALERT[]; // a DMR call alert: rings twice
 extern const int16_t SOUND_NACK[];
 extern const int16_t SOUND_ERROR[];
 extern const int16_t SOUND_TX_TIMEOUT[];
-extern const int16_t SOUND_TOT_WARN[];
 extern const int16_t SOUND_LOW_BATTERY[];
 extern const int16_t SOUND_RX_BEGIN[];
 extern const int16_t SOUND_RX_END[];

@@ -1277,7 +1277,7 @@ static void draw(void)
         };
 
         adjustable |= data.selected && data.adjustable;
-        list_view_draw_row_shown(row, &data);
+        list_view_draw_row(row, &data);
     }
 
     bars_hint_t arrows = {BARS_KEY_ARROWS, text(TEXT_UI_MOVE)};

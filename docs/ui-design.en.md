@@ -200,7 +200,8 @@ segments.
   without: elapsed time) → 8 segment mic level;
 - Bottom bar: mode, power, colour code (DMR) or bandwidth (FM);
 - Repeater: "Waking repeater" while waking it, "No repeater" when it doesn't answer; out of band, Rx only,
-  timeout and no repeater stay on the screen until the PTT is released.
+  timeout and no repeater stay on the screen until the PTT is released; while waking the repeater the timer and
+  timeout do not count (they start once the repeater answers and the voice is on the air).
 
 ### 5.5 Dual watch
 
@@ -231,7 +232,7 @@ segments.
   heading in the accent and a line after it (`ui_item_t.section`, on the first item of a group);
 - The selected item is opened in an accent frame: a number on a slider with its smallest and largest value, a choice
   with all its options side by side and the current one filled (when they fit), any other value large between two
-  arrows; the page scrolls to keep it about the middle, only whole rows are drawn;
+  arrows; the page scrolls only when it would leave it (as all the lists), only whole rows are drawn;
 - Values (on/off, choices, numbers) change with left/right and the knob only, not with the menu key;
 - When name and value don't fit: the value a size smaller (same baseline), then cut; the selected item shows its value
   whole, on a second line; the key combinations of Key settings are always a size smaller (`small_value`), the same on

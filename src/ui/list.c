@@ -28,7 +28,7 @@
 
 /*
  * OpenDMR, UI: the list screen (docs/ui-design.md 5.6, docs/ui-design.md 6.5). The title bar with the name
- * and the position, seven rows from the first item to the last, the selected one in the middle while the list scrolls
+ * and the position, the rows from the first item to the last, scrolling only when the selected one would leave the page
  * (UP / DOWN wrap from the last to the first), the soft keys. UP / DOWN move (held: repeat), LEFT / RIGHT change
  * the value of a settings item (as the OpenGD77 menus), so does the rotary (it never moves), the left key selects,
  * the right key goes back (held: home). A change takes effect at once (no OK / Cancel); leaving the list saves
@@ -413,24 +413,22 @@ int list_digit_jump(int digit, int count)
     return ((typed > 0) && (typed <= count)) ? (typed - 1) : -1;
 }
 
-int list_row_index(int row, int32_t selected, int count)
-{
-    return list_row_index_n(row, selected, count, LIST_VIEW_ROWS);
-}
-
 int list_row_index_n(int row, int32_t selected, int count, int rows_shown)
 {
-    int top;
+    int32_t *kept = ui_first();
 
-    if (rows_shown < 1) {
-        rows_shown = 1;
+    rows_shown = MAX(rows_shown, 1);
+    if (count <= rows_shown) {
+        *kept = 0;
+        return (row < count) ? row : -1;
     }
-    if (count > rows_shown) {
-        top = (int)selected - (rows_shown / 2);
-        top = (top < 0) ? 0 : ((top > (count - rows_shown)) ? (count - rows_shown) : top);
-        return top + row;
-    }
-    return (row < count) ? row : -1;
+
+    int32_t first = (*kept > 0) ? (*kept - 1) : (selected - (rows_shown / 2));
+
+    first = CLAMP(first, selected - (rows_shown - 1), selected);
+    first = CLAMP(first, 0, count - rows_shown);
+    *kept = first + 1;
+    return (int)first + row;
 }
 
 void list_handle_back(const ui_event_t *ev)
@@ -592,36 +590,51 @@ static void settings_row(const ui_list_t *l, int index, bool selected, char *buf
     }
 }
 
-// Whole rows from the first that has the selected one about the middle, the page full at the end of the list
+// The first of the whole rows before the selected one that fit in height
+static int settings_first(const ui_list_t *l, int32_t selected, int32_t height)
+{
+    settings_view_row_t row;
+    int first = selected;
+
+    while (first > 0) {
+        settings_row(l, first - 1, false, NULL, 0, &row);
+        height -= settings_view_height(&row);
+        if (height < 0) {
+            break;
+        }
+        first--;
+    }
+    return first;
+}
+
+// Whole rows. The page stays where it is while the selected row, opened, is whole on it: the rows above it never move,
+// the ones below only by how far it opens. Not filled up again at the end of the list when a lower row is selected
+// there: that would move all of them. Just opened: the selected one about the middle, the page full at the end
 static void draw_settings(const ui_list_t *l, int32_t selected)
 {
     char value[VALUE_SIZE];
     settings_view_row_t row;
+    int32_t *kept = ui_first();
 
     settings_row(l, selected, true, value, sizeof(value), &row);
 
-    int32_t own = settings_view_height(&row);
-    int32_t below = 0; // the rows after it, at most a page
-    int32_t above = 0;
-    int first = selected;
+    int32_t room = SETTINGS_VIEW_HEIGHT - settings_view_height(&row);
+    int first;
 
-    for (int i = selected + 1; (i < l->count) && (below < SETTINGS_VIEW_HEIGHT); i++) {
-        settings_row(l, i, false, NULL, 0, &row);
-        below += settings_view_height(&row);
-    }
-    int32_t most = MAX((SETTINGS_VIEW_HEIGHT - own) / 2, SETTINGS_VIEW_HEIGHT - own - below);
+    if (*kept > 0) {
+        int lowest = settings_first(l, selected, room);
 
-    while (first > 0) {
-        settings_row(l, first - 1, false, NULL, 0, &row);
+        first = CLAMP(*kept - 1, lowest, selected);
+    } else {
+        int32_t below = 0; // the rows after it, at most a page
 
-        int32_t h = settings_view_height(&row);
-
-        if ((above + h) > most) {
-            break;
+        for (int i = selected + 1; (i < l->count) && (below < room); i++) {
+            settings_row(l, i, false, NULL, 0, &row);
+            below += settings_view_height(&row);
         }
-        above += h;
-        first--;
+        first = settings_first(l, selected, MAX(room / 2, room - below));
     }
+    *kept = first + 1;
 
     int32_t y = SETTINGS_VIEW_TOP;
 
@@ -742,13 +755,13 @@ static void pick_draw(void)
             .checked = p->checked && p->checked(index),
         };
 
-        list_view_draw_row_shown(row, &data);
+        list_view_draw_row(row, &data);
     }
 
     if (count == 0) { // a dimmed "List empty" row, nothing to pick
         list_view_row_t empty = {.icon = ICONS_COUNT, .name = text(TEXT_LIST_EMPTY), .dimmed = true};
 
-        list_view_draw_row_shown(0, &empty);
+        list_view_draw_row(0, &empty);
     }
     bars_hint_t arrows = {BARS_KEY_ARROWS, (count > 0) ? text(TEXT_UI_MOVE) : NULL};
     bars_hint_t pick = {BARS_KEY_MENU, (count > 0) ? text(p->action ? p->action : TEXT_UI_SELECT) : NULL};

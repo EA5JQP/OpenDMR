@@ -411,13 +411,18 @@ the carrier tuned takes the card's place:
 - the call's time;
 - its timeslot (`TS 2`).
 
+The radio follows one call at a time, until it ends. Another call set up meanwhile takes its place only if it can be
+played (on the carrier tuned, not encrypted, let through by **DMR filt**) and the one followed cannot, or if the cell
+has given it the followed call's timeslot.
+
 A call already going is found by its speech alone. On the status bar:
 - `ENC`: the call is encrypted, or could be, and its speech is never decoded;
 - `MUTE`: the speech is not played (TETRA voice off, or the group left out by **DMR filt**).
 
-**Group filter**: the editing screen's **DMR filt** works on TETRA too: None every call, TG the channel's group only, TGL
-the groups of the channel's TG list. A call left out is shown but not played, and neither the scan nor the dual watch
-stays for it. With a filter set, a call found by its speech alone, its group not known yet, is not played either.
+**Group filter**: the editing screen's **DMR filt** works on TETRA too: None every call, TG the group
+selected only, TGL that group and those of the channel's TG list (no group selected: every call). A private call belongs
+to no group: it is played with None only. A call left out is shown but not played, and neither the scan nor the dual
+watch stays for it. With a filter set, a call found by its speech alone, its group not known yet, is not played either.
 
 **Last heard** lists the talkers of the calls that are not encrypted, with `TETRA` (`TETRA DMO` in direct mode) and the
 group; the channel screen's recent callers show them too.
@@ -522,7 +527,9 @@ Hold the **PTT** to transmit, release it to stop. The transmit screen (no screen
 - Main area: who is called ("Group Call" and the talk group, or the zone and the channel / VFO), the channel and the
   frequency, a large timer (with a transmit timeout: the time left and a bar, amber near the end), an 8 segment mic
   level;
-- Repeaters: "Waking repeater" while waking it, "No repeater" when it doesn't answer;
+- Repeaters: "Waking repeater" while waking it, "No repeater" when it doesn't answer; the timer and transmit timeout
+  stay at 0:00 (or the full time left) while waking the repeater and count only once the repeater answers and the
+  voice is on the air;
 - When the radio can't transmit (out of band, Rx only channel, timeout, no repeater; on M17, YSF and D-STAR, no callsign
   under General in the CPS) the reason stays on the screen until the PTT is released.
 
@@ -535,8 +542,8 @@ While transmitting:
 - **PTT latch** (Radio options): the transmission goes on after the PTT is released; another press of the PTT (or
   RED) ends it. Only on a channel with a TX timeout (TOT), so it never transmits without end, and the timeout ends it;
   not for VOX.
-- With a transmit timeout (TOT), the last 5 seconds beep once a second (Sound options → Timeout beep; not muted by
-  No Keys).
+- With a transmit timeout (TOT), the time left is shown in the warning colour in the last 10 seconds. The radio does not
+  beep while it transmits: the beep would go on the air. Your own 1750 Hz and DTMF tones on FM are still heard.
 
 ---
 
@@ -913,6 +920,11 @@ with CPS".
   simplex settings and no CTCSS: DMR colour code 1, TS1, TG 99, direct mode (the satellite repeats FM: no DMR repeater
   to wait for); P25 NAC 293 to TG 1; C4FM DN, DG-ID 0; D-STAR to CQCQCQ, no repeater. Whether a satellite's
   transponder passes a digital signal is up to the satellite: follow its operators' schedule.
+- **APRS messages**: when the satellite has an APRS configuration of its name, **▲** on its **APRS** frequencies opens
+  the text messages, sent and received through the satellite. They use the satellite's APRS configuration (its path and
+  SSID; a frequency set there is not used), the Doppler correction goes on, and messages to you are acknowledged. Without
+  an acknowledgement a message is sent again every 30 seconds, 5 times in all; that ends with the pass or when you leave
+  the satellite screen. SSTV is then opened from the voice frequencies. Not tried through a real satellite yet.
 - **SSTV**: on the voice frequencies of an FM satellite, **▲** opens the SSTV page over the pass (below). It keeps
   the Doppler correction while it receives, and while it sends.
 
@@ -1147,8 +1159,8 @@ to the channel's location, set in the CPS, on the channel screen, e.g. `12.3km N
 radio's own GPS position in degrees, minutes and seconds, e.g. `34°36'13"S 58°22'54"W`, on the channel and VFO
 screens and while transmitting, in every mode; `GPS --` without a fix, `GPS Off` with the GPS off); Style (Colour, or Classic: the
 controls as up to 0.11; today the S meter: one bar from green to yellow, or segments in green; red over S9 in both);
-Font size (Normal, or Large: the menu lists draw fewer, taller rows in a bigger font, for reading them from farther
-away; the information pages keep their size); Theme (the whole look, colours and bands):
+Font size (Normal, or Large: the rows of the menus, lists and information pages in a bigger font, for reading them from
+farther away; the graphic pages, a tile's editing page and an APRS station's page keep their size); Theme (the whole look, colours and bands):
 
 | Theme | |
 |---|---|
@@ -1179,7 +1191,6 @@ each in the source (`src/graphics/themes/`).
 | Beep vol | Volume of the key beeps and other beeps |
 | DMR beep | DMR transmit start / stop beeps (a talk permit tone set in the CPS replaces the start beep) |
 | RX beep | Beeps on receive: None / Carrier (when it ends) / Talker (when a DMR talker ends) / Talker+start (when it starts too) / Both (carrier and talker) / All |
-| Timeout beep | On: the last 5 seconds of a transmit timeout (TOT) beep once a second, not muted by No Keys |
 | Prompt | Silent (no key beeps, no prompt beeps) / Beep / No Keys (key beeps off, prompts still beep); no voice prompts yet |
 | **Transmit** | |
 | FM Tx tones | FM transmit tones (below) |
@@ -1196,8 +1207,8 @@ before the radio transmits) and a **low battery tone**, as Hz/ms notes; empty: t
 
 <img src="manual/en/fm-tx-tones.png" alt="FM Tx tones">
 
-**FM Tx tones**: Air start / Air end (sent on the air, the other station hears them), Air level; Local start / Local
-end (only on your speaker), Local vol; MDC1200 PTT ID (start / end / both); Tail elim (Off / Phase 240° / 55Hz).
+**FM Tx tones**: Air start / Air end (sent on the air, the other station hears them), Air level; Local start (before the
+radio transmits, so it starts that much later) / Local end, both only on your speaker, Local vol; MDC1200 PTT ID (start / end / both); Tail elim (Off / Phase 240° / 55Hz).
 
 ### Key settings
 

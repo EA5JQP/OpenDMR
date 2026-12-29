@@ -332,7 +332,7 @@ static void draw_row(int row, const last_heard_entry_t *e, bool selected, uint32
         .selected = selected,
     };
 
-    list_view_draw_row2(LIST_VIEW_TOP + (row * LIST_VIEW_ROW2_HEIGHT), &data);
+    list_view_draw_row2(LIST_VIEW_TOP + (row * list_view_row2_height_shown()), &data);
 }
 
 static void draw(void)

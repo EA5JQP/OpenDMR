@@ -138,10 +138,9 @@ extern const ui_screen_t not_yet_screen;   // arg: the text id of the title, as 
 
 // The right key of the pages under the lists: back on its release (its press went to the screen before), held: home
 void list_handle_back(const ui_event_t *ev);
-// The item shown on a row of LIST_VIEW_ROWS: the first item on the top row, the last on the bottom one, the selected
-// one in the middle between (the highlight moves at the ends); -1: none
-int list_row_index(int row, int32_t selected, int count);
-// The same on rows_shown rows (the menus at a larger font size: list_view_rows_shown())
+// The item shown on a row of rows_shown (list_view_rows_shown()), -1: none. The highlight moves over the page, the list
+// scrolls only when the selected item would leave it (the page's place is kept for the screen on top, ui_first()); a
+// list just opened has the selected item about the middle. For the one list of a screen, from its draw()
 int list_row_index_n(int row, int32_t selected, int count, int rows_shown);
 // The number shown before a list's row (list_view_row_t.number, the digit keys jump to it): 1 .. LIST_NUMBER_MAX, 0
 // after them

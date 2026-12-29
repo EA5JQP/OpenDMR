@@ -126,11 +126,14 @@ uint16_t pa_drive(uint32_t frequency)
 
 /* Transmit (radioSetFrequency(tx), radioSetTx(); the tone first, as uiTxScreen.c) */
 
+static volatile bool fm_sending; // the FM carrier on, or about to be (radio_fm_tx_silent())
+
 void transmit_on(void)
 {
     bool wide = is_wide();
     uint32_t tx = rs.channel.tx_freq;
 
+    fm_sending = true;
     aprs_rx_stop(); // its recording holds the modem's work mode, which the FM transmission changes
     squelch_close_for_tx();
     mdc_rx_arm(false); // the FSK receiver off while sending (receive_on() arms it again)
@@ -173,6 +176,7 @@ void transmit_off(void)
     leds_red(false);
     rs.is_transmitting = false;
     receive_on();
+    fm_sending = false;
     aprs_rx_update();
     post_signal();
 }
@@ -239,7 +243,7 @@ bool radio_fm_baseband(bool on)
 }
 
 /* The FM transmit tones (sound.h): on the air while transmitting, the radio task waits for them; on our speaker by the
-   sound service, at the start while the air one goes */
+   sound service, before the transmission (tx_screen.c) and after it */
 
 static void air_tone(uint8_t pattern)
 {
@@ -257,7 +261,7 @@ static void air_tone(uint8_t pattern)
 
 // What the UI asks (radio_tx_signal()), and what is sent
 static volatile uint16_t signal_wanted[2];
-static uint16_t signal_sent[2];
+static volatile uint16_t signal_sent[2];
 
 void tx_signal_update(void)
 {
@@ -268,6 +272,8 @@ void tx_signal_update(void)
         return;
     }
     if ((hz1 == 0) && (hz2 == 0)) {
+        signal_sent[0] = 0; // the speaker silent (radio_fm_tx_silent()) before the mic is back
+        signal_sent[1] = 0;
         trx_tx_tone_end();
     } else {
         bool pair = (hz1 != RADIO_TX_SILENT) && (hz2 != 0);
@@ -277,6 +283,15 @@ void tx_signal_update(void)
     }
     signal_sent[0] = hz1;
     signal_sent[1] = hz2;
+}
+
+// While FM is sent, whatever the prompt path plays leaks into the FD6818's mic input and goes on the air (measured
+// 2026-12-28: a 1 kHz beep about 3 times the CTCSS's level; the same with the amplifier off or the mic switched away,
+// so not by ear). Not while the RF chip sends its own tone (1750 Hz, DTMF): what it sends is the same with and without
+// the speaker's copy, so that one is heard.
+bool radio_fm_tx_silent(void)
+{
+    return fm_sending && (signal_sent[0] == 0) && (signal_sent[1] == 0);
 }
 
 // The CTCSS / DCS tail before the carrier goes, so the receivers close their squelch without the noise burst
@@ -338,13 +353,12 @@ static void nothing(void)
 {
 }
 
-// FM: the start and end tones and MDC1200 (not for a plain transmission: a DTMF sequence); the end, the tail and off
-// all within stop()
+// FM: the start and end tones on the air (the local start tone: tx_screen.c, before it) and MDC1200 (not for a plain
+// transmission: a DTMF sequence); the end, the tail and off all within stop()
 static void tx_fm_start(void)
 {
     transmit_on();
     if (!rs.tx_without_tones) {
-        local_tone(sound_tx_tones.local_start);
         mdc1200(true);
         air_tone(sound_tx_tones.air_start);
     }

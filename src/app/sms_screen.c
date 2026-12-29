@@ -270,7 +270,7 @@ static void box_draw(void)
             .sub = sub,
             .selected = ((box_first + r) == sel),
         };
-        list_view_draw_row2(LIST_VIEW_TOP + (r * LIST_VIEW_ROW2_HEIGHT), &row);
+        list_view_draw_row2(LIST_VIEW_TOP + (r * list_view_row2_height_shown()), &row);
     }
 }
 
@@ -614,7 +614,7 @@ static void compose_draw(void)
     size_t pos = focus ? entry_text.pos : strlen(compose.text);
     snprintf(shown, sizeof(shown), "%.*s%s%s", (int)pos, compose.text, focus ? "|" : "", &compose.text[pos]);
     int n = text_wrap(shown, body_font(), TEXT_W);
-    int32_t top = LIST_VIEW_TOP + LIST_VIEW_ROW_HEIGHT + 6, bottom = BODY_BOTTOM - 22;
+    int32_t top = LIST_VIEW_TOP + list_view_row_height_shown() + 6, bottom = BODY_BOTTOM - 22;
     int rows = (bottom - top - 8) / body_font()->line_height;
     int cursor_line = 0;
     for (int i = 0; i < n; i++) {
@@ -766,12 +766,12 @@ static void entry_format(char *buffer, size_t size)
     }
 }
 
-static void entry_open(void)
+void sms_screen_open(void)
 {
     ui_push(&list_screen, (void *)&sms_menu);
 }
 
-const ui_custom_t sms_menu_entry = {.format = entry_format, .select = entry_open};
+const ui_custom_t sms_menu_entry = {.format = entry_format, .select = sms_screen_open};
 
 // The new message's notice: its left key reads it (the newest of the inbox); not while the keypad is locked
 static void notice_read(void)
