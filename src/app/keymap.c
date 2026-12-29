@@ -244,12 +244,19 @@ keymap_action_t keymap_action(const ui_event_t *ev, uint8_t screen)
 
 bool keymap_action_owns(keymap_action_t action, const ui_event_t *ev)
 {
-    if ((action <= KEYMAP_NONE) || (action >= KEYMAP_ACTIONS) || (ev->key >= UI_KEY_COUNT)) {
+    if ((action <= KEYMAP_NONE) || (action >= KEYMAP_ACTIONS) || (ev->key >= UI_KEY_COUNT) ||
+        is_side(ev->key)) {
         return false;
     }
     const keymap_binding_t *b = &stored.bindings[action];
 
     return (b->key == ev->key) && (b->modifiers == press_modifiers[ev->key]);
+}
+
+bool keymap_side_alone(const ui_event_t *ev)
+{
+    return (ev->type == UI_EVENT_KEY_RELEASE) && is_side(ev->key) && !ev->long_press &&
+           !side_combined[ev->key - UI_KEY_SK1];
 }
 
 bool keymap_held(void)

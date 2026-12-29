@@ -97,8 +97,10 @@ void keymap_load(void); // the stored bindings, else the defaults
 // long press). A long press acts at its time, still held. The screens give it all their key events.
 keymap_action_t keymap_action(const ui_event_t *ev, uint8_t screen);
 // The event belongs to the action's keys (press through release), even when keymap_action() returns KEYMAP_NONE:
-// the backlight hook (main.c) keeps its keys from the screen while held too
+// the backlight hook (main.c) keeps its keys from the screen while held too. Never a side key: the screens follow them
 bool keymap_action_owns(keymap_action_t action, const ui_event_t *ev);
+// SK1 or SK2 released with no other key pressed while it was held (keymap_action() got the event first)
+bool keymap_side_alone(const ui_event_t *ev);
 // KEYMAP_MONITOR_HOLD comes twice: when its keys act (true here: held), and when its key is released (false). A side
 // key alone acts only on its release: never held
 bool keymap_held(void);

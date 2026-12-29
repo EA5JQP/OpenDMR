@@ -1341,7 +1341,8 @@ One row an action with its keys (the defaults: [1](#shortcuts-on-the-main-screen
 - The menu key on a row, then the new keys: SK1 / SK2 held with another key, a short or a long press, or SK1 or SK2
   alone (short only: held long alone it beeps an error and keeps the old keys). A long press acts at the Key long
   time, still held. The back key keeps the old keys.
-- The menu key, the back key and the PTT can't be used; ▲ ▼ and the digits only with a side key.
+- The menu key, the back key and the PTT can't be used; ▲ ▼ and the digits only with a side key; for Backlight on / off,
+  which works on every screen, any key but SK1 or SK2 only with a side key.
 - Keys that belonged to another action are taken from it (shown).
 - The last row puts the defaults back. Saved when the screen is left.
 
