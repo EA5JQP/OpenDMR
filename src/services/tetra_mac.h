@@ -90,6 +90,8 @@ typedef struct {
     bool frag_on, frag_encrypted;
     uint32_t frag_addr;
     tetra_late_t late[4];    // late entry: speech outside a call, on each timeslot
+    // whether a call to called from talker would be played (the radio's filter); NULL: all. Set after tetra_mac_init()
+    bool (*wanted)(uint32_t called, uint32_t talker);
     bool dmo;                // direct mode followed (tetra_mac_dm_sync())
     uint32_t dm_mni;         // ... the talker's network (MCC 10 bits, MNC 14)
     uint32_t dm_dcc;         // ... and the traffic's colour code (EN 300 396-3 8.2.4); 0: none known

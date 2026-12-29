@@ -410,6 +410,10 @@ the carrier tuned takes the card's place:
 - the call's time;
 - its timeslot (`TS 2`).
 
+The radio follows one call at a time, until it ends. Another call set up meanwhile takes its place only if it can be
+played (on the carrier tuned, not encrypted, let through by **DMR filt**) and the one followed cannot, or if the cell
+has given it the followed call's timeslot.
+
 A call already going is found by its speech alone. On the status bar:
 - `ENC`: the call is encrypted, or could be, and its speech is never decoded;
 - `MUTE`: the speech is not played (TETRA voice off, or the group left out by **DMR filt**).

@@ -42,6 +42,10 @@
  * identifier may be another one (14.2). A set-up without a channel is kept aside until then (waiting[]): it doesn't
  * take the place of the call being heard.
  *
+ * One call is followed, until its release or its time-out (#816). The set-up of another one takes its place when its
+ * channel has a timeslot of the call followed (the channel given away: the release missed), or when it would be played
+ * (this carrier, clear, wanted) and the one followed would not.
+ *
  * Encryption: a TM-SDU whose MAC header says encrypted (air interface encryption, EN 300 392-7) is not readable, nor
  * its channel allocation: such calls are never followed. A call whose basic service says end-to-end encrypted is
  * followed (shown) but marked encrypted: its speech is never played (tetra_radio.c). A cell that offers air interface
@@ -105,10 +109,48 @@ static bool service_individual(uint32_t service)
     return ((service >> 2) & 3) == 0;
 }
 
-static void call_start(tetra_mac *m, uint16_t call_id, uint32_t called, const chan_alloc *ca, e2e_t e2e,
+static bool this_carrier(const tetra_mac *m, uint16_t carrier)
+{
+    return (carrier == m->main_carrier) || !m->main_carrier;
+}
+
+// The allocation is of a timeslot of the call followed
+static bool on_its_channel(const tetra_mac *m, const chan_alloc *ca)
+{
+    return ca->present && (m->call.carrier == TETRA_CARRIER_SAME) && this_carrier(m, ca->carrier) &&
+           ((ca->tn_mask & m->call.tn_mask) != 0);
+}
+
+static bool wanted(const tetra_mac *m, uint32_t called, uint32_t talker)
+{
+    return !m->wanted || m->wanted(called, talker);
+}
+
+// Whether this set-up is followed, in place of the call followed if there is one
+static bool takes_over(const tetra_mac *m, uint16_t call_id, uint32_t called, const chan_alloc *ca, e2e_t e2e,
+                       uint32_t talker)
+{
+    const tetra_call_t *c = &m->call;
+    if (!c->active || (c->call_id == call_id) || on_its_channel(m, ca)) {
+        return true;
+    }
+    // as tetra_mac_call_clear() would say of it
+    bool clear = ca->present && this_carrier(m, ca->carrier) && (e2e != E2E_ENCRYPTED) && m->aie_known &&
+                 (!m->aie || (e2e == E2E_CLEAR));
+    if (!clear || !wanted(m, called, talker)) {
+        return false;
+    }
+    return !tetra_mac_call_clear(m) || !wanted(m, c->called, c->talker);
+}
+
+// false: another call is kept
+static bool call_start(tetra_mac *m, uint16_t call_id, uint32_t called, const chan_alloc *ca, e2e_t e2e,
                        uint32_t talker, uint32_t now)
 {
     tetra_call_t *c = &m->call;
+    if (!takes_over(m, call_id, called, ca, e2e, talker)) {
+        return false;
+    }
     if (!c->active || (c->call_id != call_id) || !c->setup_seen) {
         memset(c, 0, sizeof(*c));
         c->active = true;
@@ -125,13 +167,14 @@ static void call_start(tetra_mac *m, uint16_t call_id, uint32_t called, const ch
     if (ca->present) {
         c->tn_mask = ca->tn_mask;
         c->channel_clear = true; // an encrypted allocation is never read
-        c->carrier = ((ca->carrier == m->main_carrier) || !m->main_carrier) ? TETRA_CARRIER_SAME : ca->carrier;
+        c->carrier = this_carrier(m, ca->carrier) ? TETRA_CARRIER_SAME : ca->carrier;
     }
     if (talker) {
         c->talker = talker;
     }
     c->last_heard = now;
     m->stats.setups++;
+    return true;
 }
 
 // A D-SETUP without a channel: kept in the place it has, else a free one, else the oldest's
@@ -180,15 +223,18 @@ static tetra_waiting_t *waiting_find(tetra_mac *m, uint16_t call_id, uint32_t ad
     return found;
 }
 
-// A set-up that waited has its channel now: the call followed
-static void waiting_start(tetra_mac *m, tetra_waiting_t *w, const chan_alloc *ca, e2e_t e2e, uint32_t now)
+// A set-up that waited has its channel now: the call followed; false: another one is kept, this one still waits
+static bool waiting_start(tetra_mac *m, tetra_waiting_t *w, const chan_alloc *ca, e2e_t e2e, uint32_t now)
 {
     if (e2e == E2E_NOT_SAID) {
         e2e = w->encrypted ? E2E_ENCRYPTED : E2E_CLEAR;
     }
-    call_start(m, w->call_id, w->called, ca, e2e, w->calling, now);
+    if (!call_start(m, w->call_id, w->called, ca, e2e, w->calling, now)) {
+        return false;
+    }
     m->call.calling = w->individual ? w->calling : 0;
     w->used = false;
+    return true;
 }
 
 // The message is for the calling party of the individual call followed, under that party's own call identifier
@@ -246,8 +292,9 @@ static void cmce(tetra_mac *m, const uint8_t *b, int len, uint32_t addr, const c
         }
         if (((service >> 5) & 7) == 0) { // speech
             if (ca->present || (c->active && c->setup_seen && (c->call_id == call_id))) {
-                call_start(m, call_id, addr, ca, service_e2e(service), talker, now);
-                c->calling = service_individual(service) ? talker : 0;
+                if (call_start(m, call_id, addr, ca, service_e2e(service), talker, now)) {
+                    c->calling = service_individual(service) ? talker : 0;
+                }
             } else {
                 waiting_add(m, call_id, addr, talker, service, now);
             }
@@ -272,16 +319,15 @@ static void cmce(tetra_mac *m, const uint8_t *b, int len, uint32_t addr, const c
         call_through(m, call_id, addr, ca, E2E_NOT_SAID, now);
         break;
     case 11: { // D-TX GRANTED (14.7.1.15): grant 2, permission 1, encryption control 1, reserved 1, O-bit ...
-        if (c->active && !c->setup_seen && !c->call_id) {
+        if (c->active && !c->setup_seen && !c->call_id && (!ca->present || on_its_channel(m, ca))) {
             c->call_id = call_id; // a call found by its speech: its identity from its signalling
             c->called = addr;
         }
         if ((!c->active || (c->call_id != call_id)) && !for_calling(c, addr)) {
             tetra_waiting_t *w = ca->present ? waiting_find(m, call_id, 0, now) : NULL;
-            if (!w) {
+            if (!w || !waiting_start(m, w, ca, E2E_NOT_SAID, now)) { // its channel only now (14.5.3.1)
                 break;
             }
-            waiting_start(m, w, ca, E2E_NOT_SAID, now); // its channel only now (14.5.3.1)
         }
         if ((bits(b, len, 19, 2) == 0) && addr) {
             c->talker = addr; // granted to the one addressed
