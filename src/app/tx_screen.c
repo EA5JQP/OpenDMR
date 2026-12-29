@@ -81,6 +81,7 @@
 #define TONE_BURST_HZ 1750
 #define BEEP_DMR_TX_START 0x01 // settings.beep_options
 #define BEEP_POLL_MS      10
+#define WAKING_POLL_MS    50 // DMR repeater mode: how often the wake-up answer / voice start is checked
 #define LATCH_END_MS      3000 // latched: the timeout / no repeater page closes by itself after this
 
 typedef enum {
@@ -100,6 +101,7 @@ static struct {
     tx_state_t state;
     radio_tx_check_t refused;
     uint32_t start_ms;
+    bool on_air; // the voice is on the air: the timer / timeout start only then (DMR repeater mode after it answers)
     bool latched; // PTT latch: the PTT was released while transmitting; a press (or RED) ends it
 } tx;
 
@@ -140,7 +142,7 @@ void tx_screen_open(const char *label, const char *title, const codeplug_channel
 
 static uint32_t elapsed_s(void)
 {
-    return (systime_get_ms() - tx.start_ms) / 1000;
+    return tx.on_air ? ((systime_get_ms() - tx.start_ms) / 1000) : 0;
 }
 
 // The DTMF pair of a code 0 - 15 ("0123456789ABCD*#")
@@ -233,6 +235,7 @@ static void enter(void *arg)
     }
     tx.refused = radio_tx_check();
     tx.latched = false;
+    tx.on_air = false;
     tx.state = (tx.refused == RADIO_TX_OK) ? TX_STARTING : TX_REFUSED;
     if (tx.state == TX_STARTING) {
         ui_timer_start(0); // after the first draw: start()
@@ -279,8 +282,16 @@ static void start(void)
     } else {
         radio_transmit(true);
     }
-    tx.start_ms = systime_get_ms();
     tx.state = TX_ON;
+    if (dmr() && repeater) {
+        // Waiting for the repeater: the timer and timeout do not count until the voice is on the air
+        tx.start_ms = 0;
+        tx.on_air = false;
+        ui_timer_start(WAKING_POLL_MS);
+        return;
+    }
+    tx.start_ms = systime_get_ms();
+    tx.on_air = true;
     // a sequence: the first digit delay (x 100 ms) first, the preamble
     ui_timer_start(sequence.length ? (sequence.durations.first_digit_delay * 100U) : 1000);
 }
@@ -445,6 +456,16 @@ static bool handle(const ui_event_t *ev)
                     }
                     return true;
                 }
+                if (!tx.on_air) {
+                    if (dmr_voice_on_air()) {
+                        tx.on_air = true;
+                        tx.start_ms = systime_get_ms();
+                        ui_timer_start(1000);
+                    } else {
+                        ui_timer_start(WAKING_POLL_MS);
+                    }
+                    return true;
+                }
                 if ((tot > 0) && (elapsed_s() >= tot)) {
                     stop();
                     tx.state = TX_TIMEOUT;
@@ -573,8 +594,9 @@ static void draw_refused(void)
 static void draw_timer(void)
 {
     uint32_t tot = tx.channel.tot * TOT_UNIT_S;
+    bool waking = dmr() && dmr_repeater_mode() && (tx.state == TX_ON) && !tx.on_air;
     int32_t since = (int32_t)(ui_frame_ms() - tx.start_ms); // the frame's time: the same second in each window
-    uint32_t elapsed = ((tx.state == TX_ON) && (since > 0)) ? ((uint32_t)since / 1000) : 0;
+    uint32_t elapsed = ((tx.state == TX_ON) && tx.on_air && (since > 0)) ? ((uint32_t)since / 1000) : 0;
     uint32_t seconds = (tot > 0) ? ((elapsed < tot) ? (tot - elapsed) : 0) : elapsed;
     bool warning = (tot > 0) && (seconds <= WARNING_S);
     int32_t label_y = TIMER_Y + font_roboto44_bold.ascent - font_roboto17.ascent;
@@ -583,15 +605,20 @@ static void draw_timer(void)
     snprintf(buffer, sizeof(buffer), "%lu:%02lu", (unsigned long)(seconds / 60), (unsigned long)(seconds % 60));
     draw_text(WIDGET_SAFE, TIMER_Y, buffer, &font_roboto44_bold, FONT_ALIGN_LEFT,
               warning ? THEME_COLOUR_WARNING : THEME_COLOUR_TEXT);
-    if (tot > 0) {
+    if (waking) {
+        draw_text(FB_WIDTH - WIDGET_SAFE, label_y, text(TEXT_UI_WAKING_REPEATER), &font_roboto17, FONT_ALIGN_RIGHT,
+                  THEME_COLOUR_TEXT_LABEL);
+    } else if (tot > 0) {
         snprintf(buffer, sizeof(buffer), "%s %lu:%02lu", text(TEXT_UI_TIME_LEFT_OF), (unsigned long)(tot / 60),
                  (unsigned long)(tot % 60));
         draw_text(FB_WIDTH - WIDGET_SAFE, label_y, buffer, &font_roboto17, FONT_ALIGN_RIGHT, THEME_COLOUR_TEXT_LABEL);
-        level_bar_draw(WIDGET_SAFE, TIMER_BAR_Y, FB_WIDTH - (2 * WIDGET_SAFE), TIMER_BAR_H,
-                       (int)((seconds * 100) / tot), warning ? THEME_COLOUR_WARNING : THEME_COLOUR_TX);
     } else {
         draw_text(FB_WIDTH - WIDGET_SAFE, label_y, text(TEXT_UI_ELAPSED), &font_roboto17, FONT_ALIGN_RIGHT,
                   THEME_COLOUR_TEXT_LABEL);
+    }
+    if (tot > 0) {
+        level_bar_draw(WIDGET_SAFE, TIMER_BAR_Y, FB_WIDTH - (2 * WIDGET_SAFE), TIMER_BAR_H,
+                       (int)((seconds * 100) / tot), warning ? THEME_COLOUR_WARNING : THEME_COLOUR_TX);
     }
 }
 

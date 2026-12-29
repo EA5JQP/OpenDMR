@@ -182,6 +182,7 @@ static struct {
 static volatile bool wake_reset; // a new PTT
 volatile bool dmr_soft_wake_failed;
 volatile bool dmr_soft_answer_beep; // the start beep wanted once the repeater answers (the PTT release clears it)
+static volatile bool voice_on_air;       // the voice is keyed (not just waking the repeater)
 static bool answer_beeping;              // it plays: the voice waits
 static TickType_t answer_beep_at;
 #define ANSWER_BEEP_MAX_MS 300 // the voice waits for the beep at most this long (50 ms, out of the FIFO ~30 ms later)
@@ -695,6 +696,7 @@ static void soft_transmit(bool rmo, uint32_t reset_at)
         radio_phy_tx_pa_later(false);
         p25_ev_log(35, keyed);
         if (keyed) {
+            voice_on_air = true;
             dmr_soft_rmo_stats[3] = p25_phy_tx_reset_us - reset_at;
             if (dmr_soft_tx_gate) {
                 radio_phy_tx_gate_at((dmr_soft_rmo_pa_us > 0) ? (p25_phy_tx_reset_us + (uint32_t)dmr_soft_rmo_pa_us) : 0);
@@ -738,6 +740,7 @@ static void soft_transmit(bool rmo, uint32_t reset_at)
                 if (!keyed) {
                     break;
                 }
+                voice_on_air = true;
                 if (dmr_soft_tx_gate) {
                     radio_phy_tx_gate(true); // the PA on for our timeslot only
                 }
@@ -776,6 +779,7 @@ static void soft_transmit(bool rmo, uint32_t reset_at)
     }
     uint32_t underruns = afrx_fifo_finish(keyed);
     radio_phy_tx_gate(false);
+    voice_on_air = false;
     if (keyed) {
         dmr_soft_tx_stats[3] = underruns;
     }
@@ -1106,10 +1110,16 @@ void dmr_soft_ptt(bool on)
     if (on) {
         dmr_soft_wake_failed = false;
         wake_reset = true;
+        voice_on_air = false;
     } else {
         dmr_soft_answer_beep = false;
     }
     afrx_ptt(on);
+}
+
+bool dmr_soft_voice_on_air(void)
+{
+    return afrx_running(&ops) && voice_on_air;
 }
 
 bool dmr_soft_transmitting(void)

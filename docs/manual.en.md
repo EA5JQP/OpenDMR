@@ -521,7 +521,9 @@ Hold the **PTT** to transmit, release it to stop. The transmit screen (no screen
 - Main area: who is called ("Group Call" and the talk group, or the zone and the channel / VFO), the channel and the
   frequency, a large timer (with a transmit timeout: the time left and a bar, amber near the end), an 8 segment mic
   level;
-- Repeaters: "Waking repeater" while waking it, "No repeater" when it doesn't answer;
+- Repeaters: "Waking repeater" while waking it, "No repeater" when it doesn't answer; the timer and transmit timeout
+  stay at 0:00 (or the full time left) while waking the repeater and count only once the repeater answers and the
+  voice is on the air;
 - When the radio can't transmit (out of band, Rx only channel, timeout, no repeater; on M17, YSF and D-STAR, no callsign
   under General in the CPS) the reason stays on the screen until the PTT is released.
 
