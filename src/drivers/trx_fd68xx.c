@@ -37,6 +37,7 @@
 #include "hal.h"
 #include "codeplug.h"
 #include "tones.h"
+#include "util.h"
 #include "trx_fd68xx.h"
 
 #define REG_VOLUME    0x48
@@ -81,25 +82,33 @@
 #define AGC_FIXED_3(agc) ((uint16_t)(((agc) & 0x0FFFu) | 0xB000u)) // bit 15 fixed, 14:12 the index: 3
 #define REG_AM_4A     0x4A
 #define AM_4A         0x5450
-// The RSSI register (0x67, 0.5 dB a count) the gain holds a signal at, up to 6 dB under it. The AM audio clips from
-// about 135 on: 80 % modulation 2 - 5 % distortion below, 15 % at 137, 22 % at 141 (#795, HackRF 2026-12-27). The
-// radio's own firmware has 142
+// The RSSI register (0x67, 0.5 dB a count) the gain holds a signal at, mostly 1 - 4 dB under it. The AM audio clips
+// from about 135 on: 80 % modulation 2 - 5 % distortion below, 15 % at 137, 22 % at 141 (#795, HackRF 2026-12-27).
+// The radio's own firmware has 142
 #define AM_TARGET     130
 #define AM_HOLD_TICKS 12     // about 300 ms (25 ms ticks) after a cut or near the target before the gain goes up
+// The DAC gain (0x48 bits 3:0) over the factory level in AM: +2.9 dB for the 2 up to 15 from the default 13. The other
+// gains of 0x48 (bits 11:4) do nothing in AM (the FD6818, HackRF 2026-12-29). With it and the gain nearer to AM_TARGET
+// AM is within some 2 dB of a target of 142, without that one's clipping (#795)
+#define AM_VOLUME_UP  2
+#define VOLUME_MAX    15
 
-// The gains of index 3 for AM, least first, each stage only going down along it (the PGA first, then the mixer, the
-// LNA, the LNA short): the BK4819 manual's dB (REG_10: LNA short 9:8, LNA 7:5, mixer 4:3, PGA 2:0), 0 to -84 dB
+// The gains of index 3 for AM, least first, each stage going down in turn (the PGA first, then the mixer, the
+// LNA, the LNA short; but the mixer's first 3 dB also between the PGA's 6 dB steps): the BK4819 manual's dB (REG_10:
+// LNA short 9:8, LNA 7:5, mixer 4:3, PGA 2:0), 0 to -84 dB
 static const struct {
     uint16_t word;
     uint8_t db; // taken off
 } am_gains[] = {
     {0x0000, 84}, {0x0100, 81}, {0x0200, 76}, {0x0300, 65}, {0x0320, 60}, {0x0340, 55}, {0x0360, 50}, {0x0380, 47},
-    {0x03A0, 45}, {0x03C0, 43}, {0x03E0, 41}, {0x03E8, 39}, {0x03F0, 36}, {0x03F8, 33}, {0x03F9, 27}, {0x03FA, 21},
-    {0x03FB, 15}, {0x03FC, 9},  {0x03FD, 6},  {0x03FE, 3},  {0x03FF, 0},
+    {0x03A0, 45}, {0x03C0, 43}, {0x03E0, 41}, {0x03E8, 39}, {0x03F0, 36}, {0x03F8, 33}, {0x03F1, 30}, {0x03F9, 27},
+    {0x03F2, 24}, {0x03FA, 21}, {0x03F3, 18}, {0x03FB, 15}, {0x03F4, 12}, {0x03FC, 9},  {0x03FD, 6},  {0x03FE, 3},
+    {0x03FF, 0},
 };
 #define AM_GAINS ((int)(sizeof(am_gains) / sizeof(am_gains[0])))
 
 static bool am_on;
+static uint8_t volume; // the factory level (fd68xx_set_volume())
 static bool am_data; // fd68xx_am_wide()
 static trx_bandwidth_t bandwidth_set = TRX_BANDWIDTH_12_5; // the channel's
 static uint16_t am_4a_before;
@@ -223,9 +232,15 @@ bool fd68xx_synthesizer_locked(void)
     return (trx_spi_read(REG_FLAGS) & FLAGS_LOCKED) != 0;
 }
 
+static void volume_write(uint8_t level)
+{
+    trx_spi_write(REG_VOLUME, 0x31E0 | level);
+}
+
 void fd68xx_set_volume(uint8_t rx_volume)
 {
-    trx_spi_write(REG_VOLUME, 0x31E0 | (rx_volume & 0x0F));
+    volume = rx_volume & 0x0F;
+    volume_write(volume);
 }
 
 // AM as the UV-K5 firmwares with the "AM fix" registers (armel/uv-k1-k5v3-firmware-custom PR 15, fagci's hawk5): the
@@ -285,6 +300,7 @@ void fd68xx_set_demod(trx_demod_t new_demod)
         trx_spi_write(REG_AGC, am_agc_before);
     }
     if (am || am_on) {
+        volume_write(am ? (uint8_t)MIN(volume + AM_VOLUME_UP, VOLUME_MAX) : volume);
         am_on = am;
         am_data = false;
         bandwidth_write();
@@ -324,8 +340,9 @@ void fd68xx_am_gain_reset(void)
 
 // AM, a tick (25 ms): the RSSI reading averaged with the one before; 10 dB or more over the target, down at once to
 // about 8 dB over; 1 - 9 dB over, a step down; a cut, or a reading near the target, holds the gain AM_HOLD_TICKS;
-// more than 6 dB under it once the hold is over, a step up (the radio's own firmware's loop). Returns the dB under
-// FM's gain, itself fm_db under the highest (the S meter adds them back; negative: over it); 0 outside AM
+// under it by more than the next step up once the hold is over, that step (the radio's own firmware: by more than 6 dB).
+// Returns the dB under FM's gain, itself fm_db under the highest (the S meter adds them back; negative: over it); 0
+// outside AM
 int8_t fd68xx_am_gain_step(int fm_db)
 {
     if (!am_on) {
@@ -335,6 +352,7 @@ int8_t fd68xx_am_gain_step(int fm_db)
     int average = (am_gain.before != 0) ? ((now + am_gain.before) / 2) : now;
     int over = (average - AM_TARGET) / 2; // dB, toward 0
     int at = am_gain.at;
+    bool room = (at < (AM_GAINS - 1)) && ((over + am_gains[at].db - am_gains[at + 1].db) < 0); // for the next step up
 
     am_gain.before = (uint16_t)now;
     if (over >= 10) {
@@ -344,10 +362,10 @@ int8_t fd68xx_am_gain_step(int fm_db)
         }
     } else if ((over >= 1) && (at > 0)) {
         at--;
-    } else if ((over < -6) && (am_gain.hold == 0) && (at < (AM_GAINS - 1))) {
+    } else if (room && (am_gain.hold == 0)) {
         at++;
     }
-    if ((at < am_gain.at) || (over >= -6)) {
+    if ((at < am_gain.at) || !room) {
         am_gain.hold = AM_HOLD_TICKS;
     } else if (am_gain.hold > 0) {
         am_gain.hold--;
