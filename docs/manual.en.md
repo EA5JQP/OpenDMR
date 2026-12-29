@@ -191,7 +191,7 @@ TG list ... (only those of use in the channel's mode), then:
 | Dist sort | Channels of the zone in order of distance from you (needs your location; not there in All Channels) |
 | Add zone › | Pick a zone, then append this channel to it (the zone itself, not All Channels) |
 | To VFO › | Copy this channel into the VFO in use, then go to the VFO |
-| Write ch › | Overwrite this channel with the VFO in use (asks first: the menu key yes, the back key no) |
+| From VFO › | Overwrite this channel with the VFO in use; its name stays. Asks first, with the channel as it is now and the VFO that replaces it (the menu key yes, the back key no). Not needed to save changes made here: they are saved when you leave |
 | Details › | All the settings of this channel (below) |
 
 **The value page**: the menu key on a tile. The value now in large type, the values before and after it listed under
