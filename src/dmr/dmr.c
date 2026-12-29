@@ -321,6 +321,15 @@ bool dmr_voice_on_air(void)
     return engine_voice_on_air();
 }
 
+// A wake-up sent, no answer yet (a repeater already on the air needs none)
+bool dmr_repeater_waking(void)
+{
+    if (dmr_soft_running()) {
+        return dmr_soft_waking();
+    }
+    return HRC7000GetIsWakingState() == WAKING_MODE_WAITING;
+}
+
 bool dmr_repeater_mode(void)
 {
     return currentRadioDevice->trxDMRModeTx == DMR_MODE_RMO;

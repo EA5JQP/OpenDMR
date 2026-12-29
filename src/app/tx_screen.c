@@ -102,6 +102,7 @@ static struct {
     radio_tx_check_t refused;
     uint32_t start_ms;
     bool on_air; // the voice is on the air: the timer / timeout start only then (DMR repeater mode after it answers)
+    bool waking; // a wake-up sent, the repeater not answering yet: shown beside the timer
     bool latched; // PTT latch: the PTT was released while transmitting; a press (or RED) ends it
 } tx;
 
@@ -236,6 +237,7 @@ static void enter(void *arg)
     tx.refused = radio_tx_check();
     tx.latched = false;
     tx.on_air = false;
+    tx.waking = false;
     tx.state = (tx.refused == RADIO_TX_OK) ? TX_STARTING : TX_REFUSED;
     if (tx.state == TX_STARTING) {
         ui_timer_start(0); // after the first draw: start()
@@ -461,10 +463,13 @@ static bool handle(const ui_event_t *ev)
                         tx.on_air = true;
                         tx.start_ms = systime_get_ms();
                         ui_timer_start(1000);
-                    } else {
-                        ui_timer_start(WAKING_POLL_MS);
+                        return true;
                     }
-                    return true;
+                    bool waking = dmr_repeater_waking();
+                    bool changed = (waking != tx.waking);
+                    tx.waking = waking;
+                    ui_timer_start(WAKING_POLL_MS);
+                    return changed; // drawn only when it says something else
                 }
                 if ((tot > 0) && (elapsed_s() >= tot)) {
                     stop();
@@ -594,7 +599,7 @@ static void draw_refused(void)
 static void draw_timer(void)
 {
     uint32_t tot = tx.channel.tot * TOT_UNIT_S;
-    bool waking = dmr() && dmr_repeater_mode() && (tx.state == TX_ON) && !tx.on_air;
+    bool waking = (tx.state == TX_ON) && !tx.on_air && tx.waking;
     int32_t since = (int32_t)(ui_frame_ms() - tx.start_ms); // the frame's time: the same second in each window
     uint32_t elapsed = ((tx.state == TX_ON) && tx.on_air && (since > 0)) ? ((uint32_t)since / 1000) : 0;
     uint32_t seconds = (tot > 0) ? ((elapsed < tot) ? (tot - elapsed) : 0) : elapsed;

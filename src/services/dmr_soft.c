@@ -182,7 +182,7 @@ static struct {
 static volatile bool wake_reset; // a new PTT
 volatile bool dmr_soft_wake_failed;
 volatile bool dmr_soft_answer_beep; // the start beep wanted once the repeater answers (the PTT release clears it)
-static volatile bool voice_on_air;       // the voice is keyed (not just waking the repeater)
+static volatile bool voice_on_air;       // the voice is keyed (not just waking the repeater), the PTT still held
 static bool answer_beeping;              // it plays: the voice waits
 static TickType_t answer_beep_at;
 #define ANSWER_BEEP_MAX_MS 300 // the voice waits for the beep at most this long (50 ms, out of the FIFO ~30 ms later)
@@ -712,6 +712,7 @@ static void soft_transmit(bool rmo, uint32_t reset_at)
         }
         if (!afrx_ptt_held()) {
             ending = true;
+            voice_on_air = false; // now: the PTT pressed again meanwhile is a new transmission
         }
         if (ending && (nf == 0) && (pos == 0)) {
             break; // the superframe finished
@@ -897,6 +898,7 @@ static bool rmo_access(uint32_t *reset_at)
 {
     if (downlink_ok() && rmo_plan(reset_at)) {
         dmr_soft_rmo_stats[1]++;
+        wake.sent = 0; // it answers: not waking it any more
         return true;
     }
     if (wake.sent > codeplugGetRepeaterWakeAttempts()) {
@@ -1110,7 +1112,6 @@ void dmr_soft_ptt(bool on)
     if (on) {
         dmr_soft_wake_failed = false;
         wake_reset = true;
-        voice_on_air = false;
     } else {
         dmr_soft_answer_beep = false;
     }
@@ -1120,6 +1121,11 @@ void dmr_soft_ptt(bool on)
 bool dmr_soft_voice_on_air(void)
 {
     return afrx_running(&ops) && voice_on_air;
+}
+
+bool dmr_soft_waking(void)
+{
+    return afrx_running(&ops) && (wake.sent > 0) && !dmr_soft_wake_failed;
 }
 
 bool dmr_soft_transmitting(void)
