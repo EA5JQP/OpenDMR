@@ -187,7 +187,6 @@ static void follow_call(void)
     tetra_mac_tick(&mac, phy.clock, CALL_TIMEOUT);
     phy.speech_mask = tetra_mac_traffic_mask(&mac, phy.fn);
     phy.signal_mask = tetra_mac_signal_mask(&mac);
-    phy.speech_first = mac.call.active && mac.call.setup_seen;
     bool want = voice_on && tetra_mac_call_clear(&mac) && wanted();
     if (want && !playing) {
         tetra_acelp_init(&acelp);

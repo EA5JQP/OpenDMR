@@ -123,7 +123,6 @@ int main(int argc, char **argv)
         tetra_mac_tick(&mac, phy.clock, 100); // 1.4 s
         phy.speech_mask = tetra_mac_traffic_mask(&mac, phy.fn);
         phy.signal_mask = tetra_mac_signal_mask(&mac);
-        phy.speech_first = mac.call.active && mac.call.setup_seen;
         if (mac.call.active) {
             encrypted_seen = tetra_mac_call_encrypted(&mac);
         }
