@@ -55,6 +55,11 @@ static struct {
     keymap_action_t lost;
 } state;
 
+bool key_settings_capturing(void)
+{
+    return (ui_top_screen() == &key_settings_screen) && state.capturing;
+}
+
 // Switched off on this page with a change made (#194): saved, as leaving the page does
 static void power_off_save(void)
 {

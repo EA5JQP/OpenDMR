@@ -35,6 +35,7 @@
 #include "debug_log.h"
 #include "keymap.h"
 #include "quick_keys.h"
+#include "key_settings.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "hw.h"
@@ -91,10 +92,37 @@
 
 volatile unsigned long freertos_assert_line = 0;
 
+static bool is_key_event(const ui_event_t *ev)
+{
+    return (ev->type == UI_EVENT_KEY_PRESS) || (ev->type == UI_EVENT_KEY_LONG) ||
+           (ev->type == UI_EVENT_KEY_REPEAT) || (ev->type == UI_EVENT_KEY_RELEASE);
+}
+
+// The Backlight on/off key (Key settings; SK1 + Right by default): in Manual mode it toggles the light from any
+// screen, also while the keypad is locked, and the keys never reach the screen. Key settings still gets them while it
+// waits for new keys; another action's long press on the same keys is left to the screen.
+static bool backlight_hook(const ui_event_t *ev)
+{
+    if (!is_key_event(ev) || (ev->key >= UI_KEY_COUNT) || key_settings_capturing()) {
+        return false;
+    }
+    keymap_action_t action = keymap_action(ev, KEYMAP_SCREEN_ALL);
+    bool owns = keymap_action_owns(KEYMAP_BACKLIGHT, ev);
+
+    if (action == KEYMAP_BACKLIGHT) {
+        display_light_toggle();
+        return true;
+    }
+    return (action == KEYMAP_NONE) && owns;
+}
+
 // The screens that go over all others: the hotspot's (not while secured: security.h), the CPS's
 static bool screen_hooks(const ui_event_t *ev)
 {
     if (sleep_hook(ev)) { // the auto sleep, first: a key from the cable that wakes the radio does only that
+        return true;
+    }
+    if (backlight_hook(ev)) {
         return true;
     }
     cli_ui_event(ev); // the command line's "set vfo=" and "dual on|off" (cli_ui.c)
