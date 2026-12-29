@@ -3,7 +3,8 @@ the cell's SYNC and SYSINFO decoded from a clean signal, at 15 dB SNR, inverted,
 signal is gone for 3 s; a group call (tetra_mac.c, tetra_codec.c): found from its set-up, its speech frames decoded
 bit for bit, its talker and its release; at 12 dB; end-to-end encrypted (nothing decoded); found by its speech alone
 (late entry); on a cell that offers air interface encryption, only a call known to be clear; the same for direct mode
-calls (tetra_dmo_tx.py), a data call (nothing decoded), and a cell's call after a direct mode one. Built with the PC's
+calls (tetra_dmo_tx.py), a data call (nothing decoded), and a cell's call after a direct mode one; a second group
+call set up during a call: which one is kept. Built with the PC's
 gcc (GCC=... for another one), nothing written in the tree.
 
   python tetra/c/check_rx.py
@@ -143,6 +144,43 @@ def calls(exe, env, tmp):
     return bad
 
 
+def two_calls(exe, env, tmp):
+    """a second group call set up during a call: how many cases went wrong"""
+    # (name, tetra_tx.py options, the group the radio's filter takes (0: all), the call kept: the first one, its speech
+    # decoded bit exact ('all'), or not looked at (None); else the second one takes its place)
+    cases = (('2nd, other timeslot', ['--second', 'slot'], 0, True, 'all'),
+             ('2nd, other carrier', ['--second', 'carrier'], 0, True, 'all'),
+             ('2nd, aie, carrier', ['--aie', '--second', 'carrier'], 0, True, 'all'),
+             ('2nd, late entry', ['--late', '--second', 'carrier'], 0, True, None),
+             ('2nd, filtered out', ['--second', 'slot'], 1001, True, 'all'),
+             ('2nd, first filtered', ['--second', 'slot'], 2002, False, None),
+             ('2nd, first e2e', ['--e2e', '--second', 'slot'], 0, False, None),
+             ('2nd, channel given', ['--second', 'channel'], 0, False, None))
+
+    def one(case):
+        name, opts, group, kept, want_frames = case
+        raw, sent_path, got_path = (os.path.join(tmp, name.replace(' ', '_').replace(',', '') + x)
+                                    for x in ('.raw', '.sent', '.got'))
+        subprocess.run([sys.executable, '-B', TX, 'disc', raw, '9', '--call', '1.5', '--call-frames', str(CALL_FRAMES),
+                        '--frames-out', sent_path, '--seed', '5', *opts], check=True, capture_output=True)
+        out, _ = run(exe, env, raw, '256', os.path.splitext(raw)[0] + '.pcm', got_path, str(group))
+        wrong = []
+        if ('id 82 to 2002' in out) == kept:
+            wrong.append('the second call ' + ('taken' if kept else 'not taken'))
+        if want_frames == 'all':
+            if not np.array_equal(np.fromfile(got_path, np.uint8), np.fromfile(sent_path, np.uint8)):
+                wrong.append('frames')
+        return name, out, wrong
+
+    bad = 0
+    with ThreadPoolExecutor(min(8, os.cpu_count() or 4)) as pool:
+        for name, out, wrong in pool.map(one, cases):
+            print('%-10s %s' % (name, 'ok' if not wrong else 'WRONG ' + ', '.join(wrong)))
+            print('    ' + out.strip().splitlines()[-1])
+            bad += bool(wrong)
+    return bad
+
+
 def direct(exe, env, tmp):
     """the direct mode cases (tetra/py/tetra_dmo_tx.py): how many went wrong"""
     # (name, its options, the discriminator's offset (Hz) and sign, the call wanted ('' none), decoded frames: 'all' bit
@@ -235,6 +273,7 @@ def main():
             print('    ' + out.strip().splitlines()[-1])
             bad += bool(wrong)
         bad += calls(exe, env, tmp)
+        bad += two_calls(exe, env, tmp)
         bad += direct(exe, env, tmp)
         return 1 if bad else 0
     finally:

@@ -132,10 +132,17 @@ static void on_speech(void *ctx, uint8_t tn, const uint8_t *a, const uint8_t *b,
     }
 }
 
+// The MAC told the calls the radio plays
+static void mac_init(void)
+{
+    tetra_mac_init(&mac);
+    mac.wanted = dmr_tg_filter;
+}
+
 static void rx_init(void)
 {
     tetra_phy_init(&phy);
-    tetra_mac_init(&mac);
+    mac_init();
     tetra_acelp_init(&acelp);
     phy.on_signal = on_signal;
     phy.on_speech = on_speech;
@@ -172,7 +179,7 @@ static void list_talker(const tetra_result_t *r)
 static void follow_call(void)
 {
     if (mac.dmo && !phy.cell.dmo) {
-        tetra_mac_init(&mac); // a cell after direct mode: nothing of it kept, its encryption not known yet
+        mac_init(); // a cell after direct mode: nothing of it kept, its encryption not known yet
     }
     if (phy.cell.sysinfo_valid) {
         tetra_mac_cell(&mac, phy.cell.main_carrier, phy.cell.bs_service);
