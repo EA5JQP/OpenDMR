@@ -55,8 +55,14 @@ With the 0.13.3 release, `tx_test.py`'s method (at 12 % drive on 432.174 MHz) wa
 tone error 2.3 Hz rms, 4.7 Hz at most; drift 3.6 - 5.6 Hz a message, the PlutoSDR's included. Output power and spurious
 emissions were not measured.
 
-`run_on_radio.py` and `tx_test.py` are tidied copies of the scripts that gave these numbers; as committed they have not
-been run on a radio (the radio's code `run_on_radio.py` builds is byte for byte the one measured).
+Both `run_on_radio.py` and `tx_test.py` were run on the radio as committed (2026-12-30). `run_on_radio.py` gave the
+figures above again (stack up to 496 bytes); `tx_test.py`'s message decoded, tone error 1.5 Hz rms, 3.5 Hz at most,
+drift 1.8 Hz.
+
+**Power the radio off and on between `run_on_radio.py` and any transmit test.** After it (RAM loads, then `reboot`),
+`ssb tone` failed twice: no clean tone, the signal spread from about -1.0 to +1.1 kHz round the carrier. After a
+power off and on it was right, and it was also right after a `reboot` with nothing loaded before (one try). The likely
+cause is something the loaded blocks leave in RAM that a restart keeps; not established.
 
 ## Not done
 

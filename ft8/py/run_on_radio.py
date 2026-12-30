@@ -3,7 +3,8 @@
 there, and called with 'call' (docs/cli.md) on recordings (16 bit mono 12 kHz WAV).
 
 Needs pyserial, numpy, scipy and csky-elfabiv2-gcc on the PATH: run_on_radio.py PORT FILE.wav ...
-The radio is put in FM (the loaded block overlaps the SSB receiver's memory) and restarted at the end. A fault in the
+The radio is put in FM (the loaded block overlaps the SSB receiver's memory) and restarted at the end. Power it off
+and on before transmitting: 'ssb tone' failed after this script (README.md). A fault in the
 loaded code restarts the radio. The addresses are those of 0.13.x's RAM layout: check opendmr.map for another build."""
 import os
 import statistics
