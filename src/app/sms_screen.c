@@ -771,6 +771,19 @@ void sms_screen_open(void)
     ui_push(&list_screen, (void *)&sms_menu);
 }
 
+void sms_screen_write_aprs(const char *call)
+{
+    if (sms_channel_mode() != SMS_MODE_APRS) {
+        ui_key_beep(SOUND_ERROR);
+        ui_notify(TEXT_SMS, TEXT_SMS_NO_APRS, UI_NOTICE_ERROR, 3000);
+        return;
+    }
+    memset(&compose, 0, sizeof(compose));
+    compose.mode = SMS_MODE_APRS;
+    snprintf(compose.peer, sizeof(compose.peer), "%s", call);
+    ui_push(&compose_screen, (void *)&compose);
+}
+
 const ui_custom_t sms_menu_entry = {.format = entry_format, .select = sms_screen_open};
 
 // The new message's notice: its left key reads it (the newest of the inbox); not while the keypad is locked

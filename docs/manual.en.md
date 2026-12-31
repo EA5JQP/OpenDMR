@@ -770,12 +770,14 @@ the other callers with a position, the menu key (**QR**) shows the position as a
 APRS stations heard (the packets of an APRS channel) are in the list too; Main menu → APRS → **Stations heard**
 shows them alone (there **#** held clears nothing). On one, the menu key opens its page: the
 distance and direction from you, when it was heard, its position, locator and comment; ▲ ▼ the other stations. There
-the menu key (**QR**) shows its position as a QR code (Position QR code, under GPS).
+the menu key opens a list: **Reply** writes a [message](#messages) to it, its callsign and SSID filled in (on an APRS
+channel or a satellite's APRS frequency; else "An APRS channel is needed"), and **Position QR** shows its position as a
+QR code (Position QR code, under GPS). For a station without a position the menu key is **Reply** itself.
 
 A station whose comment starts with a frequency (APRS frequency reporting, as repeaters and nets send it:
 `439.440MHz T107 -500 ...`) gets a **Freq** row: the frequency, the tone and the offset, e.g. `439.440 T107.2 -5M`
-(T a tone sent, C CTCSS, D a DCS code, a lower case letter narrow FM; "no offset" when the comment gives none). The menu
-key then opens a list: **Position QR** (with a position) and **QSY** with the frequency. QSY sets the VFO in use to
+(T a tone sent, C CTCSS, D a DCS code, a lower case letter narrow FM; "no offset" when the comment gives none). The list
+of the menu key then has **QSY** too, with the frequency. QSY sets the VFO in use to
 it: FM, the offset (simplex when none is given: the region's usual offset isn't known), a T tone sent only, C / D
 both ways, 12.5 kHz for a lower case letter; then the VFO screen shows. Nothing changes without QSY.
 
@@ -803,6 +805,7 @@ many at once.
 - The top row is **To**: on DMR the ID typed with the digits, **#** switches between a talk group (TG) and a private
   message, ◀ deletes a digit; it starts with the channel's transmit target. On M17 a callsign; empty sends to all. On
   APRS the callsign with its SSID (BG8XYZ-7): capitals first, "-" on **1**, **\*** to 123 for digits; it is needed.
+  To answer an APRS station heard, use **Reply** on its page (the menu key, see Last heard): nothing to type here.
 - Below is the text: the digits type letters (several presses), **\*** switches the letter set **abc** → **ABC** →
   **123** (shown in the title): in abc / ABC **0** gives a space first, **1** the symbols; in 123 each key types its
   digit at one press. **#** inserts a quick text. The back key deletes the character before the cursor, and leaves when
