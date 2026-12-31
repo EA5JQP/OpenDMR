@@ -31,6 +31,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "acars_radio.h"
+#include "ft8_radio.h"
+#include "ssb_radio.h"
 #include "acars_store.h"
 #include "alarm_tone.h"
 #include "aprs_radio.h"
@@ -140,6 +142,46 @@ static void state_acars(cli_out_t *out)
     }
 }
 
+// "ft8": the decoder (running, slots decoded, lost, asked; the last decode's microseconds, the longest; its task's stack
+// never used), the SSB receiver beside it (samples lost, the longest read's microseconds, underruns, frames dropped),
+// the last slot's messages: DT ms, audio Hz, text
+static void state_ft8(cli_out_t *out)
+{
+    ft8_radio_state_t s;
+    ft8_message_t m;
+
+    ft8_radio_state(&s);
+    cli_put(out, "ft8", "%d %lu %lu %lu %lu %lu %lu", ft8_radio_running() ? 1 : 0, (unsigned long)s.slots,
+            (unsigned long)s.lost, (unsigned long)s.asked, (unsigned long)s.decode_us, (unsigned long)s.decode_us_max,
+            (unsigned long)s.stack_free);
+    cli_put(out, "ft8_ssb", "%lu %lu %lu %lu", (unsigned long)ssb_radio_missed, (unsigned long)ssb_radio_busy_us_max,
+            (unsigned long)ssb_radio_stats[1], (unsigned long)ssb_radio_dropped);
+    for (int i = 0; ft8_radio_message(i, &m); i++) {
+        char key[8] = {'f', 't', '8', '_', (char)('0' + (i / 10)), (char)('0' + (i % 10)), 0};
+
+        cli_put(out, key, "%d %u %s", (int)m.dt_ms, (unsigned)m.freq_hz, m.text);
+    }
+}
+
+// "ft8 rx on|off": the decoder on every USB / LSB channel set up from now on (until its page); "ft8 sync": a slot
+// starts now
+static void run_ft8_rx(cli_args_t *args, cli_out_t *out)
+{
+    if ((args->count != 1) || ((strcmp(args->word[0], "on") != 0) && (strcmp(args->word[0], "off") != 0))) {
+        cli_error(out, "args");
+        return;
+    }
+    ft8_radio_test = strcmp(args->word[0], "on") == 0;
+    cli_ok(out);
+}
+
+static void run_ft8_sync(cli_args_t *args, cli_out_t *out)
+{
+    (void)args;
+    ft8_radio_sync();
+    cli_ok(out);
+}
+
 // "weather": the alarm tone (ms so far), its squelch open, SAME headers and ends heard; the alerts kept, the newest one
 static void state_weather(cli_out_t *out)
 {
@@ -192,6 +234,7 @@ const cli_state_t cli_radio_states[] = {
     {"ysf", state_ysf},
     {"sstv", state_sstv},
     {"acars", state_acars},
+    {"ft8", state_ft8},
     {"weather", state_weather},
     {NULL, NULL},
 };
@@ -666,6 +709,8 @@ static void run_sstv_uplink(cli_args_t *args, cli_out_t *out)
 }
 
 const cli_command_t cli_radio_commands[] = {
+    {"ft8 rx", "", run_ft8_rx},
+    {"ft8 sync", "", run_ft8_sync},
     {"aprs beacon", "", run_aprs_beacon},
     {"aprs position", "", run_aprs_position},
     {"aprs gateway", "", run_aprs_gateway},

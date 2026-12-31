@@ -64,6 +64,7 @@
 #include "dstar_radio.h"
 #include "dmr_soft.h"
 #include "ssb_radio.h"
+#include "ft8_radio.h"
 #include "ident_radio.h"
 #include "tetra_radio.h"
 #include "acars_radio.h"
@@ -773,7 +774,8 @@ void tune_channel(const codeplug_channel_t *next, bool valid)
         }
         // USB / LSB through the CPU: the same recording, the SSB demodulator's audio (ssb_radio.c)
         if (ssb_radio_wanted(rs.channel.mode)) {
-            ssb_radio_start(rs.channel.rx_freq, rs.channel.mode == CODEPLUG_MODE_LSB);
+            bool ft8 = ft8_radio_test || ((rs.channel.not_in_codeplug_flag & CODEPLUG_FT8) != 0);
+            ssb_radio_start(rs.channel.rx_freq, rs.channel.mode == CODEPLUG_MODE_LSB, ft8 ? &ft8_radio_sink : NULL);
             rs.ssbs_running = true;
         }
     }

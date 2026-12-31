@@ -222,6 +222,15 @@ SECTIONS
 		. = ALIGN(0x4) ;
 		__acars_ram_end = . ;
 	}
+	/* The FT8 decoder (services/ft8_demod.c, OVERLAY_FT8): the same. Only as large as the vocoder's RAM: the SSB
+	   receiver (.ssb_rx) runs beside it */
+	.ft8_rx ADDR(.vocoder_overlay) (NOLOAD) : {
+		__ft8_ram_start = . ;
+		*(.ft8_bss*)
+		. = ALIGN(0x4) ;
+		__ft8_ram_end = . ;
+	}
+	ASSERT(__ft8_ram_end <= __vocoder_ram_end, "The FT8 decoder runs into the SSB receiver's RAM")
 	/* The SSTV sender (services/sstv_tx.c, OVERLAY_SSTV_TX): the same, the generator and its records */
 	.sstv_tx ADDR(.vocoder_overlay) (NOLOAD) : {
 		*(.sstv_tx_bss*)

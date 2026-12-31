@@ -66,6 +66,8 @@ extern volatile uint8_t ssb_radio_agc_release;
 // would stay for good); the frames dropped so
 extern volatile uint16_t ssb_radio_queue_max;
 extern volatile uint32_t ssb_radio_dropped;
+extern volatile uint32_t ssb_radio_missed;      // recorded samples lost (the task late)
+extern volatile uint32_t ssb_radio_busy_us_max; // the longest the task took with the samples of a read
 extern volatile uint32_t ssb_radio_stats[4]; // halves, playback underruns, frames written, the AGC's gain now (Q8)
 // A recording for tools over the cable: set ssb_radio_tap_left to SSB_RADIO_TAP, the next samples go into
 // ssb_radio_tap_in (the FD6818's audio as recorded) and ssb_radio_tap_out (what is played), it counts down to 0
@@ -75,7 +77,15 @@ extern int16_t ssb_radio_tap_in[SSB_RADIO_TAP];
 extern int16_t ssb_radio_tap_out[SSB_RADIO_TAP];
 
 bool ssb_radio_wanted(uint8_t mode); // a USB / LSB channel received through the CPU
-void ssb_radio_start(uint32_t rx_freq, bool lsb);
+// Someone else taking the audio too (FT8, ft8_radio.c): the demodulated samples (8 kHz, before the AGC), called in the
+// receiver's task. Its overlay is claimed instead of the vocoder's (which this receiver does not use)
+typedef struct {
+    int overlay;                                   // OVERLAY_... (vocoder.h)
+    void (*start)(void);                           // the overlay claimed: set up
+    void (*samples)(const int16_t *pcm, int n);
+    void (*stop)(void);                            // before the overlay is released
+} ssb_radio_sink_t;
+void ssb_radio_start(uint32_t rx_freq, bool lsb, const ssb_radio_sink_t *sink); // sink: or NULL
 void ssb_radio_stop(void);
 void ssb_radio_retune(uint32_t rx_freq); // the VFO tuned: only the oscillator moved
 

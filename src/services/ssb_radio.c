@@ -99,6 +99,9 @@ volatile uint8_t ssb_radio_agc_release = 13;   // 1/8192 a sample: about 1 s
 volatile uint16_t ssb_radio_queue_max = 64; // samples: 8 ms
 volatile uint32_t ssb_radio_stats[4];
 volatile uint32_t ssb_radio_dropped;
+volatile uint32_t ssb_radio_missed;
+volatile uint32_t ssb_radio_busy_us_max;
+static const ssb_radio_sink_t *taker; // ssb_radio_start()
 volatile uint32_t ssb_radio_tap_left;
 int16_t ssb_radio_tap_in[SSB_RADIO_TAP] __attribute__((section(".ssbr_tap_bss"))); // freq_cal.c shares it (ckcpu.ld)
 int16_t ssb_radio_tap_out[SSB_RADIO_TAP] OVERLAY_BSS;
@@ -203,6 +206,9 @@ static void rx_init(void)
     trx_rf_gain(RF_WORD[st.rf]);
     trx_tune(oscillator());
     voice_play_prepare(); // the speaker on: SSB has no squelch here
+    if (taker) {
+        taker->start();
+    }
 }
 
 static void samples(int16_t *x, int n)
@@ -238,6 +244,8 @@ static void samples(int16_t *x, int n)
         im >>= 14;
         int32_t y = (re * NCO_COS[st.nco] + im * NCO_SIN[st.nco]) >> 15;
         st.nco = (uint8_t)((st.nco + 1) & 7);
+
+        x[i] = (int16_t)((y > 32767) ? 32767 : ((y < -32768) ? -32768 : y)); // for the sink
 
         int32_t size = (y < 0) ? -y : y;
         if (size > st.env) { // a peak: followed quickly, then held
@@ -289,6 +297,16 @@ static void samples(int16_t *x, int n)
             st.half_n = 0;
         }
     }
+    if (taker) {
+        taker->samples(x, n);
+    }
+}
+
+static void end(void)
+{
+    if (taker) {
+        taker->stop();
+    }
 }
 
 static const voice_play_cfg_t play_cfg = {
@@ -304,22 +322,31 @@ static const voice_play_cfg_t play_cfg = {
 #define REC_RING 1024
 static int16_t rec_ring[REC_RING] OVERLAY_BSS;
 
-static const afrx_ops_t ops = {
+static afrx_ops_t ops = { // .overlay: the sink's with one
     .bw = AFREC_BW_FLAT, // no band-pass, no de-emphasis
     .overlay = OVERLAY_AMBE,
     .play = &play_cfg,
     .rx_init = rx_init,
     .samples = samples,
+    .end_call = end,
     .rate = AFREC_8K, // the recording resampled to 8 kHz (p25_phy.c)
     .ring = rec_ring,
     .ring_n = REC_RING,
     .stats = {
         .halves = &ssb_radio_stats[0],
+        .missed = &ssb_radio_missed,
+        .busy_us_max = &ssb_radio_busy_us_max,
     },
 };
 
-void ssb_radio_start(uint32_t rx_freq, bool lsb)
+void ssb_radio_start(uint32_t rx_freq, bool lsb, const ssb_radio_sink_t *sink)
 {
+    if (!afrx_running(&ops)) {
+        taker = sink;
+        ops.overlay = sink ? sink->overlay : OVERLAY_AMBE;
+        ssb_radio_missed = 0;
+        ssb_radio_busy_us_max = 0;
+    }
     rx_freq_set = rx_freq;
     lsb_set = lsb;
     afrx_start(&ops);
