@@ -51,7 +51,7 @@
 #define BEEP_RX_TALKER       0x08
 #define BEEP_RX_TALKER_BEGIN 0x10 // talker beep at the beginning too, not only at the end
 #define BEEP_CHOICES         4
-#define DMR_MIC_GAIN_MAX     20 // DM-32: the codec's mic gain (modem_digital_mic_gain()); 16 gives the usual level
+#define DMR_MIC_GAIN_MAX     20 // DM-32: dB, the level sent; MIC_LEVEL_NORMAL (16) is the usual one (mic_level.h)
 #define FM_MIC_GAIN_MAX      31 // DM-32: the FD6818 mic sensitivity (trx_set_mic_gain()), 26 the stock default
 #define VOX_THRESHOLD_MIN    1 // the VOX levels (vox.h): 1 the most sensitive; 0 (off) is only the default
 #define VOX_THRESHOLD_MAX    VOX_LEVELS
@@ -177,7 +177,7 @@ static const ui_custom_t rx_beep_item = {
     .change = rx_beep_change,
 };
 
-// Taken at each transmission: DMR into the codec (HRC7000SetMicGainDMR()), FM into the FD6818
+// DMR: every digital mode, after the automatic level (sound_voice_take()). FM: into the FD6818 at each transmission
 static const ui_number_t mic_gain_dmr = {
     .value = &settings.mic_gain_dmr,
     .min = 0,

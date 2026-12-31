@@ -37,6 +37,7 @@
 #include "p25_phy.h"
 #include "trx.h"
 #include "modem.h"
+#include "mic_level.h"
 
 #define QSODATA_TIMER_TIMEOUT            2400
 #define QSODATA_RX_BEEP_TIMER_TIMEOUT   (QSODATA_TIMER_TIMEOUT - 1000)
@@ -2867,7 +2868,7 @@ void HRC7000SetDMRModemCalibration(void)
 	DM32_TRACE(0x300);
 	dmr_compat_frequency_calibration(); // SIG_CENTER / RF_MOD_BIAS_CTRL of the channel (the radio service's)
 	DM32_TRACE(0x301);
-	HRC7000SetMicGainDMR(nonVolatileSettings.micGainDMR);
+	HRC7000SetMicGainDMR(MIC_LEVEL_NORMAL); // the setting comes after the automatic level (mic_level.c)
 	DM32_TRACE(0x302);
 	*DAC_PD_CTRL &= BITCLR(1);
 	DM32_TRACE(0x303);
