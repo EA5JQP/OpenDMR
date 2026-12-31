@@ -26,9 +26,9 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-// The automatic level of the digital modes' mic (mic_level.c) on a synthetic voice: 0.4 s of a 400 Hz buzz (over the bass filter), 0.1 s
-// pause, over and over, with noise under it. It has no soft syllables, so it comes out at TARGET itself, -16.9 dBFS
-// (real speech at about -19). Each case goes on from the one before, as transmissions do
+// The automatic level of the digital modes' mic (mic_level.c) on a synthetic voice: 0.4 s of a 400 Hz buzz (over the
+// bass filter), 0.1 s pause, over and over, with noise under it. It has no soft syllables, so it comes out at TARGET
+// itself, -16.9 dBFS (real speech at about -19). Each case goes on from the one before, as transmissions do
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

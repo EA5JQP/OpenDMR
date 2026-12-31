@@ -37,11 +37,11 @@
  * the speech over 300 Hz was 8 dB under the IC-705's, which sends none of that bass (2026-12-31).
  *
  * The speech's mean power is followed over the blocks that are speech: well over the background noise, itself the power
- * of the quietest blocks. After a pause the first 0.15 s of speech set the level quickly, so a radio brought close to the
- * mouth or held away is even from the first or second word; within a phrase it moves slowly and the stresses stay. Very
- * quiet sounds (the room, a voice far away) are not brought up: they never raise the gain, it is 10 dB at most, and in a
- * pause it goes back to 1. The gain changes within a block in a straight line; only a block that would clip gets less at
- * once.
+ * of the quietest blocks. After a pause the first 0.15 s of speech set the level quickly, so a radio brought close to
+ * the mouth or held away is even from the first or second word; within a phrase it moves slowly and the stresses stay.
+ * Very quiet sounds (the room, a voice far away) are not brought up: they never raise the gain, it is 10 dB at most,
+ * and in a pause it goes back to 1. The gain changes within a block in a straight line; only a block that would clip
+ * gets less at once.
  */
 
 #include "mic_level.h"
