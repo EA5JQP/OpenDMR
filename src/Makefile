@@ -28,7 +28,9 @@ P25CORE := ../p25/c
 P25_SRCS := $(P25CORE)/p25/p25_fec.c $(P25CORE)/p25/p25_frame.c $(P25CORE)/p25/p25_tsbk.c $(P25CORE)/p25/p25_trunking.c \
             $(P25CORE)/imbe/imbe_frame.c \
             $(P25CORE)/imbe/imbe_parms.c $(P25CORE)/imbe/imbe_dec.c $(P25CORE)/imbe/imbe_tables.c             $(P25CORE)/imbe/imbe_enc.c $(P25CORE)/imbe/imbe_ana.c $(P25CORE)/imbe/imbe_ana_tables.c
-INCDIRS := $(VOCODER) $(P25CORE)/p25 $(P25CORE)/imbe config hal drivers dmr graphics graphics/fonts ui ui/text ui/widgets services app freertos/include freertos/portable/CK803
+# FT8 (#716): the tables, CRC and message text of ft8_lib (ft8/c/ft8_lib, MIT), built from there
+FT8LIB  := ../ft8/c/ft8_lib
+INCDIRS := $(FT8LIB) $(VOCODER) $(P25CORE)/p25 $(P25CORE)/imbe config hal drivers dmr graphics graphics/fonts ui ui/text ui/widgets services app freertos/include freertos/portable/CK803
 CFLAGS  := $(CPU) $(addprefix -I,$(INCDIRS)) -O2 -Wall -ffunction-sections -fdata-sections -MMD -MP
 # Debug: every received AMBE frame to the data flash (services/rx_capture.h, read with tools/debug/rx_capture.py):
 # make clean && make RX_CAPTURE=1. Off by default (9 KB of RAM, writes below the window)
@@ -101,7 +103,8 @@ SRCDIRS := startup freertos freertos/portable/CK803 hal drivers dmr graphics gra
 C_SRCS  := $(foreach d,$(SRCDIRS),$(wildcard $(d)/*.c))
 S_SRCS  := $(foreach d,$(SRCDIRS),$(wildcard $(d)/*.S))
 OBJS    := $(addprefix $(BUILD)/,$(C_SRCS:.c=.o) $(S_SRCS:.S=.o))            $(patsubst $(VOCODER)/%.c,$(BUILD)/vocoder/%.o,$(wildcard $(VOCODER)/*.c)) \
-           $(patsubst $(P25CORE)/%.c,$(BUILD)/p25/%.o,$(P25_SRCS))
+           $(patsubst $(P25CORE)/%.c,$(BUILD)/p25/%.o,$(P25_SRCS)) \
+           $(patsubst $(FT8LIB)/ft8/%.c,$(BUILD)/ft8lib/%.o,$(wildcard $(FT8LIB)/ft8/*.c))
 
 all: $(TARGET)_BFUV32.bin $(TARGET)_data.bin $(TARGET).elf.asm check-cpu
 	$(SIZE) $(TARGET).elf
@@ -170,6 +173,10 @@ $(BUILD)/vocoder/%.o: $(VOCODER)/%.c
 $(BUILD)/p25/%.o: $(P25CORE)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) '-DIMBE_RAM_DATA=__attribute__((section(".p25_rodata")))' -c -o $@ $<
+
+$(BUILD)/ft8lib/%.o: $(FT8LIB)/ft8/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -DHAVE_STPCPY -Wno-format -c -o $@ $<
 
 # The screens, menus and UI framework for size: they run per frame, key press, cable command or event posted by another
 # task (ui_post()), never per sample; the receivers, vocoders, drivers and drawing primitives keep -O2. Real-time code
