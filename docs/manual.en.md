@@ -1195,7 +1195,8 @@ each in the source (`src/graphics/themes/`).
 | Prompt | Silent (no key beeps, no prompt beeps) / Beep / No Keys (key beeps off, prompts still beep); no voice prompts yet |
 | **Transmit** | |
 | FM Tx tones | FM transmit tones (below) |
-| Digital mic / FM mic | Microphone gain: Digital mic for all the digital modes (DMR, P25, NXDN, YSF, D-STAR, M17; default 16, 1 dB a step; 10 dB quieter than up to 0.12.10, where it was louder than most stations: raise it if you are told you sound too quiet), FM mic for FM |
+| Digital TX level | How loud you are sent in the digital modes (DMR, P25, NXDN, YSF, D-STAR, M17): 16 (default) is the usual level, 1 dB a step. The radio evens your voice out by itself, near or far from the mic, by 10 dB more at most, and takes the bass under 250 Hz off; very quiet sounds and the pauses are not brought up |
+| FM mic | Microphone gain for FM, which has no automatic level |
 | VOX Thres. / VOX Tail | VOX: 0 = off, smaller is more sensitive; how long it keeps transmitting after you stop |
 | **Received audio** | |
 | Bass / Treble | The received voice's low (below ~400 Hz) and high (above ~2 kHz) tones, -6 .. +6 dB in 2 dB steps, 0 = off (default), in every mode. On FM, while one is set, the sound goes through the radio's CPU (as on APRS channels: about 10 ms later, its hiss reduced with APRS denoise on) |

@@ -456,7 +456,7 @@ static void transmit(void)
         if (ending) { // silence to the end of the stream frame
             memset(&pcm_tx[C2DEC_N * halves], 0, sizeof(int16_t) * C2DEC_N * (unsigned)(2 - halves));
             halves = 0;
-        } else if (sound_mic_take(&pcm_tx[C2DEC_N * halves])) {
+        } else if (sound_voice_take(&pcm_tx[C2DEC_N * halves])) {
             int16_t *x = &pcm_tx[C2DEC_N * halves];
             if (m17_tx_source == 1) { // the mic's timing, the sweep's samples
                 for (int i = 0; i < C2DEC_N; i++) {

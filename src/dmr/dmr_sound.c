@@ -44,6 +44,7 @@
 #include "hal.h"
 #include "settings.h"
 #include "dmr_compat.h"
+#include "mic_level.h"
 #include "p25_phy.h"
 #include "p25_radio.h"
 #include "tone_control.h"
@@ -302,6 +303,16 @@ bool RAM_CODE sound_mic_take(int16_t out[WAV_BUFFER_SIZE / 2])
     }
     CPU_CRITICAL_EXIT();
     return have;
+}
+
+// The digital modes' voice encoders take the mic here (SSB, with its own AGC, does not)
+bool sound_voice_take(int16_t out[WAV_BUFFER_SIZE / 2])
+{
+    if (!sound_mic_take(out)) {
+        return false;
+    }
+    mic_level_block(out, settings.mic_gain_dmr);
+    return true;
 }
 
 // PCM read (vector 59): the modem wants the next buffer to play
