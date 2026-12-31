@@ -1205,12 +1205,12 @@ each in the source (`src/graphics/themes/`).
 | APRS denoise | On (default): on a channel that receives APRS, the FM sound (played through the radio's CPU there) has its background hiss and whine reduced; Off: played as received |
 
 Your own tones (CPS, General > Tones): a **boot tone**, a **talk permit tone** (when PTT is pressed in a digital mode,
-before the radio transmits) and a **low battery tone**, as Hz/ms notes; empty: the built-in tone (talk permit: none).
+before the radio transmits) and a **low battery tone**, as Hz/ms notes; empty: the built-in tone (talk permit: none). FM plays the talk permit tone too with FM Tx tones > Local start on **Custom**.
 
 <img src="manual/en/fm-tx-tones.png" alt="FM Tx tones">
 
 **FM Tx tones**: Air start / Air end (sent on the air, the other station hears them), Air level; Local start (before the
-radio transmits, so it starts that much later) / Local end, both only on your speaker, Local vol; MDC1200 PTT ID (start / end / both); Tail elim (Off / Phase 240° / 55Hz).
+radio transmits, so it starts that much later; **Custom**: your talk permit tone from the CPS, silent without one) / Local end, both only on your speaker, Local vol; MDC1200 PTT ID (start / end / both); Tail elim (Off / Phase 240° / 55Hz).
 
 ### Key settings
 

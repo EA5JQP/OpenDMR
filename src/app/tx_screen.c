@@ -263,7 +263,7 @@ static void start(void)
     bool fm = (tx.channel.mode == CODEPLUG_MODE_FM);
 
     if ((tx.state == TX_STARTING) && fm && !sequence.length) {
-        melody = sound_tx_tone(sound_tx_tones.local_start);
+        melody = sound_local_start_tone();
     }
     bool beep = (melody != NULL);
     bool repeater = dmr() && dmr_repeater_mode();

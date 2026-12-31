@@ -493,6 +493,12 @@ const int16_t *sound_tx_tone(uint8_t pattern)
     return (pattern < SOUND_TX_TONE_PATTERNS) ? tx_tones[pattern] : NULL;
 }
 
+const int16_t *sound_local_start_tone(void)
+{
+    return (sound_tx_tones.local_start == SOUND_TX_TONE_CUSTOM) ? sound_user_tone(SOUND_USER_TONE_TALK_PERMIT)
+                                                                : sound_tx_tone(sound_tx_tones.local_start);
+}
+
 void sound_tx_tones_changed(void)
 {
     tx_tones_changed = true;

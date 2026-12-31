@@ -69,7 +69,8 @@ enum {
     SOUND_TX_TONE_RISING,
     SOUND_TX_TONE_FALLING,
     SOUND_TX_TONE_MORSE_K,
-    SOUND_TX_TONE_PATTERNS
+    SOUND_TX_TONE_PATTERNS,
+    SOUND_TX_TONE_CUSTOM = SOUND_TX_TONE_PATTERNS, // local_start only: the user's talk permit tone (#855)
 };
 
 #define SOUND_TX_TONE_LEVEL_MAX 10 // air_level 1 .. 10
@@ -92,7 +93,7 @@ enum {
 typedef struct {
     uint8_t air_start; // SOUND_TX_TONE_x
     uint8_t air_end;
-    uint8_t local_start;
+    uint8_t local_start; // or SOUND_TX_TONE_CUSTOM
     uint8_t local_end;
     uint8_t air_level;    // 1 .. SOUND_TX_TONE_LEVEL_MAX
     uint8_t local_volume; // as settings.beep_volume_divider
@@ -103,6 +104,7 @@ typedef struct {
 extern sound_tx_tones_t sound_tx_tones;
 
 const int16_t *sound_tx_tone(uint8_t pattern); // NULL: off
+const int16_t *sound_local_start_tone(void);   // of FM's local start; NULL: off, or custom and none set in the CPS
 void sound_tx_tones_changed(void);             // sound_tx_tones changed: sound_tx_tones_save() writes them
 void sound_tx_tones_save(void);                // when changed
 
