@@ -478,6 +478,8 @@ As the channel's editing screen (see [3](#editing-hold-the-menu-key)); after the
 
 - A received signal: the whole status bar green, the S meter value in green; above S9 the excess is shown in small
   red figures (`+xxdB`).
+- At the right of the S meter: the signal in dBm (channel, VFO and call screens). Display options → Signal in dBm turns
+  it off (on by default); the bar is longer then.
 - The S meter's scale: S1 at -121 dBm, 6 dB a unit, S9 at -73 dBm; its bar goes from green to yellow, red over S9. A
   quiet channel outdoors shows S0; indoors, the noise of computers and other electronics can light a unit or two.
 - DMR, the caller panel (its lines stay where they are, whatever is known):
@@ -1156,7 +1158,8 @@ Caller's place (the city and state of a DMR caller on the receive screen; the co
 (the last two callers under the talk group line on a DMR or P25 channel, on by default); Hide freq (Off / Dual Watch / All:
 channels shown with their name and the rest of the panel, without the RX / TX frequencies, in dual watch only or on the
 channel screen too; the name takes their room; the VFO still shows its frequency); Show dist (the distance and direction
-to the channel's location, set in the CPS, on the channel screen, e.g. `12.3km NE`; needs your own location; off by default); My position (off by default: the
+to the channel's location, set in the CPS, on the channel screen, e.g. `12.3km NE`; needs your own location; off by default); Signal in dBm
+(the number at the right of the S meter, on by default); My position (off by default: the
 radio's own GPS position in degrees, minutes and seconds, e.g. `34°36'13"S 58°22'54"W`, on the channel and VFO
 screens and while transmitting, in every mode; `GPS --` without a fix, `GPS Off` with the GPS off); Style (Colour, or Classic: the
 controls as up to 0.11; today the S meter: one bar from green to yellow, or segments in green; red over S9 in both);

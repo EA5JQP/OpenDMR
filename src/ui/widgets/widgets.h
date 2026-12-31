@@ -298,7 +298,7 @@ void layout_text(const char *text, const font_t *const *fonts, int fonts_count, 
 
 // ---- S meter: S1 - S9, then +10 - +40 dB (the transmit panel, the lists... come with their screens) ----
 #define S_METER_HEIGHT         66
-#define S_METER_COMPACT_HEIGHT 28 // the reading, a bar and its scale under it
+#define S_METER_COMPACT_HEIGHT 28 // the reading, a bar and its scale under it, the dBm
 
 typedef struct {
     bool compact;
@@ -306,10 +306,11 @@ typedef struct {
     bool open;      // squelch open (audio): the reading in the receive colour
     int8_t s_units; // 0 to 9
     int8_t over_s9; // dB over S9, 0 to 60
+    int16_t dbm;    // shown by the compact form
 } s_meter_data_t;
 
-// s_units / over_s9 from the receiver's shown signal in dBm (radio_signal_dbm()): S1 at -121 dBm, 6 dB a unit, S9 at
-// -73 dBm
+// s_units / over_s9 / dbm from the receiver's shown signal in dBm (radio_signal_dbm()): S1 at -121 dBm, 6 dB a unit,
+// S9 at -73 dBm
 void s_meter_set_signal(s_meter_data_t *data, int dbm);
 // rows y .. y + (compact ? S_METER_COMPACT_HEIGHT : S_METER_HEIGHT) - 1
 void s_meter_draw(int32_t y, const s_meter_data_t *data);

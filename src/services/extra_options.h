@@ -107,7 +107,8 @@ typedef struct {
     uint32_t bits;
     uint8_t theme;           // 0xFF: none chosen (a block written before it)
     uint8_t aprs_gateway[3]; // 24 bit DMR ID, big endian; 0 / 0xFFFFFF: use the default
-    uint8_t sms_format;      // the DMR text messages' format (dmr_sms.h); another value (a block before it): Motorola
+    uint8_t sms_format;      // the DMR text messages' format (dmr_sms.h); another value (a block before it): Motorola.
+                             // Bit 7 with such a format under it: no signal in dBm by the S meter (#843)
     uint8_t aprs_via;        // APRS_VIA_x; 0xFF (a block before it): taken once from bits 1..2 (extra_options_load())
     uint8_t sat_elevation;   // the satellite list's filter (#438): degrees + 1; 0 / above 90 (a block before it): 20.
                              // Bit 7 with such a value under it: DMR alerts and checks not answered (#771)
@@ -128,6 +129,8 @@ uint8_t extra_options_theme(void);          // the theme chosen (display.c); 0xF
 void extra_options_set_theme(uint8_t theme); // saved at once
 uint8_t extra_options_sms_format(void);                    // DMR text messages sent: dmr_sms.h DMR_SMS_xxx
 void extra_options_set_sms_format(uint8_t format);        // saved at once
+bool extra_options_signal_dbm(void);                      // the signal in dBm by the S meter; on by default
+void extra_options_set_signal_dbm(bool on);               // saved at once
 uint8_t extra_options_aprs_via(void);                     // APRS_VIA_AFSK / DMR / BOTH / YSF / ALL
 void extra_options_set_aprs_via(uint8_t via);             // saved at once
 uint32_t extra_options_aprs_dmr_gateway(void);            // 24 bit DMR ID, default when unset

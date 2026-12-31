@@ -370,6 +370,24 @@ static const ui_custom_t own_position = {
     .is_bool = true,
 };
 
+// The signal in dBm at the right of the S meter (s_meter.c, #843); off: the bar has its room
+static void signal_dbm_format(char *buffer, size_t size)
+{
+    snprintf(buffer, size, "%s", text(extra_options_signal_dbm() ? TEXT_ON : TEXT_OFF));
+}
+
+static void signal_dbm_change(int direction, uint8_t modifiers)
+{
+    (void)modifiers;
+    extra_options_set_signal_dbm(direction > 0);
+}
+
+static const ui_custom_t signal_dbm = {
+    .format = signal_dbm_format,
+    .change = signal_dbm_change,
+    .is_bool = true,
+};
+
 // Channels with only their name (and zone, talk group...), without the RX / TX frequencies: Off, in Dual Watch only
 // (the single channel screen has room for them, #252), or All (the channel screen too). The VFO keeps its own
 // frequency: there is nothing to tune without it.
@@ -440,6 +458,7 @@ static const ui_item_t display_options_items[] = {
     {TEXT_HIDE_FREQUENCY, ICONS_COUNT, UI_ITEM_CUSTOM, &hide_frequency, NULL, TEXT_GROUP_HOME},
     {TEXT_OWN_POSITION, ICONS_COUNT, UI_ITEM_CUSTOM, &own_position, NULL},
     {TEXT_SHOW_DISTANCE, ICONS_COUNT, UI_ITEM_CUSTOM, &show_distance, NULL},
+    {TEXT_SIGNAL_DBM, ICONS_COUNT, UI_ITEM_CUSTOM, &signal_dbm, NULL},
     {TEXT_CALLER_PLACE, ICONS_COUNT, UI_ITEM_CUSTOM, &caller_place, NULL, TEXT_GROUP_CALLS},
     {TEXT_SHOW_RECENT_CALLERS, ICONS_COUNT, UI_ITEM_CUSTOM, &recent_callers, NULL},
     {TEXT_P25_ID_LOOKUP, ICONS_COUNT, UI_ITEM_CUSTOM, &p25_lookup, NULL},

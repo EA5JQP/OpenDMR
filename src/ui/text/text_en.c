@@ -745,4 +745,5 @@ const char *const text_en[TEXT_COUNT] = {
     [TEXT_CHANNEL_BECOMES] = "Becomes",
     [TEXT_CHANNEL_FROM] = "From",
     [TEXT_NAME_STAYS] = "The name stays",
+    [TEXT_SIGNAL_DBM] = "Signal in dBm",
 };
