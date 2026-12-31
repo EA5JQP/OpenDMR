@@ -749,6 +749,7 @@ typedef enum {
     TEXT_CHANNEL_BECOMES,
     TEXT_CHANNEL_FROM,
     TEXT_NAME_STAYS,
+    TEXT_SIGNAL_DBM,
     TEXT_COUNT
 } text_id_t;
 

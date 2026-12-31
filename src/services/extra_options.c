@@ -278,17 +278,42 @@ void extra_options_set_theme(uint8_t theme)
     }
 }
 
+// The two of the byte sms_format: the format and NO_SIGNAL_DBM; another value under it (0xFF: a block before them) is
+// neither
+#define NO_SIGNAL_DBM 0x80
+
+static void set_format_and_signal(uint8_t format, bool signal_dbm)
+{
+    uint8_t value = (uint8_t)(format | (signal_dbm ? 0 : NO_SIGNAL_DBM));
+
+    if (value != block.sms_format) {
+        block.sms_format = value;
+        (void)flash_write(ADDRESS, (const uint8_t *)&block, sizeof(block));
+    }
+}
+
 uint8_t extra_options_sms_format(void)
 {
-    return (block.sms_format < DMR_SMS_FORMATS) ? block.sms_format : DMR_SMS_MOTOROLA;
+    uint8_t format = block.sms_format & (uint8_t)~NO_SIGNAL_DBM;
+
+    return (format < DMR_SMS_FORMATS) ? format : DMR_SMS_MOTOROLA;
 }
 
 void extra_options_set_sms_format(uint8_t format)
 {
-    if ((format < DMR_SMS_FORMATS) && (format != block.sms_format)) {
-        block.sms_format = format;
-        (void)flash_write(ADDRESS, (const uint8_t *)&block, sizeof(block));
+    if (format < DMR_SMS_FORMATS) {
+        set_format_and_signal(format, extra_options_signal_dbm());
     }
+}
+
+bool extra_options_signal_dbm(void)
+{
+    return !(block.sms_format & NO_SIGNAL_DBM) || ((block.sms_format & (uint8_t)~NO_SIGNAL_DBM) >= DMR_SMS_FORMATS);
+}
+
+void extra_options_set_signal_dbm(bool on)
+{
+    set_format_and_signal(extra_options_sms_format(), on);
 }
 
 uint32_t extra_options_aprs_dmr_gateway(void)
