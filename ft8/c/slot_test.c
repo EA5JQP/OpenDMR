@@ -1,0 +1,110 @@
+// ft8_slot.c on the computer: a band whose slots are TRUE ms off what the receiver's clock says, decodes where the
+// DT is within the decoder's reach.
+//   cc -O2 -Wall -Wextra -DFT8_HOST -I ../../src/services -I ft8_lib slot_test.c ../../src/services/ft8_slot.c -o /tmp/slot_test
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "ft8_slot.h"
+
+static int failures;
+
+typedef struct {
+    ft8_time_t clock; // what the radio has
+    int error_ms;     // its clock ahead of the band's
+    int every;        // a station in every slot (1), or in the odd or even ones (2)
+    int parity;
+} band_t;
+
+static int mod(int64_t a, int b)
+{
+    return (int)(((a % b) + b) % b);
+}
+
+// runs from sample "from" to "to"; returns the decodes, *first_ms the first one's time, *last_dt the last DT
+static int run(const band_t *b, uint64_t from, uint64_t to, int *first_ms, int *last_dt)
+{
+    int decodes = 0;
+
+    for (uint64_t fed = from + 64; fed <= to; fed += 64) {
+        ft8_slot_t s;
+        uint64_t now_ms = fed / 8;
+        uint64_t clock_ms = 1000000005000ull + now_ms; // 5 s into a slot at the start
+        uint32_t blocks = (uint32_t)(fed / 1280);
+
+        if (!ft8_slot_next(fed, blocks, b->clock == FT8_TIME_NONE ? FT8_TIME_NONE : b->clock, clock_ms, &s)) {
+            continue;
+        }
+        // the slot taken starts here in stream time; the band's start where the clock less its error says
+        int64_t start_ms = (int64_t)s.first * 160 - s.offset_ms;
+        int64_t band_ms = (int64_t)(1000000005000ull % 15000) + start_ms - b->error_ms;
+        int into = mod(band_ms, 15000);
+        int dt = into > 7500 ? 15000 - into : -into; // the band's signals against the slot taken
+        int64_t n = (band_ms + 7500) / 15000;
+        ft8_message_t m = {0};
+        int got = 0;
+
+        if ((dt > -2100) && (dt < 2500) && ((b->every == 1) || ((n & 1) == b->parity))) {
+            got = 1;
+            m.dt_ms = (int16_t)dt;
+            if (decodes++ == 0) {
+                *first_ms = (int)now_ms;
+            }
+            *last_dt = dt;
+        }
+        ft8_slot_result(s.phase, &m, got);
+    }
+    return decodes;
+}
+
+static void check(const char *name, band_t b, int lock_s, int dt_ms)
+{
+    int first = -1, last = 99999;
+    ft8_slot_info_t info;
+
+    ft8_slot_reset();
+    int decodes = run(&b, 0, 600ull * 8000, &first, &last);
+    ft8_slot_info(&info);
+    int ok = (decodes > 0) && (first <= (lock_s * 1000)) && (abs(last) <= dt_ms) && info.locked;
+
+    printf("%s %-28s error %6d: first decode %d s, %d decodes, last DT %d ms, trim %d\n", ok ? "ok  " : "FAIL", name,
+           b.error_ms, first / 1000, decodes, last, info.trim_ms);
+    failures += !ok;
+}
+
+int main(void)
+{
+    for (int e = -7500; e < 7500; e += 500) {
+        check("no clock", (band_t){FT8_TIME_NONE, e, 1, 0}, 180, 320);
+        check("no clock, even slots", (band_t){FT8_TIME_NONE, e, 2, 0}, 180, 320);
+        check("no clock, odd slots", (band_t){FT8_TIME_NONE, e, 2, 1}, 180, 320);
+        check("no-fix time", (band_t){FT8_TIME_GPS_NOFIX, e, 2, 0}, 320, 320);
+    }
+    for (int e = -400; e <= 400; e += 200) {
+        check("fix", (band_t){FT8_TIME_GPS, e, 1, 0}, 40, 400);
+    }
+
+    // locked, then quiet for 4 min: still there
+    band_t b = {FT8_TIME_NONE, 4000, 1, 0}, quiet = {FT8_TIME_NONE, 4000, 1000000, 999999};
+    int first = -1, last = 99999;
+    ft8_slot_info_t before, after;
+
+    ft8_slot_reset();
+    (void)run(&b, 0, 300ull * 8000, &first, &last);
+    ft8_slot_info(&before);
+    (void)run(&quiet, 300ull * 8000, 540ull * 8000, &first, &last);
+    ft8_slot_info(&after);
+    printf("%s quiet 4 min keeps the lock: trim %d, %d\n", before.trim_ms == after.trim_ms ? "ok  " : "FAIL",
+           before.trim_ms, after.trim_ms);
+    failures += before.trim_ms != after.trim_ms;
+
+    // the key: pressed 1 s late, corrected by the decodes
+    ft8_slot_reset();
+    ft8_slot_sync(0);
+    b = (band_t){FT8_TIME_NONE, 6000, 1, 0}; // sample 0 is 5 s into the clock's slot: 1 s late on the band's
+    (void)run(&b, 0, 300ull * 8000, &first, &last);
+    printf("%s key 1 s off: last DT %d\n", abs(last) <= 320 ? "ok  " : "FAIL", last);
+    failures += abs(last) > 320;
+
+    printf("%d failures\n", failures);
+    return failures != 0;
+}

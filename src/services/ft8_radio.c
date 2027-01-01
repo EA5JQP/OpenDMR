@@ -36,14 +36,16 @@
 #include "task.h"
 #include "systime.h"
 #include "vocoder.h"
+#include "gps.h"
 #include "ft8_radio.h"
 
 #define FT8_BSS     __attribute__((section(".ft8_bss"))) // the overlay RAM (ckcpu.ld .ft8_rx), zeroed by start()
-#define STACK_WORDS 512 // 2 KB; 532 bytes used by a decode (measured)
+#define STACK_WORDS 512 // 2 KB; 556 bytes used by a decode (measured)
 
 extern uint8_t __ft8_ram_start[], __ft8_ram_end[];
 
 volatile bool ft8_radio_test;
+volatile bool ft8_radio_no_gps;
 
 static StackType_t stack[STACK_WORDS] FT8_BSS;
 static ft8_message_t decoding[FT8_RADIO_MESSAGES] FT8_BSS;
@@ -51,7 +53,9 @@ static ft8_message_t kept[FT8_RADIO_MESSAGES] FT8_BSS;
 static StaticTask_t tcb;
 static TaskHandle_t task;
 static ft8_radio_state_t st;
-static uint32_t origin, slot; // the slots: the block the first one started at, the one being fed
+static uint64_t fed;                 // samples given to the decoder
+static volatile int16_t taken_ms;    // for the slot the decode task has: ft8_slot_t's offset_ms ...
+static volatile uint16_t taken_phase; // ... and phase
 static volatile bool sync_asked;
 
 static void decode_task(void *arg)
@@ -75,6 +79,10 @@ static void decode_task(void *arg)
         if (n < 0) {
             st.lost++;
         } else {
+            for (int i = 0; i < n; i++) {
+                decoding[i].dt_ms = (int16_t)(decoding[i].dt_ms + taken_ms); // from the slot's start, not the block's
+            }
+            ft8_slot_result(taken_phase, decoding, n);
             memcpy(kept, decoding, (size_t)n * sizeof(kept[0]));
             st.count = n;
             st.slots++;
@@ -99,28 +107,39 @@ static void start(void)
     memset(__ft8_ram_start, 0, (size_t)(__ft8_ram_end - __ft8_ram_start));
     memset(&st, 0, sizeof(st));
     ft8_demod_start();
-    origin = 0;
-    slot = 0;
+    fed = 0;
     sync_asked = false;
+    ft8_slot_reset();
     task = xTaskCreateStatic(decode_task, "ft8", STACK_WORDS, NULL, tskIDLE_PRIORITY + 1, stack, &tcb);
 }
 
 static void samples(const int16_t *pcm, int n)
 {
-    ft8_demod_feed(pcm, n);
-    uint32_t blocks = ft8_demod_blocks();
+    uint64_t utc = 0;
+    ft8_time_t gps = FT8_TIME_NONE;
+    ft8_slot_t slot;
 
+    ft8_demod_feed(pcm, n);
+    fed += (uint32_t)n;
+    if (!ft8_radio_no_gps) {
+        gps_time_t known = gps_utc_ms(&utc);
+
+        gps = (known == GPS_TIME_FIX) ? FT8_TIME_GPS
+                                      : ((known == GPS_TIME_ESTIMATE) ? FT8_TIME_GPS_NOFIX : FT8_TIME_NONE);
+    }
+    vTaskSuspendAll(); // the decode task's ft8_slot_result()
     if (sync_asked) {
         sync_asked = false;
-        origin = blocks;
-        slot = 0;
+        ft8_slot_sync(fed);
     }
-    uint32_t first = origin + (slot * 375 + 2) / 4; // a slot is 93.75 blocks
+    bool due = ft8_slot_next(fed, ft8_demod_blocks(), gps, utc, &slot);
+    (void)xTaskResumeAll();
 
-    if (blocks >= first + FT8_SLOT_BLOCKS) {
+    if (due) {
+        taken_ms = slot.offset_ms;
+        taken_phase = slot.phase;
         st.asked++;
-        (void)xTaskNotify(task, first, eSetValueWithOverwrite); // still busy: the newest one next
-        slot++;
+        (void)xTaskNotify(task, slot.first, eSetValueWithOverwrite); // still busy: the newest one next
     }
 }
 
@@ -146,6 +165,7 @@ void ft8_radio_state(ft8_radio_state_t *state)
 {
     vTaskSuspendAll();
     memcpy(state, &st, sizeof(*state));
+    ft8_slot_info(&state->slot);
     (void)xTaskResumeAll();
 }
 

@@ -89,6 +89,7 @@ r.mode('vfo')                         # the home screen in VFO mode ('channel'),
 | `ssb off` | ok | Back to FM (releasing the PTT does it too) |
 | `ft8 rx on\|off` | ok | FT8 decoded beside every USB / LSB channel set up from now on; `state ft8` |
 | `ft8 sync` | ok | An FT8 slot starts now |
+| `ft8 gps on\|off` | ok | FT8's slots from the GPS's time, or not (testing) |
 | `spectrum FIRST STEP COUNT SETTLE` / `spectrum read` / `spectrum off` | ok / `refused`; `passes`, `signal` | Test of the spectrum's sweep (`src/services/radio_sweep.c`), on the analog channel there is: the receiver steps over COUNT (2 - 160) frequencies from FIRST, STEP apart (10 Hz), SETTLE ms on each (1 - 200; the RSSI screen's spectrum: 10), over and over. `read`: the passes done and a hex byte per point (the raw signal, as `state radio` `signal`); `off`: back on the channel's frequency |
 
 Errors besides `WORD`, `args` and `hex` (not an even number of hex digits): `busy` (the UI queue full), `refused` (the radio task did not take it: busy, or not

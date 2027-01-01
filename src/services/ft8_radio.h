@@ -28,7 +28,7 @@
 
 // FT8 reception (#716): the SSB receiver's audio into the decoder (ssb_radio.h's sink), each 15 s slot decoded in a
 // task below the receivers', the messages of the last one kept. It runs on a USB / LSB channel with CODEPLUG_FT8, its
-// RAM the FT8 overlay (vocoder.h). The slots count from the receiver's start, or from ft8_radio_sync()
+// RAM the FT8 overlay (vocoder.h). Where the slots are: ft8_slot.h
 #ifndef DM32_FT8_RADIO_H
 #define DM32_FT8_RADIO_H
 
@@ -36,6 +36,7 @@
 #include <stdint.h>
 
 #include "ft8_demod.h"
+#include "ft8_slot.h"
 #include "ssb_radio.h"
 
 #define FT8_RADIO_MESSAGES 32 // of a slot
@@ -48,10 +49,12 @@ typedef struct {
     uint32_t decode_us_max;
     uint32_t stack_free;    // the decode task's, bytes never used
     int count;              // messages of the last slot decoded
+    ft8_slot_info_t slot;  // where the slots are
 } ft8_radio_state_t;
 
 extern const ssb_radio_sink_t ft8_radio_sink;
 extern volatile bool ft8_radio_test; // over the cable, until the page: every USB / LSB channel with the decoder
+extern volatile bool ft8_radio_no_gps; // over the cable, for testing: the GPS's time not used
 
 bool ft8_radio_running(void);
 void ft8_radio_sync(void); // a slot starts now

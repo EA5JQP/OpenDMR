@@ -71,6 +71,11 @@ typedef struct {
 void gps_start(void);            // the task and UART1; the task switches the module on when settings.gps is on
 void gps_set_enabled(bool on);   // powers the module and its UART on / off (settings.gps is the caller's)
 void gps_read(gps_data_t *data); // a copy of the last data
+// UTC now in ms since 1970 from the module, for what needs it finer than datetime_now() (FT8's slots): a sentence's
+// time and the 1 ms timer since it began, less the module's lag. A fix's is kept for an hour past it. Before one, the
+// module's own idea of the time (an ESTIMATE: from a satellite or from its backed-up clock)
+typedef enum { GPS_TIME_NONE, GPS_TIME_ESTIMATE, GPS_TIME_FIX } gps_time_t;
+gps_time_t gps_utc_ms(uint64_t *ms);
 bool gps_has_fix(void);          // the module on and with a fix (the status bar's icon)
 bool gps_position(int32_t *latitude, int32_t *longitude); // current fix in 1/10000 degree
 

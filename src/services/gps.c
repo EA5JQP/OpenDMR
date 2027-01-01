@@ -52,6 +52,7 @@
 #include "uart.h"
 #include "settings.h"
 #include "datetime.h"
+#include "systime.h"
 #include "cable_link.h"
 #include "ui.h"
 #include "gps.h"
@@ -65,6 +66,8 @@ static void position_moved(void);
 
 #define LINE_LENGTH 84 // NMEA: 82 characters at most
 #define LINES       4
+#define TIME_HELD_MS 3600000 // without a fix its time is kept this long (the crystal: some ms in it)
+#define TIME_LAG_MS  546     // the sentence's first byte after the time it names (against NTP: 529 to 616 in 3 runs)
 #define FIELDS_MAX  24
 
 #define LOCATION_UNSET     0x7F000000UL // settings.location_lat never set
@@ -81,6 +84,11 @@ static char lines[LINES][LINE_LENGTH];
 static volatile uint8_t write_line = 0;
 static volatile uint8_t write_pos = 0;
 static uint8_t read_line = 0;
+static uint32_t line_ms[LINES]; // systime_ms at each line's first byte
+static uint32_t parsing_ms;     // the line's being parsed
+static uint64_t time_utc_ms;    // gps_utc_ms(): the UTC a sentence named ...
+static uint32_t time_at_ms;     // ... and systime_ms as it began
+static gps_time_t time_known;   // ... and with a fix or not
 
 static gps_data_t data;   // what gps_read() gives, written under a critical section
 static gps_data_t parsed; // the task's copy, being updated
@@ -103,6 +111,9 @@ static void RAM_CODE rx_byte(uint8_t c)
             }
         }
     } else if (write_pos < (LINE_LENGTH - 1)) {
+        if (write_pos == 0) {
+            line_ms[write_line] = systime_ms;
+        }
         lines[write_line][write_pos++] = (char)c;
     }
 }
@@ -215,6 +226,28 @@ static uint32_t nmea_time(const char *time, const char *date)
     return (uint32_t)((days * 86400) + (two(&time[0]) * 3600) + (two(&time[2]) * 60) + two(&time[4]));
 }
 
+// A sentence's time kept for gps_utc_ms(): the seconds, and the time field's fraction. One without a fix does not
+// replace a fix's still held
+static void keep_time(uint32_t utc, const char *time, bool fix)
+{
+    uint32_t ms = 0;
+
+    if ((strlen(time) > 7) && (time[6] == '.')) {
+        uint32_t unit = 100;
+
+        for (const char *p = &time[7]; (*p >= '0') && (*p <= '9') && (unit > 0); p++, unit /= 10) {
+            ms += (uint32_t)(*p - '0') * unit;
+        }
+    }
+    taskENTER_CRITICAL();
+    if (fix || (time_known != GPS_TIME_FIX) || ((parsing_ms - time_at_ms) >= TIME_HELD_MS)) {
+        time_utc_ms = (uint64_t)utc * 1000u + ms;
+        time_at_ms = parsing_ms;
+        time_known = fix ? GPS_TIME_FIX : GPS_TIME_ESTIMATE;
+    }
+    taskEXIT_CRITICAL();
+}
+
 // The settings' fixed point location (gpsLatLongConvert())
 static uint32_t location_fixed(int32_t e5)
 {
@@ -260,7 +293,12 @@ static void parse_rmc(char *f[], int n)
 
     bool fix = (f[2][0] == 'A');
 
-    set_clock(nmea_time(f[1], f[9]), fix);
+    uint32_t utc = nmea_time(f[1], f[9]);
+
+    set_clock(utc, fix);
+    if (utc >= DATETIME_VALID_MIN) {
+        keep_time(utc, f[1], fix);
+    }
     parsed.fix = fix;
     if (!fix) {
         parsed.fix_3d = false;
@@ -370,6 +408,7 @@ static void gps_task(void *arg)
             char line[LINE_LENGTH];
 
             memcpy(line, lines[read_line], LINE_LENGTH);
+            parsing_ms = line_ms[read_line];
             read_line = (uint8_t)((read_line + 1) % LINES);
             if (enabled) {
                 parse(line);
@@ -429,6 +468,7 @@ void gps_set_enabled(bool on)
     taskENTER_CRITICAL();
     memset(&data, 0, sizeof(data));
     memset(&parsed, 0, sizeof(parsed));
+    time_known = GPS_TIME_NONE;
     write_pos = 0;
     read_line = write_line;
     taskEXIT_CRITICAL();
@@ -439,6 +479,23 @@ void gps_set_enabled(bool on)
 bool gps_has_fix(void)
 {
     return enabled && data.fix;
+}
+
+gps_time_t gps_utc_ms(uint64_t *ms)
+{
+    taskENTER_CRITICAL();
+    uint32_t since = systime_ms - time_at_ms;
+
+    if (since >= TIME_HELD_MS) {
+        time_known = GPS_TIME_NONE; // before the 1 ms count wraps round to it
+    }
+    gps_time_t known = time_known;
+
+    if (known != GPS_TIME_NONE) {
+        *ms = time_utc_ms + since + TIME_LAG_MS;
+    }
+    taskEXIT_CRITICAL();
+    return known;
 }
 
 bool gps_position(int32_t *latitude, int32_t *longitude)
