@@ -209,7 +209,9 @@ static bool station(void)
 
 static bool composed(int i, char out[FT8_TEXT])
 {
-    return ft8_msg_compose(tx.kinds[i], tx.mine, tx.grid, tx.theirs, tx.report, out);
+    static uint8_t tones[FT8_TX_SYMBOLS]; // only whether FT8 carries it (a compound callsign may not fit)
+
+    return ft8_msg_compose(tx.kinds[i], tx.mine, tx.grid, tx.theirs, tx.report, out) && ft8_tx_encode(out, tones);
 }
 
 // The PTT: the messages that answer the selected one (or a CQ), the one that usually follows it selected
