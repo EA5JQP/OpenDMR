@@ -80,6 +80,9 @@ typedef enum {
 radio_tx_check_t radio_tx_check(void); // can the channel given transmit (the transmit screen shows why not)
 // The PTT's level: transmitting while it is on, if the channel can (the radio checks it, and refuses otherwise)
 void radio_transmit(bool on);
+// The FT8 message (ft8_tx.h's tones, copied) the next PTT on the FT8 page's channel sends, as USB, once. Only while
+// the menu's SSB TX is on. NULL: none (one not begun is forgotten)
+void radio_ft8_tx(const uint8_t *tones);
 // Test (cable "ft8 key"): an FM PTT within 2 s keys with no carrier, for "ft8 tx" to start straight from nothing
 void radio_tx_quiet(void);
 struct ssb_tx_test;

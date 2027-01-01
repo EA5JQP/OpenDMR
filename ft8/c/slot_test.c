@@ -97,6 +97,31 @@ int main(void)
            before.trim_ms, after.trim_ms);
     failures += before.trim_ms != after.trim_ms;
 
+    // a pause (a transmission): the slots stay where they were, the stream starting again at 0
+    {
+        band_t locked = {FT8_TIME_NONE, 4000, 1, 0};
+        const uint64_t stop_at = 300ull * 8000, gone = stop_at + 13ull * 8000 + 777;
+        int dt = 99999;
+
+        ft8_slot_reset();
+        (void)run(&locked, 0, stop_at, &first, &last);
+        ft8_slot_resume(gone);
+        for (uint64_t fed = 64; (fed < 60ull * 8000) && (dt == 99999); fed += 64) {
+            ft8_slot_t s;
+
+            if (ft8_slot_next(fed, (uint32_t)(fed / 1280), FT8_TIME_NONE, 0, &s)) {
+                int64_t start_ms = (int64_t)s.first * 160 - s.offset_ms + (int64_t)(gone / 8);
+                int into = mod((int64_t)(1000000005000ull % 15000) + start_ms - 4000, 15000);
+
+                dt = (into > 7500) ? (15000 - into) : -into;
+            }
+        }
+        int ok = abs(dt) <= 320;
+
+        printf("%s resumed after a pause: DT %d ms\n", ok ? "ok  " : "FAIL", dt);
+        failures += !ok;
+    }
+
     // a right time on a quiet band, then a station: found soon, however long it was quiet
     int worst = 0;
 

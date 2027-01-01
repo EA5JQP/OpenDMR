@@ -551,8 +551,7 @@ static void run_ft8_tx(cli_args_t *args, cli_out_t *out)
         cli_error(out, "message");
         return;
     }
-    // 1530 asked for 1500 on the air: the FM path gives 0.98 of the frequency there (one DM-32, 144 and 432 MHz)
-    ssb_tx_test_t test = {.tone1_hz = 1530, .peak = (uint16_t)((peak * 32767) / 100), .ft8 = tones};
+    ssb_tx_test_t test = {.tone1_hz = FT8_TX_BASE_HZ, .peak = (uint16_t)((peak * 32767) / 100), .ft8 = tones};
     reply_accepted(out, radio_ssb_test(&test));
 }
 

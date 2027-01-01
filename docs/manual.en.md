@@ -1014,8 +1014,9 @@ abbreviations and numbers. Follow your country's rules on receiving aeronautical
 
 <img src="manual/en/ft8.png" alt="FT8">
 
-Main menu → Tools → **FT8**: reception of FT8, the weak signal mode, on a USB channel of its own; receive only (the
-PTT does not transmit). The decoder runs only while this page is open; the channel of the main screen is left as it is.
+Main menu → Tools → **FT8**: FT8, the weak signal mode, on a USB channel of its own. It receives; it transmits only
+while **SSB TX** is on (see below). The decoder runs only while this page is open; the channel of the main screen is
+left as it is.
 
 **The frequency.** **◀ ▶** or the **knob** change between 144.174 and 432.174 MHz; the **digits** type any other one.
 
@@ -1035,6 +1036,20 @@ a half. It takes the first of these:
   signals**). On a band with stations this takes a few minutes.
 
 Except with a fix, the messages decoded then correct the time.
+
+**Transmitting** (a test, 2 m and 70 cm). Turn on **SSB TX** in Radio options, which goes off again at every power on.
+Your callsign is the **Radio name**, your locator that of the radio's position (the GPS, or the one typed in Radio
+info). On this page:
+
+1. Select a message to answer, or any (or none) for a CQ, and press the **PTT**. The messages you can send are listed,
+   the one that usually comes next selected.
+2. **▲ ▼** choose; **◀ ▶** or the **knob** set the signal report (you estimate it: the radio measures none).
+3. The **PTT** or the **menu key** sends it, once, at the start of your next slot: after a station's message, its slot's
+   opposite. The seconds to it are shown. **Back** or the **PTT** gives it up, also while it goes.
+
+The transmission takes 13 s and reception stops for it; the messages heard are kept. Nothing is sent by itself: each
+message is your choice. The power is fixed, about 1 W on 2 m and 2 W on 70 cm, and does not follow the power setting.
+Check that your licence allows it and that the frequency is free.
 
 ### Weather Radio
 

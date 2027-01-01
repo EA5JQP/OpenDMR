@@ -45,6 +45,7 @@
 typedef struct {
     ft8_message_t message;
     uint32_t utc; // its slot's start (datetime_now()'s seconds), 0: the clock not set
+    uint32_t ms;  // and as systime_get_ms()'s, for a reply's slot
 } ft8_entry_t;
 
 typedef struct {
@@ -57,6 +58,7 @@ typedef struct {
     int count;            // messages of the last slot decoded
     uint32_t heard;       // messages since the receiver's start
     ft8_slot_info_t slot; // where the slots are
+    uint32_t slot_ms;     // one slot's start, systime_get_ms()'s; 0: none yet
 } ft8_radio_state_t;
 
 extern const ssb_radio_sink_t ft8_radio_sink;
@@ -64,6 +66,10 @@ extern volatile bool ft8_radio_no_gps; // over the cable, for testing: the GPS's
 
 bool ft8_radio_running(void);
 void ft8_radio_sync(void); // a slot starts now
+bool ft8_radio_busy(void); // a slot is being decoded
+// A transmission on the FT8 channel: the receiver stops and starts again, the messages and the slots kept. The caller
+// keeps the overlay claimed meanwhile
+void ft8_radio_hold(bool on);
 void ft8_radio_state(ft8_radio_state_t *state);
 // The i-th message kept, 0 the newest slot's first (its strongest); false: no more, or not running
 bool ft8_radio_message(int i, ft8_entry_t *entry);

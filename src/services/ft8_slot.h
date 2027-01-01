@@ -65,6 +65,8 @@ typedef struct {
 
 void ft8_slot_reset(void);        // a new stream: sample 0
 void ft8_slot_sync(uint64_t fed); // a slot starts now, at this sample
+// A new stream after a pause (a transmission): what was sample gone is now sample 0, the slots stay where they were
+void ft8_slot_resume(uint64_t gone);
 // After each feed of the decoder: fed samples so far, blocks ft8_demod_blocks(), the GPS's time (gps: FT8_TIME_GPS,
 // FT8_TIME_GPS_NOFIX or FT8_TIME_NONE without it; utc_ms). true: *slot's blocks are all in, decode it
 bool ft8_slot_next(uint64_t fed, uint32_t blocks, ft8_time_t gps, uint64_t utc_ms, ft8_slot_t *slot);

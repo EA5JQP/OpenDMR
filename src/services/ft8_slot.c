@@ -52,7 +52,7 @@
 static const int16_t AROUND[PLACES] = {0, STEP_MS, 0, -STEP_MS, 0, 2 * STEP_MS, 0, -2 * STEP_MS};
 
 static ft8_slot_info_t state;
-static uint64_t synced_at; // the sample of the key's slot start
+static int64_t synced_at; // the sample of the key's slot start (before 0 after a resume)
 static bool synced;
 static int misses;
 static int anchor_ms;      // the trim the search is around: 0, or what last decoded
@@ -91,8 +91,16 @@ void ft8_slot_reset(void)
 void ft8_slot_sync(uint64_t fed)
 {
     synced = true;
-    synced_at = fed;
+    synced_at = (int64_t)fed;
     restart(FT8_TIME_SYNC);
+}
+
+void ft8_slot_resume(uint64_t gone)
+{
+    synced_at = (synced_at - (int64_t)gone) % SLOT_SAMPLES;
+    last_start = INT64_MIN / 2;
+    pending = false;
+    moved();
 }
 
 bool ft8_slot_next(uint64_t fed, uint32_t blocks, ft8_time_t gps, uint64_t utc_ms, ft8_slot_t *slot)
@@ -108,7 +116,7 @@ bool ft8_slot_next(uint64_t fed, uint32_t blocks, ft8_time_t gps, uint64_t utc_m
     }
 
     bool clock = (time == FT8_TIME_GPS) || (time == FT8_TIME_GPS_NOFIX);
-    int64_t into = clock ? (int64_t)(utc_ms % SLOT_MS) * 8 : (int64_t)((fed - synced_at) % SLOT_SAMPLES);
+    int64_t into = clock ? (int64_t)(utc_ms % SLOT_MS) * 8 : ((int64_t)fed - synced_at) % SLOT_SAMPLES;
 
     into = (into - (int64_t)state.trim_ms * 8) % SLOT_SAMPLES;
     if (into < 0) {

@@ -59,6 +59,9 @@
 #include "dstar_radio.h"
 #include "ssb_tx.h"
 #include "ssb_radio.h"
+#include "ft8_radio.h"
+#include "ft8_tx.h"
+#include "vocoder.h"
 #include "dmr_compat.h"
 #include "extra_options.h"
 #include "aprs.h"
@@ -566,6 +569,68 @@ static bool ssb_can_start(void)
 }
 
 static const tx_backend_t TX_SSB = {ssb_can_start, tx_ssb_start, tx_ssb_stop, never, nothing};
+// FT8 (the FT8 page's channel, CODEPLUG_FT8): the message of radio_ft8_tx(), while SSB TX is on. The receiver
+// stops as for SSB; its messages, and the overlay it keeps them in, are held for its return
+static uint8_t ft8_tones[FT8_TX_SYMBOLS];
+static volatile bool ft8_ready;
+static bool ft8_claimed;
+
+void radio_ft8_tx(const uint8_t *tones)
+{
+    ft8_ready = false;
+    if (tones) {
+        memcpy(ft8_tones, tones, sizeof(ft8_tones));
+        ft8_ready = true;
+    }
+}
+
+static bool ft8_can_start(void)
+{
+    return (ssb_tx_enabled != 0) && ft8_ready;
+}
+
+static void tx_ft8_start(void)
+{
+    ssb_tx_test_t test = {.tone1_hz = FT8_TX_BASE_HZ, .peak = FT8_TX_PEAK, .ft8 = ft8_tones};
+
+    if (rs.ssbs_running) {
+        ft8_radio_hold(true);
+        ssb_radio_stop();
+        overlay_claim(OVERLAY_FT8); // nothing loaded over the messages meanwhile
+        ft8_claimed = true;
+        rs.ssbs_running = false;
+        if (rs.dmr_running) {
+            dmr_leave();
+            rs.dmr_running = false;
+        }
+        trx_set_fm(factory_cal_analog_rx_volume());
+    }
+    trx_set_demod(TRX_DEMOD_FM);
+    radio_tx_quiet(); // no FM carrier before the message, nor after
+    transmit_on();
+    (void)radio_ssb_test(&test);
+    ft8_ready = false;
+}
+
+static void tx_ft8_stop(void)
+{
+    static codeplug_channel_t channel; // not on the radio task's stack
+
+    transmit_off();
+    trx_set_demod(TRX_DEMOD_SSB);
+    if (ft8_claimed) {
+        overlay_release(); // the receiver claims it again
+        ft8_claimed = false;
+    }
+    if (ssb_radio_wanted(rs.channel.mode) && (rs.channel.not_in_codeplug_flag & CODEPLUG_FT8)) {
+        memcpy(&channel, &rs.channel, sizeof(channel));
+        tune_channel(&channel, true);
+    } else {
+        ft8_radio_hold(false);
+    }
+}
+
+static const tx_backend_t TX_FT8 = {ft8_can_start, tx_ft8_start, tx_ft8_stop, never, nothing};
 static const tx_backend_t TX_DMR = {always, tx_dmr_start, tx_dmr_stop, dmr_is_transmitting, tx_dmr_finished};
 static const tx_backend_t TX_P25 = {always, tx_p25_start, tx_p25_stop, p25_radio_transmitting, tx_digital_finished};
 static const tx_backend_t TX_NXDN = {always, tx_nxdn_start, tx_nxdn_stop, nxdn_radio_transmitting, tx_digital_finished};
@@ -607,6 +672,7 @@ const tx_backend_t *tx_backend_of(const codeplug_channel_t *c, bool valid)
         case CODEPLUG_MODE_YSF: return &TX_YSF;
         case CODEPLUG_MODE_DSTAR: return &TX_DSTAR;
         case CODEPLUG_MODE_USB:
+            return (c->not_in_codeplug_flag & CODEPLUG_FT8) ? &TX_FT8 : &TX_SSB;
         case CODEPLUG_MODE_LSB: return &TX_SSB;
         default: return &TX_FM; // FM; AM too, its can_start() refuses it
     }

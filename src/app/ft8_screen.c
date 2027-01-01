@@ -34,11 +34,17 @@
  * UP / DOWN select, LEFT / RIGHT and the knob change between the 2 m and 70 cm FT8 frequencies (the digits type
  * another), the left key: a slot starts now (for without a GPS, pressed at second 00, 15, 30 or 45).
  *
- * The receiver runs while the page is open (ft8_radio.h, by the channel's CODEPLUG_FT8): USB, receive only, its RAM
- * the vocoder's overlay.
+ * The receiver runs while the page is open (ft8_radio.h, by the channel's CODEPLUG_FT8): USB, its RAM the vocoder's
+ * overlay.
+ *
+ * Transmitting, only while Radio options' SSB TX is on: the PTT shows the messages to answer the selected one with
+ * (ft8_msg.h; LEFT / RIGHT and the knob set the report), the PTT or the left key chooses one, and it goes once, in
+ * the next slot that is ours (the one after theirs, then every other). The PTT or back gives it up. Our callsign is
+ * the radio name, our locator the radio's position's (the GPS's or the one typed).
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "util.h"
@@ -52,6 +58,12 @@
 #include "radio.h"
 #include "sound.h"
 #include "ft8_radio.h"
+#include "ft8_msg.h"
+#include "ft8_tx.h"
+#include "ssb_tx.h"
+#include "position.h"
+#include "systime.h"
+#include "lock_screen.h"
 #include "ft8_screen.h"
 
 #define POLL_MS  250
@@ -64,6 +76,17 @@
 #define RX_ONLY  0x04 // codeplug_channel_t flag4
 #define NO_ECO   0x20 // libre_dmr_flag1
 
+// A transmission (ms)
+#define ARMED_POLL_MS 20
+#define START_MS      450   // keyed so far into the slot: the message starts 0.5 s into it
+#define DECODE_MS     1000  // ... or so much later, waiting for the last slot's decode (the receiver stops)
+#define LATE_MS       1500  // past this the slot is missed: the next one
+#define SENDING_MS    12800 // the PTT released
+#define REFUSED_MS    600   // not on the air by then: the radio refused
+#define NOTICE_MS     3000
+#define REPORT_MIN    (-24)
+#define REPORT_MAX    20
+
 static const uint32_t usual[] = {14417400, 43217400}; // 10 Hz
 #define USUAL ((int)(sizeof(usual) / sizeof(usual[0])))
 
@@ -74,6 +97,28 @@ static bool running;
 static int16_t dbm;
 static int first;
 
+static enum {
+    TX_IDLE,
+    TX_PICK,
+    TX_ARMED,
+    TX_SENDING
+} tx_state;
+static struct {
+    ft8_msg_kind_t kinds[FT8_MSG_KINDS]; // offered
+    int count;
+    int at;
+    int report;
+    char mine[FT8_CALL];
+    char grid[7];
+    char theirs[FT8_CALL]; // "": a CQ only
+    bool reply;            // their_ms holds: our slots are the other ones from theirs
+    uint32_t their_ms;
+    uint32_t at_ms; // ARMED: the slot's start; SENDING: when keyed
+    char message[FT8_TEXT];
+} tx;
+static text_id_t notice;
+static uint32_t notice_at; // 0: none
+
 static void tune(uint32_t frequency)
 {
     memset(&channel, 0, sizeof(channel));
@@ -83,7 +128,7 @@ static void tune(uint32_t frequency)
     channel.tx_freq = frequency;
     channel.rx_tone = CODEPLUG_CSS_NONE;
     channel.tx_tone = CODEPLUG_CSS_NONE;
-    channel.flag4 = RX_ONLY;
+    channel.flag4 = ssb_tx_enabled ? 0 : RX_ONLY;
     channel.libre_dmr_flag1 = NO_ECO;
     channel.not_in_codeplug_flag = 0x01 | CODEPLUG_FT8;
 }
@@ -135,6 +180,218 @@ static void clamp(int32_t *selected)
     first = MAX(first, 0);
 }
 
+static void say(text_id_t id)
+{
+    notice = id;
+    notice_at = systime_get_ms() | 1u;
+    ui_key_beep(SOUND_ERROR);
+}
+
+// the radio name's first word, our locator from our own position ("" without one); false: no callsign there
+static bool station(void)
+{
+    char name[9];
+    size_t n = 0;
+    int32_t latitude, longitude;
+
+    codeplug_get_radio_name(name);
+    for (; (n < (sizeof(name) - 1)) && (name[n] != '\0') && (name[n] != ' '); n++) {
+        tx.mine[n] = ((name[n] >= 'a') && (name[n] <= 'z')) ? (char)(name[n] - 'a' + 'A') : name[n];
+    }
+    tx.mine[n] = '\0';
+    tx.grid[0] = '\0';
+    if (position_own(&latitude, &longitude)) {
+        position_locator(tx.grid, latitude, longitude);
+        tx.grid[4] = '\0';
+    }
+    return ft8_msg_is_call(tx.mine);
+}
+
+static bool composed(int i, char out[FT8_TEXT])
+{
+    return ft8_msg_compose(tx.kinds[i], tx.mine, tx.grid, tx.theirs, tx.report, out);
+}
+
+// The PTT: the messages that answer the selected one (or a CQ), the one that usually follows it selected
+static void pick(int selected)
+{
+    char out[FT8_TEXT];
+    ft8_msg_kind_t usually = FT8_MSG_CQ;
+
+    if (lock_screen_refuses_tx()) {
+        return;
+    }
+    if (!ssb_tx_enabled) {
+        say(TEXT_FT8_NO_SSB_TX);
+        return;
+    }
+    if (!station()) {
+        say(TEXT_FT8_NO_CALL);
+        return;
+    }
+    if (radio_tx_check() != RADIO_TX_OK) {
+        say(TEXT_FT8_REFUSED);
+        return;
+    }
+    // the slots are known by a time, a key, or something decoded
+    if ((state.slot_ms == 0) || (!state.slot.locked && (state.slot.time == FT8_TIME_NONE))) {
+        say(TEXT_FT8_NO_SLOT);
+        return;
+    }
+    tx.theirs[0] = '\0';
+    tx.reply = false;
+    if ((kept() > 0) && ft8_radio_message(selected, &entry_shown) &&
+        ft8_msg_sender(entry_shown.message.text, tx.theirs)) {
+        if (strcmp(tx.theirs, tx.mine) == 0) {
+            tx.theirs[0] = '\0';
+        } else {
+            tx.reply = true;
+            tx.their_ms = entry_shown.ms;
+            usually = ft8_msg_answer(entry_shown.message.text, tx.mine);
+        }
+    }
+    tx.report = -10;
+    tx.count = 0;
+    tx.at = 0;
+    for (int k = 0; k < FT8_MSG_KINDS; k++) {
+        tx.kinds[tx.count] = (ft8_msg_kind_t)k;
+        if (composed(tx.count, out)) {
+            if (k == (int)usually) {
+                tx.at = tx.count;
+            }
+            tx.count++;
+        }
+    }
+    if (tx.count == 0) {
+        say(TEXT_FT8_NO_CALL);
+        return;
+    }
+    tx_state = TX_PICK;
+}
+
+// The next start that is ours, from now: any slot for a CQ, for a reply the other ones from theirs
+static void next_slot(void)
+{
+    uint32_t now = systime_get_ms();
+    int32_t since = (int32_t)(now - state.slot_ms);
+    int32_t k = (since / 15000) - 2;
+
+    for (;; k++) {
+        uint32_t at = state.slot_ms + (uint32_t)(k * 15000);
+
+        if ((int32_t)(at + LATE_MS / 2 - now) < 0) {
+            continue;
+        }
+        if (tx.reply) {
+            int32_t apart = (int32_t)(at - tx.their_ms);
+            int32_t slots = (apart + ((apart < 0) ? -7500 : 7500)) / 15000;
+
+            if ((slots & 1) == 0) {
+                continue;
+            }
+        }
+        tx.at_ms = at;
+        return;
+    }
+}
+
+static void arm(void)
+{
+    if (!composed(tx.at, tx.message)) {
+        tx_state = TX_IDLE;
+        return;
+    }
+    next_slot();
+    tx_state = TX_ARMED;
+    ui_timer_start(ARMED_POLL_MS);
+}
+
+static void give_up(void)
+{
+    if (tx_state == TX_SENDING) {
+        radio_transmit(false);
+        radio_ft8_tx(NULL); // refused, say: not for a later keying
+    }
+    tx_state = TX_IDLE;
+}
+
+// The timer while a transmission waits or goes; true: the screen to be drawn again
+static bool transmission(void)
+{
+    static uint8_t tones[FT8_TX_SYMBOLS];
+    uint32_t now = systime_get_ms();
+    int32_t in = (int32_t)(now - tx.at_ms);
+
+    if (tx_state == TX_SENDING) {
+        if ((in >= SENDING_MS) || ((in >= REFUSED_MS) && !radio_is_transmitting())) {
+            if (in < SENDING_MS) {
+                say(TEXT_FT8_REFUSED);
+            }
+            give_up();
+            return true;
+        }
+        return false;
+    }
+    if ((tx_state != TX_ARMED) || (in < START_MS) || (ft8_radio_busy() && (in < DECODE_MS))) {
+        return false;
+    }
+    if (in >= LATE_MS) {
+        next_slot();
+        return true;
+    }
+    if (!ssb_tx_enabled || (radio_tx_check() != RADIO_TX_OK) || !ft8_tx_encode(tx.message, tones)) {
+        say(TEXT_FT8_REFUSED);
+        tx_state = TX_IDLE;
+        return true;
+    }
+    radio_ft8_tx(tones);
+    radio_transmit(true);
+    tx.at_ms = now;
+    tx_state = TX_SENDING;
+    return true;
+}
+
+// The keys while a message is chosen, waits or goes
+static bool tx_keys(const ui_event_t *ev)
+{
+    bool press = (ev->type == UI_EVENT_KEY_PRESS);
+    bool step = press || (ev->type == UI_EVENT_KEY_REPEAT);
+    int report = 0;
+
+    if (ev->key == UI_KEY_RED) { // back as everywhere: let go, and held to the home screen (leave() gives up)
+        if ((ev->type == UI_EVENT_KEY_RELEASE) && !ev->long_press) {
+            give_up();
+            return true;
+        }
+        if (ev->type == UI_EVENT_KEY_LONG) {
+            list_handle_back(ev);
+        }
+        return false;
+    }
+    if (tx_state != TX_PICK) {
+        if (press && (ev->key == UI_KEY_PTT)) {
+            give_up();
+            return true;
+        }
+        return false;
+    }
+    if (press && ((ev->key == UI_KEY_PTT) || (ev->key == UI_KEY_GREEN))) {
+        arm();
+        return true;
+    }
+    if (step && ((ev->key == UI_KEY_UP) || (ev->key == UI_KEY_DOWN))) {
+        tx.at = CLAMP(tx.at + ((ev->key == UI_KEY_DOWN) ? 1 : -1), 0, tx.count - 1);
+        return true;
+    }
+    if (ev->type == UI_EVENT_ROTARY) {
+        report = ev->steps;
+    } else if (step && ((ev->key == UI_KEY_LEFT) || (ev->key == UI_KEY_RIGHT))) {
+        report = (ev->key == UI_KEY_RIGHT) ? 1 : -1;
+    }
+    tx.report = CLAMP(tx.report + report, REPORT_MIN, REPORT_MAX);
+    return report != 0;
+}
+
 // true: something shown changed; the selection stays on its message as others come, the top one stays the top one
 static bool poll(int32_t *selected)
 {
@@ -160,14 +417,15 @@ static bool poll(int32_t *selected)
 static void enter(void *arg)
 {
     (void)arg;
-    if (channel.rx_freq == 0) {
-        tune(usual[0]);
-    }
+    tune((channel.rx_freq == 0) ? usual[0] : channel.rx_freq); // receive only unless SSB TX is on now
+    tx_state = TX_IDLE;
+    notice_at = 0;
     ui_timer_start(POLL_MS);
 }
 
 static void leave(void)
 {
+    give_up(); // the page left or covered: nothing goes
     ui_timer_stop();
 }
 
@@ -178,10 +436,23 @@ static bool handle(const ui_event_t *ev)
     bool step = press || (ev->type == UI_EVENT_KEY_REPEAT);
 
     if (ev->type == UI_EVENT_TIMER) {
-        bool changed = poll(selected);
+        bool changed = transmission();
 
-        ui_timer_start(POLL_MS);
+        changed = poll(selected) || changed;
+        if (notice_at && ((systime_get_ms() - notice_at) >= NOTICE_MS)) {
+            notice_at = 0;
+            changed = true;
+        }
+        changed = changed || (tx_state == TX_ARMED) || (tx_state == TX_SENDING); // the seconds
+        ui_timer_start((tx_state == TX_ARMED) ? ARMED_POLL_MS : POLL_MS);
         return changed;
+    }
+    if (tx_state != TX_IDLE) {
+        return tx_keys(ev);
+    }
+    if (press && (ev->key == UI_KEY_PTT)) {
+        pick((int)*selected);
+        return true;
     }
     if (ev->type == UI_EVENT_ROTARY) {
         step_frequency(ev->steps);
@@ -261,6 +532,43 @@ static void draw_detail(void)
     draw_text(WIDGET_SAFE, DETAIL_Y, line, &font_roboto14, FONT_ALIGN_LEFT, THEME_COLOUR_TEXT_LABEL);
 }
 
+// Over the list while one is chosen
+static void draw_choices(void)
+{
+    char out[FT8_TEXT];
+
+    for (int i = 0; i < tx.count; i++) {
+        int32_t y = ROWS_Y + 1 + (i * PITCH);
+
+        if (i == tx.at) {
+            draw_fill_rect(0, y, FB_WIDTH, PITCH, THEME_COLOUR_ACCENT);
+        }
+        if (composed(i, out)) {
+            draw_text_fitted(WIDGET_SAFE, y + 2, out, &font_roboto17, FB_WIDTH - (2 * WIDGET_SAFE), THEME_COLOUR_TEXT);
+        }
+    }
+}
+
+// In the detail's place: what waits or goes, or why not
+static void draw_tx_line(void)
+{
+    char line[64];
+    int32_t in = (int32_t)(systime_get_ms() - tx.at_ms);
+
+    if (tx_state == TX_PICK) {
+        snprintf(line, sizeof(line), "%s %+d", text(TEXT_FT8_REPORT), tx.report);
+    } else if (tx_state == TX_ARMED) {
+        snprintf(line, sizeof(line), "%s %s  %ld s", text(TEXT_FT8_NEXT), tx.message,
+                 (long)((in < START_MS) ? ((START_MS + 999 - in) / 1000) : 0));
+    } else if (tx_state == TX_SENDING) {
+        snprintf(line, sizeof(line), "%s %s", text(TEXT_FT8_SENDING), tx.message);
+    } else {
+        snprintf(line, sizeof(line), "%s", text(notice));
+    }
+    draw_text_fitted(WIDGET_SAFE, DETAIL_Y, line, &font_roboto14, FB_WIDTH - (2 * WIDGET_SAFE),
+                     (tx_state == TX_PICK) ? THEME_COLOUR_TEXT_LABEL : THEME_COLOUR_TX);
+}
+
 static void draw(void)
 {
     char line[16];
@@ -272,6 +580,16 @@ static void draw(void)
     bars_draw_title(text(TEXT_FT8), (count > 0) ? line : NULL);
     draw_head();
     separator_draw(0, ROWS_Y - 1, FB_WIDTH);
+    if (tx_state == TX_PICK) {
+        bars_hint_t choose = {BARS_KEY_MENU, text(TEXT_FT8_SEND), 0};
+        bars_hint_t set = {BARS_KEY_ARROWS_KNOB, text(TEXT_FT8_REPORT), BARS_ARROW_LEFT | BARS_ARROW_RIGHT};
+        bars_hint_t no = {BARS_KEY_BACK, text(TEXT_UI_BACK), 0};
+
+        draw_choices();
+        draw_tx_line();
+        bars_draw_hints(&choose, &set, &no);
+        return;
+    }
     if (count == 0) {
         draw_text(WIDGET_SAFE, ROWS_Y + 12, text(TEXT_FT8_WAITING), &font_roboto17, FONT_ALIGN_LEFT,
                   THEME_COLOUR_TEXT_DIM);
@@ -294,8 +612,16 @@ static void draw(void)
                          (!on && (strncmp(entry_shown.message.text, "CQ ", 3) == 0)) ? THEME_COLOUR_RX
                                                                                      : THEME_COLOUR_TEXT);
     }
-    if ((count > 0) && ft8_radio_message(selected, &entry_shown)) {
+    if ((tx_state != TX_IDLE) || notice_at) {
+        draw_tx_line();
+    } else if ((count > 0) && ft8_radio_message(selected, &entry_shown)) {
         draw_detail();
+    }
+    if (tx_state != TX_IDLE) {
+        bars_hint_t stop = {BARS_KEY_BACK, text(TEXT_FT8_STOP), 0};
+
+        bars_draw_hints(NULL, NULL, &stop);
+        return;
     }
 
     bars_hint_t left = {BARS_KEY_MENU, text(TEXT_FT8_SYNC), 0};

@@ -44,6 +44,9 @@
 #define FT8_TX_TONE    3355444                          // 6.25 Hz as a phase step a sample, 2^32 a turn
 #define FT8_TX_EDGE    256                              // samples either side of a symbol's start the tone changes in
 #define FT8_TX_RAMP    160                              // samples of the start and the end
+// Tone 0 asked for 1500 Hz on the air: the FM path gives 0.98 of it there (one DM-32, 144 and 432 MHz)
+#define FT8_TX_BASE_HZ 1530
+#define FT8_TX_PEAK    16384 // the envelope's peak, Q15 of the PA curve's top (ssb_tx.c): about 1 W at 144, 2 W at 432
 
 // the message's tones; false: not a message FT8 can carry
 bool ft8_tx_encode(const char *text, uint8_t tones[FT8_TX_SYMBOLS]);

@@ -43,14 +43,21 @@
 
 #define FT8_BSS     __attribute__((section(".ft8_bss"))) // the overlay RAM (ckcpu.ld .ft8_rx), zeroed by start()
 #define STACK_WORDS 512                                  // 2 KB; 556 bytes used by a decode (measured)
+#define FT8_KEEP    __attribute__((section(".ft8_keep"))) // the overlay's part kept through a transmission
+#define KEPT_MARK   0x46543821u                           // the kept part is this receiver's
 
-extern uint8_t __ft8_ram_start[], __ft8_ram_end[];
+extern uint8_t __ft8_ram_start[], __ft8_ram_kept_end[], __ft8_ram_end[];
 
 volatile bool ft8_radio_no_gps;
 
 static StackType_t stack[STACK_WORDS] FT8_BSS;
 static ft8_message_t decoding[FT8_RADIO_MESSAGES] FT8_BSS;
-static ft8_entry_t kept[FT8_RADIO_HISTORY] FT8_BSS; // a ring, the next one at heard
+static ft8_entry_t kept[FT8_RADIO_HISTORY] FT8_KEEP; // a ring, the next one at heard
+static uint32_t mark FT8_KEEP;
+static volatile bool held; // stopped for a transmission (ft8_radio_hold())
+static uint32_t stopped_ms;
+static volatile bool decoding_now;
+static volatile uint32_t taken_ms_at; // ... and its start, systime_get_ms()'s
 static StaticTask_t tcb;
 static TaskHandle_t task;
 static ft8_radio_state_t st;
@@ -97,10 +104,12 @@ static void decode_task(void *arg)
 
                 e->message = decoding[i];
                 e->utc = utc;
+                e->ms = taken_ms_at;
             }
             st.count = n;
             st.slots++;
         }
+        decoding_now = false;
         (void)xTaskResumeAll();
     }
 }
@@ -111,19 +120,28 @@ static void stop(void)
     if (task) {
         vTaskDelete(task);
         task = NULL;
+        stopped_ms = systime_get_ms();
     }
+    decoding_now = false;
     (void)xTaskResumeAll();
 }
 
 static void start(void)
 {
     stop();
-    memset(__ft8_ram_start, 0, (size_t)(__ft8_ram_end - __ft8_ram_start));
-    memset(&st, 0, sizeof(st));
+    if (held && (mark == KEPT_MARK)) { // after a transmission
+        memset(__ft8_ram_kept_end, 0, (size_t)(__ft8_ram_end - __ft8_ram_kept_end));
+        ft8_slot_resume(fed + (uint64_t)(systime_get_ms() - stopped_ms) * 8u);
+    } else {
+        memset(__ft8_ram_start, 0, (size_t)(__ft8_ram_end - __ft8_ram_start));
+        memset(&st, 0, sizeof(st));
+        ft8_slot_reset();
+        mark = KEPT_MARK;
+    }
+    held = false;
     ft8_demod_start();
     fed = 0;
     sync_asked = false;
-    ft8_slot_reset();
     task = xTaskCreateStatic(decode_task, "ft8", STACK_WORDS, NULL, tskIDLE_PRIORITY + 1, stack, &tcb);
 }
 
@@ -152,6 +170,12 @@ static void samples(const int16_t *pcm, int n)
     if (due) {
         taken_ms = slot.offset_ms;
         taken_phase = slot.phase;
+        uint32_t ago = (uint32_t)((fed - (uint64_t)slot.first * 1280u) / 8u); // the first block, 1280 samples each
+        uint32_t start_ms = systime_get_ms() - ago - (uint32_t)(int32_t)slot.offset_ms;
+
+        taken_ms_at = start_ms;
+        st.slot_ms = (start_ms != 0) ? start_ms : 1u;
+        decoding_now = true;
         st.asked++;
         (void)xTaskNotify(task, slot.first, eSetValueWithOverwrite); // still busy: the newest one next
     }
@@ -164,10 +188,20 @@ const ssb_radio_sink_t ft8_radio_sink = {
     .stop = stop,
 };
 
-// the overlay is the decoder's only while its task exists
+// the overlay is the decoder's while its task exists, and through a transmission
 bool ft8_radio_running(void)
 {
-    return task != NULL;
+    return (task != NULL) || held;
+}
+
+bool ft8_radio_busy(void)
+{
+    return decoding_now;
+}
+
+void ft8_radio_hold(bool on)
+{
+    held = on;
 }
 
 void ft8_radio_sync(void)
@@ -188,7 +222,7 @@ bool ft8_radio_message(int i, ft8_entry_t *entry)
     bool ok;
 
     vTaskSuspendAll(); // the radio task may stop the receiver, whose RAM is then another's
-    ok = (task != NULL) && (i >= 0) && ((uint32_t)i < MIN(st.heard, (uint32_t)FT8_RADIO_HISTORY));
+    ok = ((task != NULL) || held) && (i >= 0) && ((uint32_t)i < MIN(st.heard, (uint32_t)FT8_RADIO_HISTORY));
     if (ok) {
         memcpy(entry, &kept[(st.heard - 1u - (uint32_t)i) % FT8_RADIO_HISTORY], sizeof(*entry));
     }

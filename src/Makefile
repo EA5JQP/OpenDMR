@@ -176,7 +176,7 @@ $(BUILD)/p25/%.o: $(P25CORE)/%.c
 
 $(BUILD)/ft8lib/%.o: $(FT8LIB)/ft8/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -DHAVE_STPCPY -Wno-format -c -o $@ $<
+	$(CC) $(CFLAGS) -DHAVE_STPCPY -Wno-format '-DLOG_PRINTF(...)=((void)0)' -c -o $@ $<
 
 # The screens, menus and UI framework for size: they run per frame, key press, cable command or event posted by another
 # task (ui_post()), never per sample; the receivers, vocoders, drivers and drawing primitives keep -O2. Real-time code

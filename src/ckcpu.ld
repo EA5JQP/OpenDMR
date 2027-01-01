@@ -226,6 +226,9 @@ SECTIONS
 	   receiver (.ssb_rx) runs beside it */
 	.ft8_rx ADDR(.vocoder_overlay) (NOLOAD) : {
 		__ft8_ram_start = . ;
+		*(.ft8_keep*) /* the messages heard: kept through a transmission (ft8_radio.c) */
+		. = ALIGN(0x4) ;
+		__ft8_ram_kept_end = . ;
 		*(.ft8_bss*)
 		. = ALIGN(0x4) ;
 		__ft8_ram_end = . ;
