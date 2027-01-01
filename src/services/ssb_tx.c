@@ -162,6 +162,7 @@ static struct {
     bool wave;
     bool ft8;
     uint32_t ft8_at; // its sample
+    int32_t ft8_floor; // its envelope's least, Q15 of the peak
     uint8_t ft8_tones[FT8_TX_SYMBOLS];
     uint8_t wave_a_at;
     uint8_t wave_b_at;
@@ -383,6 +384,9 @@ static int16_t RAM_CODE next_sample(uint16_t *drive)
         int32_t envelope = ft8_tx_envelope(s.ft8_at);
 
         if (s.ft8_at < FT8_TX_SAMPLES) {
+            if (envelope < s.ft8_floor) {
+                envelope = s.ft8_floor;
+            }
             s.phase1 += s.step1 + ft8_tx_step(s.ft8_tones, s.ft8_at);
             s.ft8_at++;
         }
@@ -538,6 +542,12 @@ bool ssb_tx_start(const ssb_tx_test_t *test)
     s.wave = test->wave;
     s.ft8 = (test->ft8 != NULL);
     s.ft8_at = 0;
+    s.ft8_floor = 0;
+    if (test->ft8_floor && test->peak) {
+        uint32_t floor = ((uint32_t)test->ft8_floor << 15) / test->peak;
+
+        s.ft8_floor = (int32_t)((floor > 32767) ? 32767 : floor);
+    }
     for (int i = 0; s.ft8 && (i < FT8_TX_SYMBOLS); i++) {
         s.ft8_tones[i] = test->ft8[i];
     }

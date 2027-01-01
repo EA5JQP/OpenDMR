@@ -5,7 +5,8 @@ or channel shown, which must be FM: use a dummy load, or an attenuator rated for
 tx_radio.py [--port /dev/ttyUSB0] [--peak 12] tone SECONDS      a steady carrier 1500 Hz above the dial
 tx_radio.py [--port /dev/ttyUSB0] [--peak 12] ft8 N [MESSAGE]   N FT8 messages, each at a UTC slot's start
 
---peak: the envelope's peak, % of the PA curve's top (12: about power 1). Ctrl-C releases the PTT."""
+--peak: the envelope's peak, % of the PA curve's top (50: about power 1 on 144). Keep 25 or more on 144: at 12 one
+DM-32's PA emitted spurs near 62, 82 and 206 MHz, -10 to -20 dB. Ctrl-C releases the PTT."""
 import argparse
 import os
 import sys
@@ -19,7 +20,7 @@ ap.add_argument('what', choices=['tone', 'ft8'])
 ap.add_argument('n', type=int)
 ap.add_argument('message', nargs='?', default='CQ TEST')
 ap.add_argument('--port', default='/dev/ttyUSB0')
-ap.add_argument('--peak', type=int, default=12)
+ap.add_argument('--peak', type=int, default=50)
 a = ap.parse_args()
 
 r = Radio(a.port)

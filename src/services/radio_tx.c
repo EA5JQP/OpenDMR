@@ -195,6 +195,10 @@ void transmit_off(void)
     post_signal();
 }
 
+// The VHF PA emits spurs (62, 82 and 206 MHz from 144, -10 dB) when barely driven (PA drive 1204; none from 1350
+// on; one DM-32): an FT8 transmission keeps its envelope at a quarter of the curve's top or above there
+#define VHF_PA_FLOOR 8192
+
 /* SSB test (cable "ssb tone", ssb_tx.h): an FM transmission goes on as SSB. The FD6818 modulated by the baseband
    (0x50 as for DMR, the mic switched to the baseband), no CTCSS, the baseband's FM path from its TX RAM; NULL: back
    to FM as it was (transmit_off() does it too). From the cable task: a test, the radio task idles while FM is sent */
@@ -222,6 +226,7 @@ bool radio_ssb_test(const struct ssb_tx_test *test)
     }
     ssb_tx_test_t run = *test;
     run.pa_pin = (rs.channel.tx_freq >= UHF_FROM) ? PIN_PA_UHF : PIN_PA_VHF;
+    run.ft8_floor = (rs.channel.tx_freq >= UHF_FROM) ? 0 : VHF_PA_FLOOR;
     trx_set_tx_tone(CODEPLUG_CSS_NONE);
     trx_tx_baseband(true);
     gpio_output(PIN_MIC_MUT, false);
