@@ -48,6 +48,7 @@
 // moved the envelope against the frequency by up to a sample, differently in each half
 #define TIMER_HZ    8000
 #define RATE_HZ     8000
+#define FLOOR_FADE  16     // samples of an FT8 transmission between off and its floor (ft8_floor)
 #define STEP_PER_HZ 536871 // 2^32 / RATE_HZ: a phase step of 1 Hz
 #define MAX_HZ_TOP  3900   // the limit's step stays an int32
 #define HALF        MODEM_FM_RAM_HALF
@@ -384,8 +385,15 @@ static int16_t RAM_CODE next_sample(uint16_t *drive)
         int32_t envelope = ft8_tx_envelope(s.ft8_at);
 
         if (s.ft8_at < FT8_TX_SAMPLES) {
-            if (envelope < s.ft8_floor) {
-                envelope = s.ft8_floor;
+            if (s.ft8_floor) { // between off and the floor in 2 ms, not in one step (its click)
+                uint32_t left = FT8_TX_SAMPLES - 1u - s.ft8_at;
+                uint32_t edge = (s.ft8_at < left) ? s.ft8_at : left;
+
+                if (edge < FLOOR_FADE) { // the start's raised cosine, ten times as fast
+                    envelope = (s.ft8_floor * ft8_tx_envelope(edge * (FT8_TX_RAMP / FLOOR_FADE))) >> 15;
+                } else if (envelope < s.ft8_floor) {
+                    envelope = s.ft8_floor;
+                }
             }
             s.phase1 += s.step1 + ft8_tx_step(s.ft8_tones, s.ft8_at);
             s.ft8_at++;

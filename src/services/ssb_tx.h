@@ -55,7 +55,7 @@ typedef struct ssb_tx_test {
     const uint8_t *ft8; // not NULL: an FT8 transmission of these FT8_TX_SYMBOLS tones (ft8_tx.h), tone 0 at
                         // tone1_hz; copied at the start, the PA off after it (cable "ft8 tx")
     uint16_t ft8_floor; // with ft8: the least envelope peak during it (as peak; the radio fills it in): the PA
-                        // goes straight there from off, and back, the ramps above it
+                        // fades there from off in 2 ms, and back, the ramps above it
 } ssb_tx_test_t;
 
 // The mic's complex FIR (300 - 2700 Hz, positive frequencies only, Q15, times 2; the receiver uses it too)
