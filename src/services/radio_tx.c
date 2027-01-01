@@ -618,16 +618,17 @@ static void tx_ft8_stop(void)
 
     transmit_off();
     trx_set_demod(TRX_DEMOD_SSB);
-    if (ft8_claimed) {
-        overlay_release(); // the receiver claims it again
-        ft8_claimed = false;
-    }
     if (ssb_radio_wanted(rs.channel.mode) && (rs.channel.not_in_codeplug_flag & CODEPLUG_FT8)) {
+        // still claimed: a codec call before the receiver claims it would load the codec over the messages
         memcpy(&channel, &rs.channel, sizeof(channel));
         tune_channel(&channel, true);
     } else {
+        if (ft8_claimed) {
+            overlay_release();
+        }
         ft8_radio_hold(false);
     }
+    ft8_claimed = false;
 }
 
 static const tx_backend_t TX_FT8 = {ft8_can_start, tx_ft8_start, tx_ft8_stop, never, nothing};
