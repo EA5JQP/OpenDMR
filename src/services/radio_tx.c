@@ -128,6 +128,17 @@ uint16_t pa_drive(uint32_t frequency)
 
 static volatile bool fm_sending; // the FM carrier on, or about to be (radio_fm_tx_silent())
 
+#define QUIET_KEY_MS 2000
+static volatile bool quiet_armed; // radio_tx_quiet(): the next keying, until quiet_until
+static volatile TickType_t quiet_until;
+static bool quiet; // this transmission: the PA's drive 0 but for the SSB test's (no FM carrier before or after it)
+
+void radio_tx_quiet(void)
+{
+    quiet_until = xTaskGetTickCount() + pdMS_TO_TICKS(QUIET_KEY_MS);
+    quiet_armed = true;
+}
+
 void transmit_on(void)
 {
     bool wide = is_wide();
@@ -149,7 +160,9 @@ void transmit_on(void)
     gpio_output(PIN_MIC_MUT, true); // the mic to the FD6818 (low: to the modem, DMR)
     trx_transmit(wide);
     gpio_output((tx >= UHF_FROM) ? PIN_PA_UHF : PIN_PA_VHF, true);
-    modem_pa_drive(pa_drive(tx));
+    quiet = quiet_armed && ((int32_t)(quiet_until - xTaskGetTickCount()) > 0);
+    quiet_armed = false;
+    modem_pa_drive(quiet ? 0 : pa_drive(tx));
     rs.is_transmitting = true;
     post_signal();
 }
@@ -175,6 +188,7 @@ void transmit_off(void)
     gpio_output(PIN_PA_UHF, false);
     leds_red(false);
     rs.is_transmitting = false;
+    quiet = false;
     receive_on();
     fm_sending = false;
     aprs_rx_update();
@@ -198,7 +212,7 @@ bool radio_ssb_test(const struct ssb_tx_test *test)
         trx_tx_baseband(false);
         gpio_output(PIN_MIC_MUT, true);
         trx_set_tx_tone(rs.channel.tx_tone);
-        if (rs.is_transmitting) {
+        if (rs.is_transmitting && !quiet) {
             modem_pa_drive(pa_drive(rs.channel.tx_freq));
         }
         return true;

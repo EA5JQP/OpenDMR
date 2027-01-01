@@ -39,6 +39,7 @@
 #include "dmr_compat.h"
 #include "ssb_tx.h"
 #include "ssb_radio.h"
+#include "ft8_tx.h"
 
 #define TIMER_BLOCK 3    // TIMER4 of the main firmware (C7000_DRV.h), vector 36: free
 #define IRQ_TIMER4  4
@@ -159,6 +160,9 @@ static struct {
     int32_t eq_lp;                   // the FM path's shelf as modelled (TX RAM units, Q4)
     bool mic;
     bool wave;
+    bool ft8;
+    uint32_t ft8_at; // its sample
+    uint8_t ft8_tones[FT8_TX_SYMBOLS];
     uint8_t wave_a_at;
     uint8_t wave_b_at;
     bool mic_primed;                 // three blocks waited for, the first dropped, then the samples (the jitter)
@@ -375,7 +379,17 @@ static int16_t RAM_CODE next_sample(uint16_t *drive)
         return 0;
     }
 
-    if (s.mic) {
+    if (s.ft8) {
+        int32_t envelope = ft8_tx_envelope(s.ft8_at);
+
+        if (s.ft8_at < FT8_TX_SAMPLES) {
+            s.phase1 += s.step1 + ft8_tx_step(s.ft8_tones, s.ft8_at);
+            s.ft8_at++;
+        }
+        cordic_rotate(s.phase1, &x, &y);
+        x = (x * envelope) >> 15;
+        y = (y * envelope) >> 15;
+    } else if (s.mic) {
         mic_analytic(&x, &y);
     } else {
         s.phase1 += s.step1;
@@ -522,6 +536,11 @@ bool ssb_tx_start(const ssb_tx_test_t *test)
     s.gated = false;
     s.mic = test->mic;
     s.wave = test->wave;
+    s.ft8 = (test->ft8 != NULL);
+    s.ft8_at = 0;
+    for (int i = 0; s.ft8 && (i < FT8_TX_SYMBOLS); i++) {
+        s.ft8_tones[i] = test->ft8[i];
+    }
     s.wave_a_at = 0;
     s.wave_b_at = 0;
     s.mic_primed = false;

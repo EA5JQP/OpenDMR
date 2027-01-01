@@ -86,6 +86,8 @@ r.mode('vfo')                         # the home screen in VFO mode ('channel'),
 | `ssb env LO HI HZ` | ok / `refused` | Test of the PA path, while transmitting FM: the frequency fixed, the PA drive a square wave between LO and HI (0 - 4095) at HZ |
 | `ssb wave usb\|lsb PEAK` | ok / `refused` | Test, while transmitting FM: two synthetic vowels (125 and 173.9 Hz) through the mic's path (FIR, AGC) as SSB, the envelope's peak PEAK % |
 | `ssb fm HZ AMP DRIVE` | ok / `refused` | Test of the FM path, while transmitting FM: the TX RAM a sine of AMP units at HZ plus 1000 and 1250 Hz at AMP / 4 (references), the PA drive fixed at DRIVE |
+| `ft8 key` | ok | Test: a `ptt on` within 2 s keys an FM channel with no carrier, so `ft8 tx` starts from nothing (and `ssb off` leaves nothing) |
+| `ft8 tx PEAK MESSAGE...` | ok / `refused` | Test, while transmitting FM: one FT8 message (12.64 s) as USB, tone 0 at 1500 Hz, the envelope's peak PEAK % of the PA curve's top; the PA off after it. error `message`: not one FT8 carries |
 | `ssb off` | ok | Back to FM (releasing the PTT does it too) |
 | `ft8 sync` | ok | An FT8 slot starts now; how FT8 goes: `state ft8` |
 | `ft8 gps on\|off` | ok | FT8's slots from the GPS's time, or not (testing) |

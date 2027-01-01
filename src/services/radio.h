@@ -80,6 +80,8 @@ typedef enum {
 radio_tx_check_t radio_tx_check(void); // can the channel given transmit (the transmit screen shows why not)
 // The PTT's level: transmitting while it is on, if the channel can (the radio checks it, and refuses otherwise)
 void radio_transmit(bool on);
+// Test (cable "ft8 key"): an FM PTT within 2 s keys with no carrier, for "ft8 tx" to start straight from nothing
+void radio_tx_quiet(void);
 struct ssb_tx_test;
 bool radio_ssb_test(const struct ssb_tx_test *test); // ssb_tx.h: an FM transmission goes on as SSB; NULL: back to FM
 // FM transmitting: the baseband's TX RAM modulates instead of the mic (sstv_tx.c); false: not transmitting FM

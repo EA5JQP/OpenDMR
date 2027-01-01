@@ -32,6 +32,7 @@
 #include <string.h>
 #include "acars_radio.h"
 #include "ft8_radio.h"
+#include "ft8_tx.h"
 #include "settings.h"
 #include "gps.h"
 #include "ssb_radio.h"
@@ -526,6 +527,43 @@ static void run_ssb_tone(cli_args_t *args, cli_out_t *out)
     reply_accepted(out, radio_ssb_test(&test));
 }
 
+// ft8 tx PEAK MESSAGE...: while transmitting FM, one FT8 transmission as USB, tone 0 at 1500 Hz, the envelope's peak
+// PEAK % of the PA curve's top; 12.64 s, the PA off after it until "ssb off" or the PTT's release
+static void run_ft8_tx(cli_args_t *args, cli_out_t *out)
+{
+    static uint8_t tones[FT8_TX_SYMBOLS];
+    char text[36] = "";
+    int32_t peak;
+
+    if (args->count < 2) {
+        cli_error(out, "args");
+        return;
+    }
+    if (!cli_number(out, args->word[0], 1, 100, &peak)) {
+        return;
+    }
+    for (int i = 1; i < args->count; i++) {
+        size_t at = strlen(text);
+
+        snprintf(&text[at], sizeof(text) - at, "%s%s", (i > 1) ? " " : "", args->word[i]);
+    }
+    if (!ft8_tx_encode(text, tones)) {
+        cli_error(out, "message");
+        return;
+    }
+    // 1530 asked for 1500 on the air: the FM path gives 0.98 of the frequency there (one DM-32, 144 and 432 MHz)
+    ssb_tx_test_t test = {.tone1_hz = 1530, .peak = (uint16_t)((peak * 32767) / 100), .ft8 = tones};
+    reply_accepted(out, radio_ssb_test(&test));
+}
+
+// ft8 key: a "ptt on" within 2 s keys without the FM carrier (nothing on the air until "ft8 tx" or "ssb ...")
+static void run_ft8_key(cli_args_t *args, cli_out_t *out)
+{
+    (void)args;
+    radio_tx_quiet();
+    cli_ok(out);
+}
+
 // ssb env LO HI HZ: the PA test, while transmitting FM: the frequency fixed, the PA drive a square wave between LO
 // and HI at HZ (the bias line's step response on a receiver)
 static void run_ssb_env(cli_args_t *args, cli_out_t *out)
@@ -710,6 +748,8 @@ static void run_sstv_uplink(cli_args_t *args, cli_out_t *out)
 
 const cli_command_t cli_radio_commands[] = {
     {"ft8 sync", "", run_ft8_sync},
+    {"ft8 key", "", run_ft8_key},
+    {"ft8 tx", "", run_ft8_tx},
     {"ft8 gps", "", run_ft8_gps},
     {"aprs beacon", "", run_aprs_beacon},
     {"aprs position", "", run_aprs_position},

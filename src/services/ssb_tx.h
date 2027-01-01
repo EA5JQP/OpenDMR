@@ -52,6 +52,8 @@ typedef struct ssb_tx_test {
     bool wave;         // with mic: two synthetic vowels (125 and 173.9 Hz) through the mic's path instead of the mic
     uint16_t fm_amp;   // not 0: the FM path test, the PA drive env_hi, the TX RAM a sine of fm_amp units at tone1_hz
                        // plus 1000 and 1250 Hz at a quarter of it (the references: a pure delay there)
+    const uint8_t *ft8; // not NULL: an FT8 transmission of these FT8_TX_SYMBOLS tones (ft8_tx.h), tone 0 at
+                        // tone1_hz; copied at the start, the PA off after it (cable "ft8 tx")
 } ssb_tx_test_t;
 
 // The mic's complex FIR (300 - 2700 Hz, positive frequencies only, Q15, times 2; the receiver uses it too)
