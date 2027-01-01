@@ -15,25 +15,31 @@
 #define SLOT  (15 * FS)
 #define BLOCK 1280 // samples
 #define SLOTS 8
-#define PER   6    // messages a slot
+#define PER   6 // messages a slot
 #define PI    3.14159265358979323846
 
 static int16_t stream[(SLOTS + 1) * SLOT];
 static size_t fed;
 static int failures;
 
-#define CHECK(x, ...)                 \
-    do {                              \
-        if (!(x)) {                   \
-            failures++;               \
-            printf("FAIL line %d: ", __LINE__); \
-            printf(__VA_ARGS__);      \
-            printf("\n");             \
-        }                             \
+#define CHECK(x, ...)                                                                                                  \
+    do {                                                                                                               \
+        if (!(x)) {                                                                                                    \
+            failures++;                                                                                                \
+            printf("FAIL line %d: ", __LINE__);                                                                        \
+            printf(__VA_ARGS__);                                                                                       \
+            printf("\n");                                                                                              \
+        }                                                                                                              \
     } while (0)
 
-static double uniform(void) { return (rand() + 1.0) / (RAND_MAX + 2.0); }
-static double gauss(void) { return sqrt(-2 * log(uniform())) * cos(2 * PI * uniform()); }
+static double uniform(void)
+{
+    return (rand() + 1.0) / (RAND_MAX + 2.0);
+}
+static double gauss(void)
+{
+    return sqrt(-2 * log(uniform())) * cos(2 * PI * uniform());
+}
 
 static void tones_of(const char *text, uint8_t *tones)
 {
@@ -44,10 +50,14 @@ static void tones_of(const char *text, uint8_t *tones)
         exit(1);
     }
     ftx_add_crc(msg.payload, a91);
-    for (int i = 0; i < 91; i++) bits[i] = (a91[i / 8] >> (7 - i % 8)) & 1;
+    for (int i = 0; i < 91; i++) {
+        bits[i] = (a91[i / 8] >> (7 - i % 8)) & 1;
+    }
     for (int m = 0; m < 83; m++) {
         int x = 0;
-        for (int i = 0; i < 91; i++) x ^= bits[i] & (kFTX_LDPC_generator[m][i / 8] >> (7 - i % 8));
+        for (int i = 0; i < 91; i++) {
+            x ^= bits[i] & (kFTX_LDPC_generator[m][i / 8] >> (7 - i % 8));
+        }
         bits[91 + m] = x & 1;
     }
     for (int k = 0, d = 0; k < 79; k++) {
@@ -82,7 +92,9 @@ static sent_t sent[SLOTS][PER];
 static void make_stream(void)
 {
     static double audio[(SLOTS + 1) * SLOT];
-    for (size_t i = 0; i < sizeof(audio) / sizeof(audio[0]); i++) audio[i] = gauss();
+    for (size_t i = 0; i < sizeof(audio) / sizeof(audio[0]); i++) {
+        audio[i] = gauss();
+    }
     for (int s = 0; s < SLOTS; s++) {
         for (int i = 0; i < PER; i++) {
             sent_t *w = &sent[s][i];
@@ -92,7 +104,9 @@ static void make_stream(void)
             add(audio + s * SLOT, w->text, w->start, w->hz, -10);
         }
     }
-    for (size_t i = 0; i < sizeof(stream) / sizeof(stream[0]); i++) stream[i] = (int16_t)lround(audio[i] * 3000);
+    for (size_t i = 0; i < sizeof(stream) / sizeof(stream[0]); i++) {
+        stream[i] = (int16_t)lround(audio[i] * 3000);
+    }
 }
 
 static void feed_to(uint32_t block)
@@ -110,7 +124,10 @@ static void restart(void)
     fed = 0;
 }
 
-static uint32_t first_of(int slot) { return (uint32_t)(slot * 375 + 2) / 4; }
+static uint32_t first_of(int slot)
+{
+    return (uint32_t)(slot * 375 + 2) / 4;
+}
 
 static void expect(int slot, const ft8_message_t *m, int count, const char *when)
 {
@@ -118,7 +135,9 @@ static void expect(int slot, const ft8_message_t *m, int count, const char *when
     for (int i = 0; i < PER; i++) {
         const sent_t *w = &sent[slot][i];
         for (int j = 0; j < count; j++) {
-            if (strcmp(m[j].text, w->text) != 0) continue;
+            if (strcmp(m[j].text, w->text) != 0) {
+                continue;
+            }
             got++;
             double dt = m[j].dt_ms - (w->start - 0.5) * 1000;
             CHECK(fabs(dt) <= 100, "%s: dt off by %.0f ms", w->text, dt);

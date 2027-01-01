@@ -48,19 +48,19 @@ typedef struct {
 } ft8_entry_t;
 
 typedef struct {
-    uint32_t slots;         // decoded
-    uint32_t lost;          // overwritten before their decode ended
-    uint32_t asked;         // full: more than decoded + lost, and the one decoding, were skipped
-    uint32_t decode_us;     // the last decode, with what preempted it
+    uint32_t slots;     // decoded
+    uint32_t lost;      // overwritten before their decode ended
+    uint32_t asked;     // full: more than decoded + lost, and the one decoding, were skipped
+    uint32_t decode_us; // the last decode, with what preempted it
     uint32_t decode_us_max;
-    uint32_t stack_free;    // the decode task's, bytes never used
-    int count;              // messages of the last slot decoded
-    uint32_t heard;         // messages since the receiver's start
-    ft8_slot_info_t slot;  // where the slots are
+    uint32_t stack_free;  // the decode task's, bytes never used
+    int count;            // messages of the last slot decoded
+    uint32_t heard;       // messages since the receiver's start
+    ft8_slot_info_t slot; // where the slots are
 } ft8_radio_state_t;
 
 extern const ssb_radio_sink_t ft8_radio_sink;
-extern volatile bool ft8_radio_test; // over the cable, until the page: every USB / LSB channel with the decoder
+extern volatile bool ft8_radio_test;   // over the cable, until the page: every USB / LSB channel with the decoder
 extern volatile bool ft8_radio_no_gps; // over the cable, for testing: the GPS's time not used
 
 bool ft8_radio_running(void);

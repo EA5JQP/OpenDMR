@@ -11,7 +11,9 @@ int main(void)
         ft8_demod_start();
         ft8_demod_feed(x, 120000);
         int k = ft8_demod_decode(0, m, 50);
-        for (int i = 0; i < k; i++) printf("%s;", m[i].text);
+        for (int i = 0; i < k; i++) {
+            printf("%s;", m[i].text);
+        }
         printf("\n");
     }
 }

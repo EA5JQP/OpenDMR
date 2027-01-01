@@ -212,14 +212,14 @@ static bool handle(const ui_event_t *ev)
 static const char *time_source(void)
 {
     switch (state.slot.time) {
-    case FT8_TIME_GPS:
-        return text(TEXT_FT8_TIME_GPS);
-    case FT8_TIME_GPS_NOFIX:
-        return text(TEXT_FT8_TIME_NOFIX);
-    case FT8_TIME_SYNC:
-        return text(TEXT_FT8_TIME_MANUAL);
-    default:
-        return text(state.slot.locked ? TEXT_FT8_TIME_SIGNALS : TEXT_FT8_TIME_SEARCH);
+        case FT8_TIME_GPS:
+            return text(TEXT_FT8_TIME_GPS);
+        case FT8_TIME_GPS_NOFIX:
+            return text(TEXT_FT8_TIME_NOFIX);
+        case FT8_TIME_SYNC:
+            return text(TEXT_FT8_TIME_MANUAL);
+        default:
+            return text(state.slot.locked ? TEXT_FT8_TIME_SIGNALS : TEXT_FT8_TIME_SEARCH);
     }
 }
 
@@ -292,7 +292,7 @@ static void draw(void)
         slot = entry_shown.utc;
         draw_text_fitted(WIDGET_SAFE, y + 2, entry_shown.message.text, &font_roboto17, FB_WIDTH - (2 * WIDGET_SAFE),
                          (!on && (strncmp(entry_shown.message.text, "CQ ", 3) == 0)) ? THEME_COLOUR_RX
-                                                                                   : THEME_COLOUR_TEXT);
+                                                                                     : THEME_COLOUR_TEXT);
     }
     if ((count > 0) && ft8_radio_message(selected, &entry_shown)) {
         draw_detail();

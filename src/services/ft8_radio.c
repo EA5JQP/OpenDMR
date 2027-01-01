@@ -42,7 +42,7 @@
 #include "ft8_radio.h"
 
 #define FT8_BSS     __attribute__((section(".ft8_bss"))) // the overlay RAM (ckcpu.ld .ft8_rx), zeroed by start()
-#define STACK_WORDS 512 // 2 KB; 556 bytes used by a decode (measured)
+#define STACK_WORDS 512                                  // 2 KB; 556 bytes used by a decode (measured)
 
 extern uint8_t __ft8_ram_start[], __ft8_ram_end[];
 
@@ -55,8 +55,8 @@ static ft8_entry_t kept[FT8_RADIO_HISTORY] FT8_BSS; // a ring, the next one at h
 static StaticTask_t tcb;
 static TaskHandle_t task;
 static ft8_radio_state_t st;
-static uint64_t fed;                 // samples given to the decoder
-static volatile int16_t taken_ms;    // for the slot the decode task has: ft8_slot_t's offset_ms ...
+static uint64_t fed;                  // samples given to the decoder
+static volatile int16_t taken_ms;     // for the slot the decode task has: ft8_slot_t's offset_ms ...
 static volatile uint16_t taken_phase; // ... and phase
 static volatile bool sync_asked;
 

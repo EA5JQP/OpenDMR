@@ -245,16 +245,8 @@ static void state_sstv(cli_out_t *out)
 static void state_call(cli_out_t *out);
 
 const cli_state_t cli_radio_states[] = {
-    {"radio", state_radio},
-    {"aprs", state_aprs},
-    {"sms", state_sms},
-    {"call", state_call},
-    {"ysf", state_ysf},
-    {"sstv", state_sstv},
-    {"acars", state_acars},
-    {"ft8", state_ft8},
-    {"weather", state_weather},
-    {NULL, NULL},
+    {"radio", state_radio}, {"aprs", state_aprs},   {"sms", state_sms}, {"call", state_call},       {"ysf", state_ysf},
+    {"sstv", state_sstv},   {"acars", state_acars}, {"ft8", state_ft8}, {"weather", state_weather}, {NULL, NULL},
 };
 
 /* ---- A test data burst: the radio task's data path without the DMR engine ("sent" for ms, or failing at once; the

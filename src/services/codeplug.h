@@ -141,7 +141,7 @@ typedef struct {
 #define CODEPLUG_WEATHER  0x10
 
 // ... a USB / LSB channel with the FT8 decoder on it (ft8_screen.c's, ft8_radio.c)
-#define CODEPLUG_FT8      0x08
+#define CODEPLUG_FT8 0x08
 
 // flag4 0x02 on a mode with the choice (FM, AM): 25 kHz
 static inline bool codeplug_channel_wide(const codeplug_channel_t *c)

@@ -322,7 +322,8 @@ static const voice_play_cfg_t play_cfg = {
 #define REC_RING 1024
 static int16_t rec_ring[REC_RING] OVERLAY_BSS;
 
-static afrx_ops_t ops = { // .overlay: the sink's with one
+static afrx_ops_t ops = {
+    // .overlay: the sink's with one
     .bw = AFREC_BW_FLAT, // no band-pass, no de-emphasis
     .overlay = OVERLAY_AMBE,
     .play = &play_cfg,
@@ -332,11 +333,12 @@ static afrx_ops_t ops = { // .overlay: the sink's with one
     .rate = AFREC_8K, // the recording resampled to 8 kHz (p25_phy.c)
     .ring = rec_ring,
     .ring_n = REC_RING,
-    .stats = {
-        .halves = &ssb_radio_stats[0],
-        .missed = &ssb_radio_missed,
-        .busy_us_max = &ssb_radio_busy_us_max,
-    },
+    .stats =
+        {
+            .halves = &ssb_radio_stats[0],
+            .missed = &ssb_radio_missed,
+            .busy_us_max = &ssb_radio_busy_us_max,
+        },
 };
 
 void ssb_radio_start(uint32_t rx_freq, bool lsb, const ssb_radio_sink_t *sink)

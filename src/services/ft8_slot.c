@@ -45,8 +45,8 @@
 #define MISSES_TOLD   4  // a time that may be wrong, or a key's
 #define MISSES_LOCKED 20 // they were right: the band may only be quiet
 
-#define TRIM_MS  300 // a median DT beyond this is taken whole, less than it by quarters
-#define DTS      16  // messages the median is of
+#define TRIM_MS 300 // a median DT beyond this is taken whole, less than it by quarters
+#define DTS     16  // messages the median is of
 
 #define PLACES 8
 static const int16_t AROUND[PLACES] = {0, STEP_MS, 0, -STEP_MS, 0, 2 * STEP_MS, 0, -2 * STEP_MS};
@@ -55,8 +55,8 @@ static ft8_slot_info_t state;
 static uint64_t synced_at; // the sample of the key's slot start
 static bool synced;
 static int misses;
-static int anchor_ms; // the trim the search is around: 0, or what last decoded
-static int place;     // in AROUND
+static int anchor_ms;      // the trim the search is around: 0, or what last decoded
+static int place;          // in AROUND
 static uint16_t phase;     // changes with each move of the slots: a decode of the old ones says nothing of the new
 static int64_t last_start; // the sample the slot taken last started at
 static ft8_slot_t next;    // that slot, waiting for its blocks
@@ -186,8 +186,8 @@ void ft8_slot_result(uint16_t of, const ft8_message_t *messages, int n)
         return;
     }
     bool blind = state.time == FT8_TIME_NONE;
-    int limit = state.locked ? MISSES_LOCKED
-                             : (blind ? MISSES_NONE : ((AROUND[place] == 0) ? MISSES_TOLD : MISSES_NONE));
+    int limit =
+        state.locked ? MISSES_LOCKED : (blind ? MISSES_NONE : ((AROUND[place] == 0) ? MISSES_TOLD : MISSES_NONE));
 
     if ((state.time != FT8_TIME_GPS) && (++misses >= limit)) {
         state.locked = false;

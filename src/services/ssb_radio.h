@@ -80,10 +80,10 @@ bool ssb_radio_wanted(uint8_t mode); // a USB / LSB channel received through the
 // Someone else taking the audio too (FT8, ft8_radio.c): the demodulated samples (8 kHz, before the AGC), called in the
 // receiver's task. Its overlay is claimed instead of the vocoder's (which this receiver does not use)
 typedef struct {
-    int overlay;                                   // OVERLAY_... (vocoder.h)
-    void (*start)(void);                           // the overlay claimed: set up
+    int overlay;         // OVERLAY_... (vocoder.h)
+    void (*start)(void); // the overlay claimed: set up
     void (*samples)(const int16_t *pcm, int n);
-    void (*stop)(void);                            // before the overlay is released
+    void (*stop)(void); // before the overlay is released
 } ssb_radio_sink_t;
 void ssb_radio_start(uint32_t rx_freq, bool lsb, const ssb_radio_sink_t *sink); // sink: or NULL
 void ssb_radio_stop(void);

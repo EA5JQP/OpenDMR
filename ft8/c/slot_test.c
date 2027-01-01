@@ -112,7 +112,8 @@ int main(void)
             worst = (wait > worst) ? wait : worst;
         }
     }
-    printf("%s right no-fix time after a quiet spell: a station found within %d s\n", worst <= 90 ? "ok  " : "FAIL", worst);
+    printf("%s right no-fix time after a quiet spell: a station found within %d s\n", worst <= 90 ? "ok  " : "FAIL",
+           worst);
     failures += worst > 90;
 
     // the key: pressed 1 s late, corrected by the decodes
