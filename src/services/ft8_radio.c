@@ -37,6 +37,8 @@
 #include "systime.h"
 #include "vocoder.h"
 #include "gps.h"
+#include "datetime.h"
+#include "util.h"
 #include "ft8_radio.h"
 
 #define FT8_BSS     __attribute__((section(".ft8_bss"))) // the overlay RAM (ckcpu.ld .ft8_rx), zeroed by start()
@@ -49,7 +51,7 @@ volatile bool ft8_radio_no_gps;
 
 static StackType_t stack[STACK_WORDS] FT8_BSS;
 static ft8_message_t decoding[FT8_RADIO_MESSAGES] FT8_BSS;
-static ft8_message_t kept[FT8_RADIO_MESSAGES] FT8_BSS;
+static ft8_entry_t kept[FT8_RADIO_HISTORY] FT8_BSS; // a ring, the next one at heard
 static StaticTask_t tcb;
 static TaskHandle_t task;
 static ft8_radio_state_t st;
@@ -57,6 +59,12 @@ static uint64_t fed;                 // samples given to the decoder
 static volatile int16_t taken_ms;    // for the slot the decode task has: ft8_slot_t's offset_ms ...
 static volatile uint16_t taken_phase; // ... and phase
 static volatile bool sync_asked;
+
+// The slot just decoded began 15 s and the decode ago: to the clock's 15 s
+static uint32_t slot_utc(void)
+{
+    return datetime_is_valid() ? (((datetime_now() - 8u) / 15u) * 15u) : 0;
+}
 
 static void decode_task(void *arg)
 {
@@ -69,6 +77,8 @@ static void decode_task(void *arg)
         int n = ft8_demod_decode(first, decoding, FT8_RADIO_MESSAGES);
         uint32_t took = systime_get_us() - t0;
         uint32_t free = uxTaskGetStackHighWaterMark(NULL) * sizeof(StackType_t);
+
+        uint32_t utc = slot_utc();
 
         vTaskSuspendAll();
         st.decode_us = took;
@@ -83,7 +93,12 @@ static void decode_task(void *arg)
                 decoding[i].dt_ms = (int16_t)(decoding[i].dt_ms + taken_ms); // from the slot's start, not the block's
             }
             ft8_slot_result(taken_phase, decoding, n);
-            memcpy(kept, decoding, (size_t)n * sizeof(kept[0]));
+            for (int i = n - 1; i >= 0; i--) { // the first one newest
+                ft8_entry_t *e = &kept[st.heard++ % FT8_RADIO_HISTORY];
+
+                e->message = decoding[i];
+                e->utc = utc;
+            }
             st.count = n;
             st.slots++;
         }
@@ -169,14 +184,14 @@ void ft8_radio_state(ft8_radio_state_t *state)
     (void)xTaskResumeAll();
 }
 
-bool ft8_radio_message(int i, ft8_message_t *message)
+bool ft8_radio_message(int i, ft8_entry_t *entry)
 {
     bool ok;
 
     vTaskSuspendAll(); // the radio task may stop the receiver, whose RAM is then another's
-    ok = (task != NULL) && (i >= 0) && (i < st.count);
+    ok = (task != NULL) && (i >= 0) && ((uint32_t)i < MIN(st.heard, (uint32_t)FT8_RADIO_HISTORY));
     if (ok) {
-        memcpy(message, &kept[i], sizeof(*message));
+        memcpy(entry, &kept[(st.heard - 1u - (uint32_t)i) % FT8_RADIO_HISTORY], sizeof(*entry));
     }
     (void)xTaskResumeAll();
     return ok;

@@ -59,7 +59,7 @@
 extern const ui_screen_t channel_screen, vfo_screen, dual_watch_screen, channel_details_screen, fm_radio_screen,
     gps_screen, rssi_screen, satellite_screen, last_heard_screen, number_entry_screen, pin_screen, cps_screen,
     hotspot_screen, message_box_screen, calibration_screen, freq_cal_screen, ident_screen, freq_entry_screen,
-    acars_screen, weather_screen;
+    acars_screen, weather_screen, ft8_screen;
 
 static const struct {
     const ui_screen_t *screen;
@@ -90,6 +90,7 @@ static const struct {
     {&ident_screen, "ident"},
     {&acars_screen, "acars"},
     {&weather_screen, "weather"},
+    {&ft8_screen, "ft8"},
     {&firmware_info_screen, "firmware_info"},
     {&radio_info_screen, "radio_info"},
 };

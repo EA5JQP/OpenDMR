@@ -2,7 +2,7 @@
 """FT8 slots from a PlutoSDR to a DM-32 running the FT8 receiver, on UTC slot boundaries (the computer's clock), and
 what the radio decoded of each, over the programming cable. TRANSMITS with the Pluto.
 
-pluto_ft8.py GEN_FT8 [--freq 432.174e6] [--atten -60] [--slots 8] [--no-gps] [--port /dev/ttyUSB0] [--dry OUT.raw]
+pluto_ft8.py GEN_FT8 [--freq 432.174e6] [--atten -60] [--slots 8] [--no-gps] [--page] [--port /dev/ttyUSB0] [--dry OUT.raw]
 
 GEN_FT8: ft8_lib's gen_ft8. --freq: the dial (USB). --atten: the Pluto's output, dB (0 the most). --dry: no radio,
 no Pluto: one slot as the receiver should hear it, 16 bit 8 kHz, for ft8/c/host.c."""
@@ -29,6 +29,7 @@ ap.add_argument('--slots', type=int, default=8)
 ap.add_argument('--port', default='/dev/ttyUSB0')
 ap.add_argument('--uri', default='usb:')
 ap.add_argument('--dry')
+ap.add_argument('--page', action='store_true')  # the radio's FT8 page is open on --freq: its channel left
 ap.add_argument('--no-gps', action='store_true')  # the radio finds the slots from the decodes alone
 a = ap.parse_args()
 
@@ -81,11 +82,12 @@ sdr.tx_lo = int(a.freq - OFFSET)
 sdr.tx_cyclic_buffer = False
 
 radio.cli('ft8 gps %s' % ('off' if a.no_gps else 'on'))
-radio.cli('ft8 rx on')
-radio.cli('set rx=%d mode=LSB' % round(a.freq / 10))
-time.sleep(2)
-radio.cli('set mode=USB')
-time.sleep(3)
+if not a.page:
+    radio.cli('ft8 rx on')
+    radio.cli('set rx=%d mode=LSB' % round(a.freq / 10))
+    time.sleep(2)
+    radio.cli('set mode=USB')
+    time.sleep(3)
 CHUNK = RATE // 2
 sdr.tx_buffer_size = CHUNK
 try:

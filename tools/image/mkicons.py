@@ -157,6 +157,13 @@ def weather(p):
     p.shape(22, 19, 14, 29, 19, 29, 17, 38, 26, 26.5, 20.5, 26.5)
 
 
+def ft8(p):
+    # a waterfall: short tones one under the other
+    p.box(4, 5, 36, 35)
+    for x, y in ((10, 10), (22, 14), (16, 18), (28, 22), (13, 26), (25, 30)):
+        p.line(x, y, x + 5, y)
+
+
 def general(p):
     for y, knob in ((10, 26), (20, 13), (30, 22)):
         p.line(5, y, 35, y)
@@ -274,7 +281,7 @@ def chip(p):
 
 
 ICONS = (zone, contacts, last_heard, messages, aprs, fm_radio, tools, options, about, rssi, freq_detect, lockouts, gps,
-         satellite, sstv, acars, weather, general, radio, display, sound, keys, language, calibration, freq_cal, contact,
+         satellite, sstv, acars, weather, ft8, general, radio, display, sound, keys, language, calibration, freq_cal, contact,
          contact_add, inbox, outbox, write, presets, beacon, handset, chip)
 
 

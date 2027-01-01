@@ -40,6 +40,12 @@
 #include "ssb_radio.h"
 
 #define FT8_RADIO_MESSAGES 32 // of a slot
+#define FT8_RADIO_HISTORY  64 // kept, of the last slots
+
+typedef struct {
+    ft8_message_t message;
+    uint32_t utc; // its slot's start (datetime_now()'s seconds), 0: the clock not set
+} ft8_entry_t;
 
 typedef struct {
     uint32_t slots;         // decoded
@@ -49,6 +55,7 @@ typedef struct {
     uint32_t decode_us_max;
     uint32_t stack_free;    // the decode task's, bytes never used
     int count;              // messages of the last slot decoded
+    uint32_t heard;         // messages since the receiver's start
     ft8_slot_info_t slot;  // where the slots are
 } ft8_radio_state_t;
 
@@ -59,6 +66,7 @@ extern volatile bool ft8_radio_no_gps; // over the cable, for testing: the GPS's
 bool ft8_radio_running(void);
 void ft8_radio_sync(void); // a slot starts now
 void ft8_radio_state(ft8_radio_state_t *state);
-bool ft8_radio_message(int i, ft8_message_t *message); // the last slot's i-th
+// The i-th message kept, 0 the newest slot's first (its strongest); false: no more, or not running
+bool ft8_radio_message(int i, ft8_entry_t *entry);
 
 #endif

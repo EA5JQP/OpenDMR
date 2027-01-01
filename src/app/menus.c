@@ -49,6 +49,7 @@
 #include "satellite_screen.h"
 #include "sstv_screen.h"
 #include "acars_screen.h"
+#include "ft8_screen.h"
 #include "weather_screen.h"
 #include "calibration.h"
 #include "freq_cal_screen.h"
@@ -568,6 +569,7 @@ enum {
     TOOLS_SSTV,
     TOOLS_ACARS,
     TOOLS_WEATHER,
+    TOOLS_FT8,
     TOOLS_ITEMS
 };
 
@@ -580,6 +582,7 @@ static const ui_item_t tools_items[TOOLS_ITEMS] = {
     [TOOLS_SSTV] = {TEXT_SSTV, ICONS_IMAGE, UI_ITEM_SCREEN, &sstv_screen, NULL},
     [TOOLS_ACARS] = {TEXT_ACARS, ICONS_TX, UI_ITEM_SCREEN, &acars_screen, NULL},
     [TOOLS_WEATHER] = {TEXT_WEATHER, ICONS_FM_RADIO, UI_ITEM_SCREEN, &weather_screen, NULL},
+    [TOOLS_FT8] = {TEXT_FT8, ICONS_SIGNAL, UI_ITEM_SCREEN, &ft8_screen, NULL},
 };
 
 static const uint8_t tools_icons[TOOLS_ITEMS] = {
@@ -591,6 +594,7 @@ static const uint8_t tools_icons[TOOLS_ITEMS] = {
     [TOOLS_SSTV] = ICONS_LARGE_SSTV,
     [TOOLS_ACARS] = ICONS_LARGE_ACARS,
     [TOOLS_WEATHER] = ICONS_LARGE_WEATHER,
+    [TOOLS_FT8] = ICONS_LARGE_FT8,
 };
 
 static const ui_list_t tools_menu = {

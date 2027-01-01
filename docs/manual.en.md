@@ -724,7 +724,7 @@ by its place (1 top left, 9 bottom right). The back key goes back.
 | 4 | **Messages** | [Messages](#messages), the number of unread ones beside the icon |
 | 5 | **APRS** | Stations heard, Send beacon now, [APRS options](#aprs-options) |
 | 6 | **FM radio** | [FM radio](#fm-radio-sk1) |
-| 7 | **Tools** | 1 RSSI, 2 Freq detect, 3 [Scan lockouts](#7-scanning), 4 GPS, 5 Satellite, 6 SSTV, 7 ACARS, 8 [Weather Radio](#weather-radio) |
+| 7 | **Tools** | 1 RSSI, 2 Freq detect, 3 [Scan lockouts](#7-scanning), 4 GPS, 5 Satellite, 6 SSTV, 7 ACARS, 8 [Weather Radio](#weather-radio), 9 [FT8](#ft8) |
 | 8 | **Options** | [Options](#11-options) |
 | 9 | **About** | Radio info, Firmware info, [Calibration data](#calibration-data) |
 
@@ -1009,6 +1009,32 @@ say the flight.
 
 The last 250 or so messages are kept when the radio is off. The text is in each airline's own format, often
 abbreviations and numbers. Follow your country's rules on receiving aeronautical communications.
+
+### FT8
+
+<img src="manual/en/ft8.png" alt="FT8">
+
+Main menu → Tools → **FT8**: reception of FT8, the weak signal mode, on a USB channel of its own; receive only (the
+PTT does not transmit). The decoder runs only while this page is open; the channel of the main screen is left as it is.
+
+**The frequency.** **◀ ▶** or the **knob** change between 144.174 and 432.174 MHz; the **digits** type any other one.
+
+**The list.** The messages of the last slot decoded are at the top, a line between one slot and the next; CQ calls are
+in the colour of reception. **▲ ▼** select, and under the list are the selected message's slot (UTC), its audio
+frequency and its DT (how late it began). The last 64 messages are kept until the page is left or the frequency changes
+by more than a little. At the top are the frequency, what the slots are timed by, the signal and how long the last slot
+took to decode.
+
+**The time.** FT8 sends in slots of 15 seconds of UTC, and the radio has to know where they are, to about a second and
+a half. It takes the first of these:
+
+- **Manual sync**: the **menu key** pressed as a slot starts (second 00, 15, 30 or 45 of an accurate clock).
+- **GPS time**: the GPS on, with a fix. The best.
+- **GPS time, no fix**: the GPS on; the module often has the time before it has a position, but it may be wrong.
+- **Searching**: without either, the radio tries the slots 3 seconds apart until something decodes (**Synced to
+  signals**). On a band with stations this takes a few minutes.
+
+Except with a fix, the messages decoded then correct the time.
 
 ### Weather Radio
 
@@ -1439,6 +1465,8 @@ firmware: see the README.
 - D-STAR: voice and the message (no GPS / D-PRS, fast data); tone frames are not played.
 - SSTV: one picture to send is kept, and as many received ones as fit (about 17 in Robot 36, 3 in PD120); no
   text or callsign is added to a picture; the receiver runs only on its page; FM only. Sending from a satellite has not been tried on the air.
+- FT8: reception only, no transmit; one frequency at a time, while its page is open; no waterfall and no SNR; weak or
+  fading signals that a computer decodes may be missed.
 - ACARS: received on its page only, one frequency at a time; the classic VHF ACARS (AM), not VDL Mode 2; in AM the dBm
   shown are higher than the real ones.
 - Not fully tested on the air yet: the hotspot's CW ID, satellite passes, talkaround, distance sort.

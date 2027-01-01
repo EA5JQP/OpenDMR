@@ -151,7 +151,7 @@ static void state_acars(cli_out_t *out)
 static void state_ft8(cli_out_t *out)
 {
     ft8_radio_state_t s;
-    ft8_message_t m;
+    ft8_entry_t e;
 
     ft8_radio_state(&s);
     cli_put(out, "ft8", "%d %lu %lu %lu %lu %lu %lu", ft8_radio_running() ? 1 : 0, (unsigned long)s.slots,
@@ -165,10 +165,10 @@ static void state_ft8(cli_out_t *out)
             (unsigned long)(utc % 1000u));
     cli_put(out, "ft8_ssb", "%lu %lu %lu %lu", (unsigned long)ssb_radio_missed, (unsigned long)ssb_radio_busy_us_max,
             (unsigned long)ssb_radio_stats[1], (unsigned long)ssb_radio_dropped);
-    for (int i = 0; ft8_radio_message(i, &m); i++) {
+    for (int i = 0; (i < s.count) && ft8_radio_message(i, &e); i++) {
         char key[8] = {'f', 't', '8', '_', (char)('0' + (i / 10)), (char)('0' + (i % 10)), 0};
 
-        cli_put(out, key, "%d %u %s", (int)m.dt_ms, (unsigned)m.freq_hz, m.text);
+        cli_put(out, key, "%d %u %s", (int)e.message.dt_ms, (unsigned)e.message.freq_hz, e.message.text);
     }
 }
 
