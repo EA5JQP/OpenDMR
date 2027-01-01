@@ -60,7 +60,6 @@ typedef struct {
 } ft8_radio_state_t;
 
 extern const ssb_radio_sink_t ft8_radio_sink;
-extern volatile bool ft8_radio_test;   // over the cable, until the page: every USB / LSB channel with the decoder
 extern volatile bool ft8_radio_no_gps; // over the cable, for testing: the GPS's time not used
 
 bool ft8_radio_running(void);

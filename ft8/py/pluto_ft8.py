@@ -2,7 +2,9 @@
 """FT8 slots from a PlutoSDR to a DM-32 running the FT8 receiver, on UTC slot boundaries (the computer's clock), and
 what the radio decoded of each, over the programming cable. TRANSMITS with the Pluto.
 
-pluto_ft8.py GEN_FT8 [--freq 432.174e6] [--atten -60] [--slots 8] [--no-gps] [--page] [--port /dev/ttyUSB0] [--dry OUT.raw]
+pluto_ft8.py GEN_FT8 [--freq 432.174e6] [--atten -60] [--slots 8] [--no-gps] [--port /dev/ttyUSB0] [--dry OUT.raw]
+
+The radio on its channel or VFO screen or anywhere in the menus: the script opens Tools > FT8.
 
 GEN_FT8: ft8_lib's gen_ft8. --freq: the dial (USB). --atten: the Pluto's output, dB (0 the most). --dry: no radio,
 no Pluto: one slot as the receiver should hear it, 16 bit 8 kHz, for ft8/c/host.c."""
@@ -29,7 +31,6 @@ ap.add_argument('--slots', type=int, default=8)
 ap.add_argument('--port', default='/dev/ttyUSB0')
 ap.add_argument('--uri', default='usb:')
 ap.add_argument('--dry')
-ap.add_argument('--page', action='store_true')  # the radio's FT8 page is open on --freq: its channel left
 ap.add_argument('--no-gps', action='store_true')  # the radio finds the slots from the decodes alone
 a = ap.parse_args()
 
@@ -71,7 +72,7 @@ if a.dry:
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'debug'))
 import adi  # noqa: E402
-from dm32dbg import Radio  # noqa: E402
+from radio import Radio  # noqa: E402
 
 radio = Radio(a.port)
 sdr = adi.Pluto(a.uri)
@@ -81,13 +82,23 @@ sdr.tx_rf_bandwidth = 400000
 sdr.tx_lo = int(a.freq - OFFSET)
 sdr.tx_cyclic_buffer = False
 
-radio.cli('ft8 gps %s' % ('off' if a.no_gps else 'on'))
-if not a.page:
-    radio.cli('ft8 rx on')
-    radio.cli('set rx=%d mode=LSB' % round(a.freq / 10))
-    time.sleep(2)
-    radio.cli('set mode=USB')
+radio.command('ft8 gps %s' % ('off' if a.no_gps else 'on'))
+# the FT8 page, on the frequency asked for (typed, if it is not on it)
+radio.home()
+radio.main_menu('Tools', 'FT8')
+dial = round(a.freq / 10)
+if radio.state('channel')['on_rx'] != str(dial):
+    radio.keys(*'%06d' % round(a.freq / 1e3))
+    radio.key('green')
     time.sleep(3)
+assert radio.state('channel')['on_rx'] == str(dial), 'the radio is not on %d' % dial
+time.sleep(3)
+
+
+def ft8_state():
+    return dict(line.split('=', 1) for line in radio.request('state ft8').split('\n') if '=' in line)
+
+
 CHUNK = RATE // 2
 sdr.tx_buffer_size = CHUNK
 try:
@@ -98,10 +109,10 @@ try:
         for i in range(0, len(z), CHUNK):
             sdr.tx(z[i:i + CHUNK] * 2 ** 14)
         time.sleep((17 - time.time() % 15) % 15)  # 2 s into the next slot: this one decoded
-        v = radio.values('state ft8')
+        v = ft8_state()
         heard = [v[k] for k in sorted(v) if k.startswith('ft8_') and k[4].isdigit()]
         print('         radio: ft8=%s time=%s ssb=%s %s' % (v['ft8'], v['ft8_time'], v['ft8_ssb'], heard), flush=True)
 finally:
-    radio.cli('ft8 gps on')
+    radio.command('ft8 gps on')
     sdr.tx_destroy_buffer()
     sdr.tx_hardwaregain_chan0 = -89.75

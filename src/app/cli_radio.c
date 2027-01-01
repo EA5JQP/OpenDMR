@@ -172,8 +172,7 @@ static void state_ft8(cli_out_t *out)
     }
 }
 
-// "ft8 rx on|off": the decoder on every USB / LSB channel set up from now on (until its page); "ft8 sync": a slot
-// starts now; "ft8 gps on|off": the GPS's time used or not (testing without it)
+// "ft8 sync": a slot starts now; "ft8 gps on|off": the GPS's time used or not (testing without it)
 static void run_ft8_gps(cli_args_t *args, cli_out_t *out)
 {
     if ((args->count != 1) || ((strcmp(args->word[0], "on") != 0) && (strcmp(args->word[0], "off") != 0))) {
@@ -181,15 +180,6 @@ static void run_ft8_gps(cli_args_t *args, cli_out_t *out)
         return;
     }
     ft8_radio_no_gps = strcmp(args->word[0], "off") == 0;
-}
-
-static void run_ft8_rx(cli_args_t *args, cli_out_t *out)
-{
-    if ((args->count != 1) || ((strcmp(args->word[0], "on") != 0) && (strcmp(args->word[0], "off") != 0))) {
-        cli_error(out, "args");
-        return;
-    }
-    ft8_radio_test = strcmp(args->word[0], "on") == 0;
     cli_ok(out);
 }
 
@@ -719,7 +709,6 @@ static void run_sstv_uplink(cli_args_t *args, cli_out_t *out)
 }
 
 const cli_command_t cli_radio_commands[] = {
-    {"ft8 rx", "", run_ft8_rx},
     {"ft8 sync", "", run_ft8_sync},
     {"ft8 gps", "", run_ft8_gps},
     {"aprs beacon", "", run_aprs_beacon},

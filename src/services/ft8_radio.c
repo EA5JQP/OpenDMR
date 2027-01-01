@@ -46,7 +46,6 @@
 
 extern uint8_t __ft8_ram_start[], __ft8_ram_end[];
 
-volatile bool ft8_radio_test;
 volatile bool ft8_radio_no_gps;
 
 static StackType_t stack[STACK_WORDS] FT8_BSS;
