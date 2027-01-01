@@ -2,7 +2,7 @@
 """FT8 slots from a PlutoSDR to a DM-32 running the FT8 receiver, on UTC slot boundaries (the computer's clock), and
 what the radio decoded of each, over the programming cable. TRANSMITS with the Pluto.
 
-pluto_ft8.py GEN_FT8 [--freq 432.174e6] [--atten -60] [--slots 8] [--no-gps] [--port /dev/ttyUSB0] [--dry OUT.raw]
+pluto_ft8.py GEN_FT8 [--freq 432.174e6] [--atten -60] [--slots 8] [--no-gps] [--sync] [--port /dev/ttyUSB0] [--dry OUT.raw]
 
 The radio on its channel or VFO screen or anywhere in the menus: the script opens Tools > FT8.
 
@@ -31,6 +31,7 @@ ap.add_argument('--slots', type=int, default=8)
 ap.add_argument('--port', default='/dev/ttyUSB0')
 ap.add_argument('--uri', default='usb:')
 ap.add_argument('--dry')
+ap.add_argument('--sync', action='store_true')  # the radio's slots from this computer's clock ("ft8 sync")
 ap.add_argument('--no-gps', action='store_true')  # the radio finds the slots from the decodes alone
 a = ap.parse_args()
 
@@ -99,6 +100,9 @@ def ft8_state():
     return dict(line.split('=', 1) for line in radio.request('state ft8').split('\n') if '=' in line)
 
 
+if a.sync:
+    time.sleep(15 - time.time() % 15)
+    radio.command('ft8 sync')
 CHUNK = RATE // 2
 sdr.tx_buffer_size = CHUNK
 try:
