@@ -77,7 +77,7 @@ int main(void)
         check("no clock", (band_t){FT8_TIME_NONE, e, 1, 0}, 180, 320);
         check("no clock, even slots", (band_t){FT8_TIME_NONE, e, 2, 0}, 180, 320);
         check("no clock, odd slots", (band_t){FT8_TIME_NONE, e, 2, 1}, 180, 320);
-        check("no-fix time", (band_t){FT8_TIME_GPS_NOFIX, e, 2, 0}, 320, 320);
+        check("no-fix time", (band_t){FT8_TIME_GPS_NOFIX, e, 2, 0}, 420, 320);
     }
     for (int e = -400; e <= 400; e += 200) {
         check("fix", (band_t){FT8_TIME_GPS, e, 1, 0}, 40, 400);
@@ -96,6 +96,24 @@ int main(void)
     printf("%s quiet 4 min keeps the lock: trim %d, %d\n", before.trim_ms == after.trim_ms ? "ok  " : "FAIL",
            before.trim_ms, after.trim_ms);
     failures += before.trim_ms != after.trim_ms;
+
+    // a right time on a quiet band, then a station: found soon, however long it was quiet
+    int worst = 0;
+
+    for (int quiet_s = 0; quiet_s <= 900; quiet_s += 15) {
+        for (int parity = 0; parity < 2; parity++) {
+            band_t silent = {FT8_TIME_GPS_NOFIX, 0, 1000000, 999999}, then = {FT8_TIME_GPS_NOFIX, 0, 2, parity};
+
+            first = -1;
+            ft8_slot_reset();
+            (void)run(&silent, 0, (uint64_t)quiet_s * 8000, &first, &last);
+            (void)run(&then, (uint64_t)quiet_s * 8000, (uint64_t)(quiet_s + 600) * 8000, &first, &last);
+            int wait = (first < 0) ? 9999 : ((first / 1000) - quiet_s);
+            worst = (wait > worst) ? wait : worst;
+        }
+    }
+    printf("%s right no-fix time after a quiet spell: a station found within %d s\n", worst <= 90 ? "ok  " : "FAIL", worst);
+    failures += worst > 90;
 
     // the key: pressed 1 s late, corrected by the decodes
     ft8_slot_reset();

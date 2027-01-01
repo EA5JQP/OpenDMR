@@ -33,7 +33,7 @@
  *  - the GPS's time without one, which may be wrong;
  *  - the receiver's start, which says nothing.
  * All but the fix's are then moved by what the decodes say (their DT), and while nothing decodes they are tried 3 s
- * apart until something does. No RTOS and no hardware here: ft8/c/slot_test.c runs it on the computer.
+ * apart until something does, going back to the key's or the GPS's place between the others. No RTOS and no hardware here: ft8/c/slot_test.c runs it on the computer.
  */
 
 #ifndef DM32_FT8_SLOT_H

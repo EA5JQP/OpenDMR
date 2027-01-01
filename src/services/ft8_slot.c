@@ -36,8 +36,10 @@
 #define SLOT_SAMPLES (SLOT_MS * 8) // at 8 kHz
 #define BLOCK        1280          // samples a block of the waterfall
 
-// The search: STEP_MS apart, less than the 4.5 s of DT the decoder finds signals in; 2 slots a place, as a station
-// sends in every other one. Then 5 places in 10 slots (2.5 min)
+// The search: places STEP_MS apart, less than the 4.5 s of DT the decoder finds signals in; 2 slots a place or more,
+// as a station sends in every other one. Without a clock the 5 places in turn (10 slots, 2.5 min). With a time that
+// may be wrong it is more likely right on a quiet band: its place is gone back to between every two others
+// (AROUND), 4 slots there
 #define STEP_MS       3000
 #define MISSES_NONE   2  // slots without a decode before moving: nothing says where the slots are
 #define MISSES_TOLD   4  // a time that may be wrong, or a key's
@@ -46,10 +48,15 @@
 #define TRIM_MS  300 // a median DT beyond this is taken whole, less than it by quarters
 #define DTS      16  // messages the median is of
 
+#define PLACES 8
+static const int16_t AROUND[PLACES] = {0, STEP_MS, 0, -STEP_MS, 0, 2 * STEP_MS, 0, -2 * STEP_MS};
+
 static ft8_slot_info_t state;
 static uint64_t synced_at; // the sample of the key's slot start
 static bool synced;
 static int misses;
+static int anchor_ms; // the trim the search is around: 0, or what last decoded
+static int place;     // in AROUND
 static uint16_t phase;     // changes with each move of the slots: a decode of the old ones says nothing of the new
 static int64_t last_start; // the sample the slot taken last started at
 static ft8_slot_t next;    // that slot, waiting for its blocks
@@ -67,6 +74,8 @@ static void restart(ft8_time_t time)
     state.time = time;
     state.locked = false;
     state.trim_ms = 0;
+    anchor_ms = 0;
+    place = 0;
     last_start = INT64_MIN / 2;
     pending = false;
     moved();
@@ -143,10 +152,15 @@ static int median_dt(const ft8_message_t *messages, int n)
     return (dt[(n - 1) / 2] + dt[n / 2]) / 2;
 }
 
+// kept within half a slot either way
+static int wrapped(int ms)
+{
+    return (ms + SLOT_MS + (SLOT_MS / 2)) % SLOT_MS - (SLOT_MS / 2);
+}
+
 static void trim(int by)
 {
-    // kept within half a slot either way
-    state.trim_ms = (state.trim_ms + by + SLOT_MS + (SLOT_MS / 2)) % SLOT_MS - (SLOT_MS / 2);
+    state.trim_ms = wrapped(state.trim_ms + by);
 }
 
 void ft8_slot_result(uint16_t of, const ft8_message_t *messages, int n)
@@ -167,13 +181,22 @@ void ft8_slot_result(uint16_t of, const ft8_message_t *messages, int n)
                 trim(dt / 4);
             }
         }
+        anchor_ms = state.trim_ms;
+        place = 0;
         return;
     }
-    int limit = state.locked ? MISSES_LOCKED : ((state.time == FT8_TIME_NONE) ? MISSES_NONE : MISSES_TOLD);
+    bool blind = state.time == FT8_TIME_NONE;
+    int limit = state.locked ? MISSES_LOCKED
+                             : (blind ? MISSES_NONE : ((AROUND[place] == 0) ? MISSES_TOLD : MISSES_NONE));
 
     if ((state.time != FT8_TIME_GPS) && (++misses >= limit)) {
         state.locked = false;
-        trim(STEP_MS);
+        if (blind) {
+            trim(STEP_MS);
+        } else {
+            place = (place + 1) % PLACES;
+            state.trim_ms = wrapped(anchor_ms + AROUND[place]);
+        }
         moved();
     }
 }
